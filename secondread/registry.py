@@ -8,6 +8,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``ANTHROPIC_API_KEY`` | LLM key (required) |
 | ``TAVILY_API_KEY`` | search key (required) |
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
+| ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
@@ -50,6 +51,7 @@ from secondread.orchestrator import AgentRegistry
 log = logging.getLogger(__name__)
 
 __all__ = [
+    "ASSESS_EFFORT_ENV",
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
     "MODEL_ENV",
@@ -83,6 +85,12 @@ A subset of ``secondread.providers.search.config.PROVIDERS`` (checked in
 tests): only providers verified against the live service are offered.
 """
 
+ASSESS_EFFORT_ENV = "SECONDREAD_ASSESS_EFFORT"
+ASSESS_EFFORT_DEFAULT = "medium"
+ASSESS_TAGS = ("factcheck.assess", "devils_advocate.assess")
+"""Prompt tags that judge how retrieved sources bear on a claim."""
+_EFFORTS = ("low", "medium", "high")
+
 PROMPT_CACHE_ENV = "SECONDREAD_PROMPT_CACHE"
 PROMPT_CACHE_DEFAULT = True
 
@@ -107,6 +115,7 @@ class EnvConfig:
     search_api_key: str = field(repr=False)
     models: dict[ModelTier, str] = field(default_factory=dict)
     cache_prompts: bool = PROMPT_CACHE_DEFAULT
+    assess_effort: str = ASSESS_EFFORT_DEFAULT
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
@@ -179,6 +188,9 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         problems=problems,
     )
     cache_prompts = _flag(source, PROMPT_CACHE_ENV, PROMPT_CACHE_DEFAULT, problems)
+    assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
+    if assess_effort not in _EFFORTS:
+        problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
     if llm is None or search is None or problems:
         raise MissingSetup("Second Read is not set up: " + "; ".join(problems) + ".")
     models = {tier: value for tier, var in MODEL_ENV.items() if (value := _get(source, var))}
@@ -189,6 +201,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         search_api_key=search[1],
         models=models,
         cache_prompts=cache_prompts,
+        assess_effort=assess_effort,
     )
 
 
@@ -267,7 +280,10 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
         search_provider=config.search_provider,
         search_api_key=config.search_api_key,
         models=overrides or None,
-        llm_options={"cache_prompts": config.cache_prompts},
+        llm_options={
+            "cache_prompts": config.cache_prompts,
+            "tag_effort": {tag: config.assess_effort for tag in ASSESS_TAGS},
+        },
     )
     log.info(
         "registry built: llm=%s search=%s agents=%d",

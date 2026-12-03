@@ -124,6 +124,15 @@ async def test_prompt_caching_off_by_default() -> None:
     assert isinstance(replay.body()["system"], str)
 
 
+async def test_effort_per_tag_overrides_the_tier() -> None:
+    replay = Replay("anthropic_text", "anthropic_text")
+    llm = make(replay, tag_effort={"factcheck.assess": "low"})
+    await llm.complete(MSGS, model_tier=ModelTier.MID, tag="factcheck.assess")
+    assert replay.body()["output_config"] == {"effort": "low"}
+    await llm.complete(MSGS, model_tier=ModelTier.MID, tag="factcheck.judge")
+    assert replay.body()["output_config"] == {"effort": "medium"}
+
+
 async def test_refusal_is_a_provider_error() -> None:
     replay = Replay("anthropic_refusal")
     with pytest.raises(ProviderError, match="refusal") as info:

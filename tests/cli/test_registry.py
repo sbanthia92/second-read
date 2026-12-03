@@ -305,3 +305,19 @@ async def test_prompt_cache_setting_reaches_the_adapter() -> None:
         assert registry.llm.cache_prompts is True
     finally:
         await aclose_registry(registry)
+
+
+async def test_assess_effort_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).assess_effort == "medium"
+    with pytest.raises(MissingSetup, match="SECONDREAD_ASSESS_EFFORT"):
+        resolve_env_config({**env, "SECONDREAD_ASSESS_EFFORT": "none"})
+    registry = await _build({**env, "SECONDREAD_ASSESS_EFFORT": "low"})
+    try:
+        assert isinstance(registry.llm, AnthropicLLM)
+        assert registry.llm.tag_effort == {
+            "factcheck.assess": "low",
+            "devils_advocate.assess": "low",
+        }
+    finally:
+        await aclose_registry(registry)
