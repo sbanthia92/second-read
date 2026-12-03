@@ -31,6 +31,8 @@ from secondread.agents.factcheck.schemas import (
 )
 from secondread.agents.factcheck.sources import (
     Source,
+    contested_numbers,
+    correction_backed,
     find_in_page,
     has_checkable_detail,
     is_http_url,
@@ -670,6 +672,21 @@ class ClaimResearch:
             )
         return dropped
 
+    def _backed_correction(self, judgment: Judgment | None, cited: list[Evidence]) -> str | None:
+        """The judge's correction, if a cited excerpt states its new details."""
+        if judgment is None or not judgment.correction:
+            return None
+        known = " ".join((self.claim.text, self.claim.standalone or "", self.context))
+        if correction_backed(judgment.correction, known, cited):
+            return judgment.correction
+        self._step(
+            ResearchAction.ASSESS,
+            "correction check",
+            "Suggested correction dropped: no cited excerpt states it.",
+            [e.url for e in cited],
+        )
+        return None
+
     async def _conclude(self, reason: str) -> ClaimOutcome:
         sources = list(self.sources.values())
         supporting = relevant(sources, Stance.SUPPORTS)
@@ -711,10 +728,30 @@ class ClaimResearch:
         sup_settled = settles(sources, Stance.SUPPORTS)
         con_settled = settles(sources, Stance.CONTRADICTS)
         contested = True
+        stale = False
         if judgment is not None:
             proposed, confidence = judgment.verdict, judgment.confidence
             explanation = judgment.explanation
             contested = judgment.contested
+            # For a numeric dispute, code decides whether anything backs the
+            # claim's own value: sources that confirm the date or the score
+            # do not contest a disputed count.
+            by_numbers = contested_numbers(
+                self.claim.checkable_text,
+                [s.evidence for s in supporting if s.evidence is not None],
+                [s.evidence for s in contradicting if s.evidence is not None],
+            )
+            if by_numbers is not None:
+                contested = by_numbers
+            if proposed == "wrong" and judgment.time_sensitive:
+                # A figure that changes over time, contradicted by evidence
+                # that may be older than the draft: an earlier value, not an
+                # error. Reported as could-not-verify.
+                proposed, stale = "unsupported", True
+                explanation = (
+                    "This figure changes over time, and the sources that disagree with it "
+                    f"may be older than the draft. {explanation}"
+                ).strip()
             # A claim is verified only if every checkable part is. Enforced
             # here, so one confirmed part cannot carry the whole sentence.
             failing = [p for p in judgment.parts if p.verdict != "verified"]
@@ -767,10 +804,9 @@ class ClaimResearch:
             )
         if proposed == "wrong" and con_settled:
             self._step(ResearchAction.STOP, "wrong", reason, [s.url for s in contradicting])
-            correction = judgment.correction if judgment is not None else None
-            return self._finish(
-                Verdict.WRONG, evidence_of(contradicting), confidence, explanation, correction
-            )
+            cited = evidence_of(contradicting)
+            correction = self._backed_correction(judgment, cited)
+            return self._finish(Verdict.WRONG, cited, confidence, explanation, correction)
         if (
             proposed == "wrong"
             and judgment is not None
@@ -786,19 +822,22 @@ class ClaimResearch:
                 "the disputed detail."
             )
             self._step(ResearchAction.STOP, "wrong", note, [s.url for s in contradicting])
+            cited = evidence_of(contradicting)
             return self._finish(
                 Verdict.WRONG,
-                evidence_of(contradicting),
+                cited,
                 min(confidence, SINGLE_SOURCE_MAX_CONFIDENCE),
                 f"{note} {explanation}".strip(),
-                judgment.correction,
+                self._backed_correction(judgment, cited),
             )
 
         # Not settled. Either the sources we found do not back the claim as
         # written (a finding the author should act on), or we simply could not
         # confirm it (a lower-severity note: absence of evidence is not error).
-        could_not_confirm = False
-        if proposed == "wrong":
+        could_not_confirm = stale
+        if stale:
+            note = explanation
+        elif proposed == "wrong":
             note = (
                 "One source contradicts this claim; a second independent source would settle it. "
                 f"{explanation}"

@@ -344,7 +344,7 @@ async def _single_contradiction(url: str, contested: bool) -> Any:
             "factcheck.queries": {"queries": ["liverpool 99 points"]},
             "factcheck.assess": assess(src(url, "contradicts", QUOTE)),
             "factcheck.judge": {
-                **judge("wrong", 0.85, correction="It was 97 points."),
+                **judge("wrong", 0.85, correction="The total was 99 points."),
                 "contested": contested,
             },
         }
@@ -363,7 +363,7 @@ async def test_one_reputable_uncontested_contradiction_is_wrong():
     assert "One reputable source contradicts this" in verdict.note
     [finding] = result.findings
     assert finding.severity is Severity.FACTUAL_ERROR
-    assert finding.suggestion == "It was 97 points."
+    assert finding.suggestion == "The total was 99 points."
 
 
 async def test_contested_or_unknown_source_contradiction_is_not_wrong():

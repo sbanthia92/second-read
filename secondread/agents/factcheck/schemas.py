@@ -111,9 +111,13 @@ class Judgment(BaseModel):
     """A verdict for each checkable part of the claim (number, date, name,
     place, cause, sequence). The claim is verified only if every part is."""
     contested: bool = True
-    """For a "wrong" verdict: True if any evidence supports the specific
-    detail the contradicting evidence disputes. Defaults to True (the cautious
-    reading) when the model does not say."""
+    """For a "wrong" verdict: True if any evidence states the claim's own value
+    for the disputed detail. Defaults to True (the cautious reading) when the
+    model does not say. For numbers, code decides instead (see
+    ``sources.contested_numbers``)."""
+    time_sensitive: bool = False
+    """For a "wrong" verdict: the disputed detail is a figure that changes over
+    time and the contradicting evidence may be older than the claim."""
 
 
 class DebateReply(BaseModel):

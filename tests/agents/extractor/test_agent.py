@@ -511,3 +511,36 @@ async def test_progress_callback_errors_do_not_break_extraction():
 def test_constructor_rejects_bad_limits():
     with pytest.raises(ValueError):
         ExtractorAgent(max_claims=0)
+
+
+def test_prompt_asks_for_headings_with_facts_and_places() -> None:
+    assert "A heading or title that states a checkable fact" in SYSTEM_PROMPT
+    assert "Where something happened (a venue, ground, city or" in SYSTEM_PROMPT
+    assert "Skip headings, questions" not in SYSTEM_PROMPT
+
+
+async def test_a_heading_with_a_fact_is_located_and_kept():
+    doc = Document.from_text(
+        "Relegation fears grow\n\nPOCHETTINO EQUALS 1980 DISASTER\n\n"
+        "United lost again on Wednesday at St. James' Park."
+    )
+    script = {
+        "claims": [
+            {
+                "quote": "POCHETTINO EQUALS 1980 DISASTER",
+                "standalone": "Pochettino's start equals a 1980 Manchester United disaster.",
+                "type": "factual",
+                "importance": 0.5,
+            },
+            {
+                "quote": "United lost again on Wednesday at St. James' Park.",
+                "standalone": "Manchester United lost on Wednesday at St. James' Park.",
+                "type": "factual",
+                "importance": 0.6,
+            },
+        ]
+    }
+    result, *_ = await run_on(doc, script)
+    texts = [c.text for c in claims_of(result)]
+    assert "POCHETTINO EQUALS 1980 DISASTER" in texts
+    assert any("St. James' Park" in t for t in texts)

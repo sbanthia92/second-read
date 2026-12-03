@@ -94,6 +94,11 @@ remote server under "Later: hosted version".
 
 ## Shipped
 
+- Fact-check fixes from a planted-error review: one reputable source settles a
+  disputed number even when other sources confirm other parts; headings that
+  state a fact and venues are extracted; a changing figure contradicted by a
+  possibly older source is "could not verify"; corrections must be stated by a
+  cited excerpt. Not yet measured on the evaluation set.
 - False alarms measured: 43 true-fact controls in documents 31-40, a
   false-alarm rate and a true-fact verified rate scored in code, the misses
   broken down by stage, Wilson 95% intervals, and a judge-vs-human agreement

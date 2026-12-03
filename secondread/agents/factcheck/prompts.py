@@ -138,9 +138,20 @@ The claim is "verified" only if every material part is verified, "wrong" if \
 any is contradicted, and "unsupported" otherwise; name the failing \
 part in the explanation. Evidence that confirms one part says nothing about \
 the other material parts.
-For a "wrong" verdict set "contested": true if any of the evidence supports \
-the specific detail that the contradicting evidence disputes, false if \
-nothing does.
+For a "wrong" verdict set "contested": true only if some evidence states the \
+claim's own value for the disputed detail (the same number, name, date or \
+place the contradicting evidence disputes), false otherwise. Evidence that \
+confirms other parts of the claim (the date, the score, the venue) does not \
+make the disputed detail contested.
+Set "time_sensitive": true if the disputed detail is a figure that changes \
+over time (a forecast, probability, odds, poll, running total, league \
+position, table, price or count to date) and the contradicting evidence could \
+be older than the claim. Such evidence shows an earlier value, not that the \
+claim is wrong.
+Give a "correction" only if an excerpt states the right value for the same \
+event, period and subject as the claim. If the evidence shows the claim is \
+wrong but not what is right, or is about a different match, season or run \
+of results, leave "correction" empty.
 Evidence about a different event, season, person or organisation than the one \
 the claim (read with its surrounding passage) is about does not count for or \
 against it.
