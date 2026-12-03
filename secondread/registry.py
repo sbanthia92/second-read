@@ -8,6 +8,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``ANTHROPIC_API_KEY`` | LLM key (required) |
 | ``TAVILY_API_KEY`` | search key (required) |
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
+| ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
 (``secondread.providers.llm``) and for other search providers
@@ -52,6 +53,7 @@ __all__ = [
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
     "MODEL_ENV",
+    "PROMPT_CACHE_ENV",
     "SEARCH_KEY_VARS",
     "SEARCH_PROVIDER_ENV",
     "EnvConfig",
@@ -81,6 +83,12 @@ A subset of ``secondread.providers.search.config.PROVIDERS`` (checked in
 tests): only providers verified against the live service are offered.
 """
 
+PROMPT_CACHE_ENV = "SECONDREAD_PROMPT_CACHE"
+PROMPT_CACHE_DEFAULT = True
+
+_ON = {"1", "on", "true", "yes"}
+_OFF = {"0", "off", "false", "no"}
+
 MODEL_ENV: dict[ModelTier, str] = {
     ModelTier.CHEAP: "SECONDREAD_MODEL_CHEAP",
     ModelTier.MID: "SECONDREAD_MODEL_MID",
@@ -98,10 +106,23 @@ class EnvConfig:
     llm_api_key: str = field(repr=False)
     search_api_key: str = field(repr=False)
     models: dict[ModelTier, str] = field(default_factory=dict)
+    cache_prompts: bool = PROMPT_CACHE_DEFAULT
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
     return (env.get(name) or "").strip()
+
+
+def _flag(env: Mapping[str, str], name: str, default: bool, problems: list[str]) -> bool:
+    value = _get(env, name).lower()
+    if not value:
+        return default
+    if value in _ON:
+        return True
+    if value in _OFF:
+        return False
+    problems.append(f"{name} must be on or off")
+    return default
 
 
 def _choose(
@@ -157,7 +178,8 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         key_vars=SEARCH_KEY_VARS,
         problems=problems,
     )
-    if llm is None or search is None:
+    cache_prompts = _flag(source, PROMPT_CACHE_ENV, PROMPT_CACHE_DEFAULT, problems)
+    if llm is None or search is None or problems:
         raise MissingSetup("Second Read is not set up: " + "; ".join(problems) + ".")
     models = {tier: value for tier, var in MODEL_ENV.items() if (value := _get(source, var))}
     return EnvConfig(
@@ -166,6 +188,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         search_provider=search[0],
         search_api_key=search[1],
         models=models,
+        cache_prompts=cache_prompts,
     )
 
 
@@ -192,12 +215,15 @@ def build_registry(
     search_provider: str | None = None,
     search_api_key: str | None = None,
     models: Mapping[ModelTier | str, str] | None = None,
+    llm_options: Mapping[str, object] | None = None,
 ) -> AgentRegistry:
     """Build a registry from explicit clients, or from provider names and keys.
 
     Pass ``llm`` or (``llm_provider`` and ``llm_api_key``); likewise ``search``
     or (``search_provider`` and ``search_api_key``). ``fetcher`` defaults to
     the SSRF-safe ``HttpFetcher`` and ``agents`` to ``default_agents()``.
+    ``llm_options`` are passed to the LLM adapter (for example
+    ``cache_prompts``).
     """
     if llm is None:
         if not llm_provider or not llm_api_key:
@@ -205,7 +231,9 @@ def build_registry(
         from secondread.providers.llm import make_llm_client
 
         try:
-            llm = make_llm_client(llm_provider, llm_api_key, models=models)
+            llm = make_llm_client(
+                llm_provider, llm_api_key, models=models, **dict(llm_options or {})
+            )
         except ValueError:
             known = ", ".join(LLM_KEY_VARS)
             raise MissingSetup(f"unknown LLM provider {llm_provider!r} (known: {known})") from None
@@ -239,6 +267,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
         search_provider=config.search_provider,
         search_api_key=config.search_api_key,
         models=overrides or None,
+        llm_options={"cache_prompts": config.cache_prompts},
     )
     log.info(
         "registry built: llm=%s search=%s agents=%d",

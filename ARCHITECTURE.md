@@ -348,6 +348,27 @@ Measured split of that review: fact-check $0.31 (assessing sources alone
 $0.23, 17 calls), devil's advocate on Opus $0.30, planning $0.04, extraction
 and copy edit $0.02. By model: Opus $0.34, Sonnet $0.30, Haiku $0.02.
 
+**Cost cuts are measured one at a time on the smoke set.**
+Each candidate sits behind a setting and is kept only if, on the 3-document
+smoke set (one run, full pipeline, judged), wrong facts caught drop by no more
+than one, false alarms do not rise, and citation support holds. Three documents
+are noisy: a difference of one or two items is not a real difference. The
+"before" is main at dc5f631: $0.749 model cost per document ($0.973 with
+search), wrong facts 12/14, false alarms 2/13, citation support 112/146 (0.77).
+
+| Change | Setting | Model $/doc | Wrong facts | False alarms | Citation support | Kept |
+|---|---|---|---|---|---|---|
+| Prompt caching | `SECONDREAD_PROMPT_CACHE` | $0.653 (-13%) | 14/14 | 1/13 | 130/172 (0.76) | yes, on by default |
+
+*Prompt caching.* The system prompt (instructions plus the tool schema, which
+renders before it) carries a cache breakpoint, so the many fact-check and
+devil's-advocate calls that share a prompt read it at a tenth of the input
+price. Document and retrieved text are never cached. In the smoke run 221,000
+input tokens were cache reads and 15,000 cache writes, against 217,000
+uncached. Caching does not change what the model sees, so the quality
+differences above are run-to-run noise. Cost: a 25% surcharge on each cache
+write, paid back by the second call with the same prompt within five minutes.
+
 ### Product shape
 
 **Local and bring-your-own-key, not hosted.**
