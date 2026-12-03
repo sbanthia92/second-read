@@ -55,7 +55,13 @@ from secondread.orchestrator.authwatch import AuthWatch, WatchedLLM, WatchedSear
 from secondread.orchestrator.classify import classify
 from secondread.orchestrator.conflicts import Decision, rebuttal_finding_id, resolve_conflicts
 from secondread.orchestrator.labels import agent_rank, label
-from secondread.orchestrator.planning import default_plan, plannable_agents, validate_plan
+from secondread.orchestrator.planning import (
+    cap_deep_claims,
+    deep_claim_cap,
+    default_plan,
+    plannable_agents,
+    validate_plan,
+)
 from secondread.orchestrator.progress import ProgressTracker
 from secondread.orchestrator.reactions import (
     apply_ruling,
@@ -393,6 +399,9 @@ class Orchestrator:
                     plan = fallback.model_copy(
                         update={"rationale": f"profile default (plan rejected: {reason})"}
                     )
+        if self.registry.words_per_deep_claim:
+            cap = deep_claim_cap(job.document.word_count, self.registry.words_per_deep_claim)
+            plan = cap_deep_claims(plan, job.ledger, cap)
         job.plan = plan
         agents = ", ".join(label(a) for a in plan.agents) or "none"
         job.tracker.emit(step, f"Plan: {agents}", 1.0)

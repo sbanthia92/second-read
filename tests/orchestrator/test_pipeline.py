@@ -682,3 +682,31 @@ async def test_orchestrator_class_direct_use() -> None:
     report = await orch.review(OPINION_DOC, Profile.OPINION)
     assert report.document_id == OPINION_DOC.id
     assert report.must_fix
+
+
+async def test_deep_research_is_scaled_to_length_when_asked() -> None:
+    deep = ["claim_thesis", "claim_goals", "claim_shots", "claim_points"]
+    llm = FakeLLM(
+        {
+            "orchestrator.plan": {
+                "agents": ["factcheck"],
+                "deep_research_claim_ids": deep,
+                "claim_budgets": [],
+                "rationale": "deep",
+            }
+        }
+    )
+    agents = standard_agents()
+    registry = make_registry(agents, llm)
+    registry.words_per_deep_claim = 10_000  # any document here gets the minimum
+    await pipeline.run_review(OPINION_DOC, Profile.OPINION, ProgressRecorder(), registry=registry)
+    plan = agents[1].runs[0].plan
+    assert plan is not None
+    assert plan.deep_research_claim_ids == ["claim_thesis", "claim_goals"]
+
+    agents = standard_agents()
+    await pipeline.run_review(
+        OPINION_DOC, Profile.OPINION, ProgressRecorder(), registry=make_registry(agents, llm)
+    )
+    plan = agents[1].runs[0].plan
+    assert plan is not None and plan.deep_research_claim_ids == deep

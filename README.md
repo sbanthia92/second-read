@@ -159,6 +159,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_MODEL_CHEAP`, `_MID`, `_STRONG` | Override the model used for each tier |
 | `SECONDREAD_ASSESS_EFFORT` | Thinking effort for judging sources: `low`, `medium` (default) or `high` |
 | `SECONDREAD_DEVILS_ADVOCATE_TIER` | Model tier for the devil's advocate: `mid` (default, Sonnet) or `strong` (Opus) |
+| `SECONDREAD_DEEP_BY_LENGTH` | `on` to cap deep research at one claim per 150 words (default `off`) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |

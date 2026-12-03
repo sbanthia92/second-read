@@ -361,6 +361,7 @@ search), wrong facts 12/14, false alarms 2/13, citation support 112/146 (0.77).
 | Prompt caching | `SECONDREAD_PROMPT_CACHE` | $0.653 (-13%) | 14/14 | 1/13 | 130/172 (0.76) | yes, on by default |
 | Low effort for assessing evidence | `SECONDREAD_ASSESS_EFFORT=low` | $0.601 (-8% vs caching) | 12/14 | 0/13 | 134/158 (0.85) | no |
 | Devil's advocate on Sonnet | `SECONDREAD_DEVILS_ADVOCATE_TIER=mid` | $0.546 (-16% vs caching) | 13/14 | 1/13 | 106/137 (0.77) | yes, on by default |
+| Deep research scaled to length | `SECONDREAD_DEEP_BY_LENGTH=on` | $0.501 (-8% vs Sonnet advocate) | 11/14 | 2/13 | 112/146 (0.77) | no |
 
 *Prompt caching.* The system prompt (instructions plus the tool schema, which
 renders before it) carries a cache breakpoint, so the many fact-check and
@@ -388,6 +389,14 @@ within the one-fact limit (the devil's advocate does not decide fact verdicts,
 so this is run-to-run noise). Kept, and on by default; `strong` brings Opus
 back. The judging step of this run stalled on a connection and was redone on
 the saved reports (`eval rescore --judge`), so its timing is not recorded.
+
+*Deep research scaled to length* (against main with caching and the Sonnet
+advocate: $0.546, 13/14, 1/13, 0.77). Deep research was capped at one claim per
+150 words (at least two), so the ~500-word smoke documents got three deep
+claims instead of up to eight. Model cost fell 8%, but wrong facts caught fell
+by two and false alarms rose by one. Two of the misses were wrong numbers left
+at "unsupported" after the single search a non-deep claim gets: the extra
+rounds are what settle them. Dropped; the setting stays (default off).
 
 ### Product shape
 
