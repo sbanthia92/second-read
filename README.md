@@ -199,54 +199,54 @@ receives no data.
 
 ## How well it works
 
-**What was tested.** Four articles written for the test, each with errors
-planted in it that cannot be settled from memory (recent results, exact
-figures): 19 planted wrong facts in all. Every planted error has an answer key
-recording the exact sentence and the true value. Each article was reviewed once
-by two setups:
+**What was tested.** The ten hard documents of the evaluation set (31-40):
+articles and design docs written for the test, with errors planted that cannot
+be settled from memory (recent results, exact figures, vote counts). Each has
+an answer key recording the sentence and the true value: 45 planted wrong
+facts, 10 unsupported claims, 10 weak arguments, and 43 marked true facts used
+to count false alarms. Each document was reviewed once (December 2026) by two
+setups:
 
-- **Single prompt:** one request to the model Second Read uses for its
-  strongest tier, "review this and argue the other side". No web search, so it
-  cannot look anything up or cite a page.
+- **Single prompt:** one request to Claude Opus 5.5, "review this and argue the
+  other side". No web search, so it cannot look anything up or cite a page.
 - **Second Read:** the full review described below, with web search.
 
 **What "caught" means.** The report has a factual-error finding on the
 sentence that holds the planted error. A "could not verify" note does not
-count, so a careful miss scores as a miss. "Rebutted" means a counter-argument
-was written against a deliberately weak argument; "caught" for borrowed
-sentences means an originality note on the copied sentence.
+count, so a careful miss scores as a miss. A false alarm is a factual-error or
+unsupported finding on one of the 43 marked true facts.
 
 | | Single prompt | Second Read |
 | --- | --- | --- |
-| Planted wrong facts caught (of 19) | 7 | 13 |
-| ...of those, with a cited source | 0 | 13 |
-| Weak arguments rebutted (of 4) | 2 | 4 |
-| Borrowed sentences caught (of 3) | 3 | 1 |
-| Tokens per article | about 5,000 | about 136,000 |
+| Planted wrong facts caught (of 45) | 18 (40%) | 39 (87%) |
+| ...with a cited source | 4% | 87% |
+| ...flagged at any level | 56% | 96% |
+| True facts called wrong (of 43) | 7 (16%) | 1 (2%) |
+| True facts confirmed with a source | 0% | 70% |
+| Weak arguments rebutted (of 10) | 5 | 9 |
+| Unsupported claims caught (of 10) | 9 | 7 |
+| Grammar errors caught | 97% | 63% |
+| Borrowed sentences caught | 100% | 57% |
+| Model cost per document | $0.07 | $0.54, plus about 32 searches |
+| Time per document | 27 s | 122 s |
+
+95% intervals: wrong facts caught 27-55% for the single prompt and 74-94% for
+Second Read, which do not overlap; false alarms 8-30% and 0-12%, which overlap
+slightly.
 
 **Reading the result.** Second Read earns its cost on claims that need looking
-up: recent events, exact figures, and details a model cannot know from memory.
-The gain appears to come mainly from searching and reading sources, though
-this test did not separate that from the other design choices. Every finding
-names its source so you can check it in one click. It is slower, uses about 27
-times the tokens, and did worse on borrowed sentences.
+up: it caught about twice as many planted wrong facts, called far fewer true
+facts wrong, and every finding names its source so you can check it in one
+click. The single prompt is about ten times cheaper and four times faster, and
+it is better at polish: grammar and borrowed sentences.
 
-**Limits of this test.** The October numbers above were scored with a stricter
-matching rule than the one in use now, which also counts a finding on the whole
-sentence that holds a short planted phrase. It is small: 19 errors, one run each, so each error
-is worth about five points and the exact percentages are rough. It does not
-say which of the six misses were careful "could not verify" results and which
-were missed outright. A larger run (all 40 documents, three runs each) is on
-the [roadmap](ROADMAP.md).
-
-**False alarms.** The evaluation now marks 43 checkable true facts in the hard
-documents and counts how often a finding calls one wrong or unsupported. A
-first measurement on three of those documents (December 2026, one run): Second
-Read flagged 2 of 13 true facts (95% interval 4%–42%) and confirmed 9 of 13
-with a source; the single prompt also flagged 2 of 13 and confirmed none. Its
-missed wrong facts: one never extracted as a claim, one left at "could not
-verify". Three documents are too few to rank the two setups; the full run will
-give a firmer rate.
+**Limits of this test.** One run of ten documents, so each wrong fact is worth
+about two points and run-to-run variation is not included (two runs agree on
+about 90% of the verdicts they share). The documents were written for the test.
+These numbers were measured before the latest fact-check changes (settling a
+disputed number on one reputable source, checking headings and venues,
+holding back on changing figures), which have not been re-measured. Saved
+reports can be rescored for free (`eval/README.md`).
 
 Getting the most from it:
 
