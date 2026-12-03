@@ -58,6 +58,7 @@ from secondread.orchestrator.planning import WORDS_PER_DEEP_CLAIM
 log = logging.getLogger(__name__)
 
 __all__ = [
+    "AGENT_TIERS",
     "ASSESS_EFFORT_ENV",
     "CITATION_CHECK_ENV",
     "DEEP_BY_LENGTH_ENV",
@@ -104,6 +105,15 @@ ASSESS_TAGS = ("factcheck.assess", "devils_advocate.assess")
 _EFFORTS = ("low", "medium", "high")
 
 DEVILS_ADVOCATE_TIER_ENV = "SECONDREAD_DEVILS_ADVOCATE_TIER"
+AGENT_TIERS: dict[str, ModelTier] = {
+    "extractor": ModelTier.STRONG,
+    "copyedit": ModelTier.STRONG,
+}
+"""Agents that run on a different tier in real reviews than their class default:
+claim extraction and copy edit on the strong tier (Opus). Missed claims cost
+catches downstream, and the copy editor on the cheap tier trailed a single
+Opus prompt on grammar."""
+
 DEVILS_ADVOCATE_TIER_DEFAULT = ModelTier.MID
 _ADVOCATE_TIERS = (ModelTier.STRONG, ModelTier.MID)
 
@@ -267,16 +277,16 @@ def default_agents(
     ``extraction_cache`` (a directory) wraps the extractor in
     ``CachingExtractor``, so a re-review of the same text reuses its claims.
     """
-    extractor: Agent = ExtractorAgent()
+    extractor: Agent = ExtractorAgent(model_tier=AGENT_TIERS["extractor"])
     if extraction_cache:
         extractor = CachingExtractor(extractor, extraction_cache)
     return [
         extractor,
         FactCheckAgent(memory_first=memory_first, check_citations=check_citations),
         DevilsAdvocateAgent(model_tier=advocate_tier),
-        CopyEditAgent(),
+        CopyEditAgent(model_tier=AGENT_TIERS["copyedit"]),
         StructureAgent(),
-        OriginalityAgent(),
+        OriginalityAgent(recognise_quotes=True),
     ]
 
 

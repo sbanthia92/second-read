@@ -29,7 +29,7 @@ def test_default_plan_uses_profile_agents_without_extractor() -> None:
         expected = [a for a in PROFILE_AGENTS[profile] if a is not AgentName.EXTRACTOR]
         assert plan.agents == expected
     design = default_plan(Profile.DESIGN_DOC, bare_ledger(), Budget(), available=ALL)
-    assert AgentName.ORIGINALITY not in design.agents
+    assert AgentName.ORIGINALITY in design.agents
 
 
 def test_default_plan_only_schedules_available_agents() -> None:
@@ -129,9 +129,9 @@ VALIDATE_CASES = [
     ),
     (
         "agent not allowed by profile dropped",
-        _reply(agents=["originality", "structure"]),
-        Profile.DESIGN_DOC,
-        ["factcheck", "devils_advocate", "structure"],
+        _reply(agents=["copyedit", "structure"]),
+        Profile.OPINION,
+        ["factcheck", "devils_advocate", "copyedit", "originality"],
         "",
     ),
     ("no agents left rejected", _reply(agents=["astrologer"]), Profile.OPINION, None, "no allowed"),
@@ -219,7 +219,7 @@ def test_validate_plan_respects_registry() -> None:
     assert plan.agents == [AgentName.DEVILS_ADVOCATE]
 
 
-def test_originality_is_required_for_opinion_only_when_available() -> None:
+def test_originality_is_required_only_when_available() -> None:
     ledger = bare_ledger()
     reply = _reply(agents=["factcheck"])
     plan, _ = validate_plan(
@@ -231,7 +231,8 @@ def test_originality_is_required_for_opinion_only_when_available() -> None:
         reply, profile=Profile.DESIGN_DOC, ledger=ledger, budget=Budget(), available=ALL
     )
     assert plan is not None
-    assert "originality" not in [a.value for a in plan.agents]
+    # Design docs keep it too, for the well-known-line check.
+    assert "originality" in [a.value for a in plan.agents]
 
 
 def test_deep_claim_cap_scales_with_length() -> None:

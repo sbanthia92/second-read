@@ -5,8 +5,9 @@ Every rule takes a ``ClaimLedger``, never mutates it, and returns a
 only, never document text, so they are safe to trace). The rules, from
 ARCHITECTURE.md "Conflict rules":
 
-1. ``drop_copy_edits_on_flagged_spans``: a copy edit touching a span flagged
-   wrong or unsupported is dropped; the fact finding wins.
+1. ``note_copy_edits_on_flagged_spans``: a copy edit touching a span flagged
+   wrong or unsupported is kept, with a note that the sentence also has a
+   fact issue to fix first (dropping it lost real fixes).
 2. ``discard_fact_rebuttals_on_verified``: a rebuttal attacking a verified
    claim is kept only if it targets the interpretation; a fact-targeted one is
    discarded (or narrowed to its non-verified targets), with its finding.
@@ -144,8 +145,17 @@ def flagged_spans(ledger: ClaimLedger) -> list[Span]:
     return spans
 
 
-def drop_copy_edits_on_flagged_spans(ledger: ClaimLedger) -> Resolution:
-    """Rule 1: drop copy edits overlapping a span flagged wrong or unsupported."""
+FLAGGED_SENTENCE_NOTE = "This sentence also has a fact issue under Must fix: correct that first."
+
+
+def note_copy_edits_on_flagged_spans(ledger: ClaimLedger) -> Resolution:
+    """Rule 1: keep copy edits overlapping a flagged span, noting the fact issue.
+
+    An earlier version dropped them so the fact finding would win, but that
+    hid real fixes: a typo in a sentence that also held an unsupported figure
+    never reached the report. The copy edit now stays, says the sentence has
+    a fact issue to fix first, and ranks below the fact finding as before.
+    """
     out = ledger.model_copy(deep=True)
     spans = flagged_spans(out)
     decisions: list[Decision] = []
@@ -154,11 +164,15 @@ def drop_copy_edits_on_flagged_spans(ledger: ClaimLedger) -> Resolution:
             continue
         span = finding.span
         if any(span.overlaps(flagged) for flagged in spans):
-            out.remove_finding(finding.id)
+            if FLAGGED_SENTENCE_NOTE not in finding.message:
+                noted = finding.model_copy(
+                    update={"message": f"{finding.message} {FLAGGED_SENTENCE_NOTE}".strip()}
+                )
+                out.findings[finding.id] = noted
             decisions.append(
                 Decision(
                     "copy_edit_vs_fact",
-                    "dropped",
+                    "kept with a note",
                     (finding.id,),
                     "copy edit touches a span flagged wrong or unsupported",
                 )
@@ -427,7 +441,7 @@ def resolve_conflicts(ledger: ClaimLedger) -> Resolution:
         ensure_rebuttal_findings,
         discard_fact_rebuttals_on_verified,
         downgrade_unsourced_rebuttals,
-        drop_copy_edits_on_flagged_spans,
+        note_copy_edits_on_flagged_spans,
         drop_copy_edits_on_borrowed_spans,
         merge_same_span_findings,
     ):

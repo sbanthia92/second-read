@@ -201,8 +201,10 @@ async def test_full_fake_pipeline_produces_valid_report() -> None:
     assert report.document_id == OPINION_DOC.id
     assert report.profile is Profile.OPINION
     assert [f.id for f in report.must_fix] == ["find_goals", "find_fatigue"]
-    assert [f.id for f in report.polish] == ["find_their"]  # rule 1 dropped find_ce_goals
-    assert "find_ce_goals" not in report.ledger.findings
+    # Rule 1 keeps the copy edit on the flagged claim, with a note.
+    assert {f.id for f in report.polish} == {"find_their", "find_ce_goals"}
+    noted = next(f for f in report.polish if f.id == "find_ce_goals")
+    assert "fact issue under Must fix" in noted.message
     assert [f.id for f in report.originality] == ["find_orig"]
     assert report.should_fix == []  # structure is not an opinion-profile agent
     assert [r.id for r in report.counter_case] == ["reb_fatigue", "reb_shots", "reb_extra"]
@@ -211,7 +213,7 @@ async def test_full_fake_pipeline_produces_valid_report() -> None:
         "factual_error": 1,
         "unsupported": 1,
         "strong_rebuttal": 3,
-        "style": 1,
+        "style": 2,
         "consider": 2,
     }
     assert sum(report.counts.values()) == len(report.ledger.findings)
@@ -281,7 +283,7 @@ async def test_auto_classification_with_llm() -> None:
     assert report.profile is Profile.DESIGN_DOC
     structure, originality = agents[5], agents[4]
     assert len(structure.runs) == 1
-    assert originality.runs == []
+    assert len(originality.runs) == 1  # well-known-line check runs on design docs
     assert [f.id for f in report.should_fix] == ["find_structure"]
     assert llm.calls[0].tag == "orchestrator.classify"
 

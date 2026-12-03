@@ -397,3 +397,13 @@ async def test_extraction_cache_setting(tmp_path: Path) -> None:
         assert isinstance(registry.get(AgentName.EXTRACTOR), ExtractorAgent)
     finally:
         await aclose_registry(registry)
+
+
+def test_extraction_and_copy_edit_run_on_the_strong_tier() -> None:
+    agents = {a.name: a for a in default_agents()}
+    extractor, copyedit = agents[AgentName.EXTRACTOR], agents[AgentName.COPYEDIT]
+    assert isinstance(extractor, ExtractorAgent) and extractor.model_tier is ModelTier.STRONG
+    assert isinstance(copyedit, CopyEditAgent) and copyedit.model_tier is ModelTier.STRONG
+    advocate, structure = agents[AgentName.DEVILS_ADVOCATE], agents[AgentName.STRUCTURE]
+    assert isinstance(advocate, DevilsAdvocateAgent) and advocate.model_tier is ModelTier.MID
+    assert isinstance(structure, StructureAgent) and structure.model_tier is ModelTier.MID

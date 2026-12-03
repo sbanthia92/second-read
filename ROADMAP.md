@@ -43,43 +43,39 @@ remote server under "Later: hosted version".
    unsupported claims, where a single prompt caught all 4. Flag specific
    statistics and quotations that no source backs, even when nothing
    contradicts them.
-6. **Recognise famous quotations.** The originality check finds near-copies
-   through search but missed well-known lines that a model recognises from
-   memory (1 of 3, against 3 of 3). Add a check against public-domain texts
-   and quotation collections.
-7. **Stronger rebuttals.** Judged rebuttal quality was 3.75 out of 5, against
+6. **Stronger rebuttals.** Judged rebuttal quality was 3.75 out of 5, against
    4.5 for a single prompt. Give the devil's advocate more room on the top
    claims and judge its drafts before reporting them.
-8. **PDF sources.** Official reports and papers are often PDFs, which the
+7. **PDF sources.** Official reports and papers are often PDFs, which the
    fetcher cannot read today.
 
 ## Next: cost and speed
 
-9. **Cheaper reviews.** Model cost per review fell 27% (to about $0.55 for
+8. **Cheaper reviews.** Model cost per review fell 27% (to about $0.55 for
     a 500-700-word draft) with prompt caching and the devil's advocate on
     Sonnet. Three other cuts were measured and dropped: lower effort for
     assessing sources, capping deep research by length, and settling claims
     from memory first. The fact-checker's source assessment is now the largest
     cost; next ideas are shorter source excerpts in that prompt and reusing
     pages across claims before searching again.
-10. **Faster reviews.** About two minutes today. Run more research in
+9. **Faster reviews.** About two minutes today. Run more research in
     parallel and stream partial results as they arrive.
 
 ## Next: features
 
-11. **Style guide from the MCP tool.** The command line accepts
+10. **Style guide from the MCP tool.** The command line accepts
     `--style-guide`; the `review_document` tool does not yet.
-12. **More profiles.** Two more are planned: a report or analyst-note profile
+11. **More profiles.** Two more are planned: a report or analyst-note profile
     (number consistency, source checks) and an essay profile.
-13. **Save the report as HTML.** The HTML renderer exists for email; expose it
+12. **Save the report as HTML.** The HTML renderer exists for email; expose it
     as a command-line option.
-14. **More providers.** Adapters for OpenAI, Brave Search and Exa are in the
+13. **More providers.** Adapters for OpenAI, Brave Search and Exa are in the
     code but switched off. Enable each one after a real review has run
     through it end to end.
 
 ## Later: hosted version
 
-15. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
+14. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
     ChatGPT or Cursor, sign in with Google, add a key once, get the report by
     email. This makes Second Read usable from claude.ai and ChatGPT without
     installing anything. It needs hosting, a job queue, encrypted key storage
@@ -87,13 +83,18 @@ remote server under "Later: hosted version".
 
 ## Evaluation
 
-16. **A fuller evaluation.** Documents 31-40 (the hard set), Second Read
+15. **A fuller evaluation.** Documents 31-40 (the hard set), Second Read
     against the single-prompt baseline, three runs: the first judged, the
     other two scored in code only (about $37). Publish catch rates and false
     alarms with 95% intervals in the README.
 
 ## Shipped
 
+- Famous quotations: one Sonnet call recognises well-known lines used without
+  credit (opinion pieces and design docs), labelled as recognised by the model.
+  Claim extraction and copy edit moved to Opus; copy edits on sentences with a
+  fact issue are kept with a note instead of dropped. Not yet measured on the
+  evaluation set.
 - Fact-check fixes from a planted-error review: one reputable source settles a
   disputed number even when other sources confirm other parts; headings that
   contain a number and sentences naming a venue are always extracted (a code

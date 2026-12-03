@@ -140,15 +140,16 @@ email) and plain text. Sections, in order:
 
 | Agent | Does | Model tier | Notes |
 | --- | --- | --- | --- |
-| Extractor | Claims with spans and importance | cheap | Asks for verbatim quotes and locates them in code. |
+| Extractor | Claims with spans and importance | strong | Asks for verbatim quotes and locates them in code; a code scan adds headings with a number and venue sentences. |
 | Fact-checker | Verdict per factual claim, with cited evidence | mid | Bounded research loop per claim; code enforces the evidence rules. |
-| Devil's advocate | Strongest opposing case from retrieved counter-evidence | strong | Same bounded loop; opinion and design-doc prompt variants. |
-| Copy editor | Line edits that keep the author's voice | cheap | Verbatim quote plus replacement; unlocatable edits are dropped. |
+| Devil's advocate | Strongest opposing case from retrieved counter-evidence | mid | Same bounded loop; opinion and design-doc prompt variants. |
+| Copy editor | Line edits that keep the author's voice | strong | Verbatim quote plus replacement; unlocatable edits are dropped. |
 | Structure reviewer | Flow, order, missing sections, gaps | mid | One call over the whole document; long ones reduced to an outline. |
-| Originality checker | Near-matches to text found online | none | No model call: sampling, search and similarity are all code. |
+| Originality checker | Near-matches online, and well-known lines used without credit | mid (one call) | Search and similarity are code (opinion pieces only); one model call recognises famous lines (every profile). |
 
-Default models: Claude Haiku 4.5 (cheap), Sonnet 5.5 (mid) and Opus 5.5
-(strong). Each tier can be overridden with `SECONDREAD_MODEL_CHEAP`, `_MID`
+Classification of the profile runs on the cheap tier and planning and debate
+rulings on the strong tier. Default models: Claude Haiku 4.5 (cheap), Sonnet
+5.5 (mid) and Opus 5.5 (strong). Each tier can be overridden with `SECONDREAD_MODEL_CHEAP`, `_MID`
 and `_STRONG`.
 
 ### The research loop
@@ -187,8 +188,9 @@ Applied after the reaction round, as pure functions over the ledger that return
 a new ledger plus the decisions taken (IDs and reasons only, never document
 text):
 
-- a copy edit on a span flagged wrong or unsupported is dropped, and so is one
-  on borrowed or quoted text;
+- a copy edit on a span flagged wrong or unsupported is kept with a note that
+  the sentence has a fact issue to fix first (it used to be dropped, which hid
+  real typo fixes); one on borrowed or quoted text is dropped;
 - a rebuttal that attacks a verified claim is kept only if it targets the
   interpretation, not the fact;
 - findings from two agents on the same span merge into one with both reasons;
@@ -360,16 +362,29 @@ text. Cost: fixed rules cannot weigh nuance a human editor would.
 ### Models and cost
 
 **Three model tiers by task.**
-Why: extraction and copy edits need a cheap model; judging evidence and
-building the opposing case need a mid one; planning and ruling on debates use
-a strong one. The devil's advocate ran on the strong tier until a smoke-set
-measurement showed Sonnet matched it (below). Cost: three model settings to
-configure.
+Why: the fact-checker makes most of a review's model calls, so it runs on the
+mid tier (Sonnet), as do the devil's advocate and the structure reviewer.
+Claim extraction and copy edit run on the strong tier (Opus): in the
+10-document evaluation two of six missed wrong facts were never extracted, and
+the copy editor on Haiku caught 63% of planted grammar errors against 97% for a
+single Opus prompt. Each adds about a cent per review. Planning and debate
+rulings stay on Opus; profile classification stays on Haiku. The devil's
+advocate ran on the strong tier until a smoke-set measurement showed Sonnet
+matched it (below). Cost: three model settings to configure, and about $0.04
+more per review than with extraction and copy edit on Haiku.
 
-**The originality check uses no model.**
+**The originality check is code, plus one model call for famous lines.**
 Why: sampling, exact-phrase search and similarity scoring are deterministic,
-cheap and reproducible. Cost: it finds near-copies online but misses well-known
-lines a model would recognise from memory. Findings are labelled heuristic.
+cheap and reproducible, but they missed well-known lines a model recognises
+from memory (Second Read caught 57% of planted borrowed sentences against 100%
+for a single prompt). One Sonnet call (`originality.quotes`) now lists
+sentences that reproduce a well-known line, with author and work; code keeps
+only confident answers that name an author, skips sentences that already
+credit that author, quotes only the draft's own sentence, and labels the
+finding "recognised by the model; not found online". The web search runs for
+opinion pieces only; the quote check runs for design docs too. Cost: about a
+cent per review, and a model can misattribute or over-recognise a line, so
+the finding stays low-severity and heuristic.
 
 **Structured output via tool calls, with one re-ask.**
 Why: current Claude models reject a forced `tool_choice`, so the adapter
@@ -588,8 +603,8 @@ that ChatGPT and claude.ai on the web can use Second Read.
 - **Unsupported claims.** Specific statistics and quotations that no source
   backs are caught less often than contradicted ones.
 - **Sources.** Web pages only; PDFs are not read.
-- **Originality.** A heuristic; famous quotations recognised from memory are
-  missed.
+- **Originality.** A heuristic; famous lines are recognised by a model and
+  can be misattributed; close copies are found only for sampled sentences.
 - **Latency and cost.** About two minutes, roughly 170,000 tokens and $0.55 in
   model tokens for a 500-700-word article, plus about 30 searches.
 

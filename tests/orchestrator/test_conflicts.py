@@ -16,11 +16,12 @@ from secondread.contracts import (
     Verdict,
 )
 from secondread.orchestrator.conflicts import (
+    FLAGGED_SENTENCE_NOTE,
     discard_fact_rebuttals_on_verified,
     downgrade_unsourced_rebuttals,
-    drop_copy_edits_on_flagged_spans,
     ensure_rebuttal_findings,
     merge_same_span_findings,
+    note_copy_edits_on_flagged_spans,
     rank_findings,
     rank_rebuttals,
     resolve_conflicts,
@@ -118,13 +119,15 @@ def test_rule1_copy_edit_vs_fact(case: CopyEditCase) -> None:
     ledger.add_finding(finding("find_ce", CE, Severity.STYLE, case.copy_span))
     before = ledger.model_copy(deep=True)
 
-    result = drop_copy_edits_on_flagged_spans(ledger)
+    result = note_copy_edits_on_flagged_spans(ledger)
 
-    assert ("find_ce" in result.ledger.findings) is case.kept
+    # Copy edits are never dropped; one on a flagged span carries a note.
+    assert "find_ce" in result.ledger.findings
     assert ledger == before, "rules must not mutate their input"
+    noted = FLAGGED_SENTENCE_NOTE in result.ledger.findings["find_ce"].message
+    assert noted is (not case.kept)
     if not case.kept:
         assert result.decisions[0].rule == "copy_edit_vs_fact"
-        assert all("find_ce" not in e.copy_edit_ids for e in result.ledger.entries.values())
     for extra in case.extra:
         assert extra.id in result.ledger.findings
 
@@ -503,7 +506,8 @@ def test_resolve_conflicts_on_sample_ledger() -> None:
     out = result.ledger
 
     assert ledger == before
-    assert "find_ce_goals" not in out.findings  # rule 1
+    # Rule 1 keeps the copy edit on the flagged claim, with a note.
+    assert FLAGGED_SENTENCE_NOTE in out.findings["find_ce_goals"].message
     assert "find_their" in out.findings  # copy edit on unchecked claim kept
     assert "find_reb_fact" not in out.findings  # rule 2
     assert all(r.id != "reb_fact" for e in out.entries.values() for r in e.rebuttals)
