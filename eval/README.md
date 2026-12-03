@@ -187,6 +187,42 @@ ended, and the first queries tried. Reports saved before these were recorded
 show no planned depth or failure reasons. A pipeline that keeps no research
 ledger (the single-prompt baseline) gets no diagnosis.
 
+## Smoke run (live, capped)
+
+`eval/smoke.txt` lists three hard documents (answers need a source), covering
+both profiles: `35-postgres-18-upgrade` and `37-metlife-final` (opinion) and
+`39-logical-replication-reporting` (design doc), with 14 planted wrong facts
+between them.
+
+```sh
+uv run python -m eval run -p baseline -p full=eval.live:full \
+  --llm eval.live:make_llm --judge --docs @eval/smoke.txt --max-cost 10
+uv run python -m eval smoke-report eval/results/<stamp>.json   # table vs eval/smoke-baseline.json
+```
+
+`--docs @FILE` reads one document id per line (`#` starts a comment).
+`--max-cost DOLLARS` caps the spend: before each document starts, the harness
+adds the spend so far (model tokens priced per model, an estimate per search
+call, and the judge), the runs in flight, and an estimate for this document
+(the pipeline's mean so far, or `--first-estimate`, default $1.50). If that
+would cross the cap, the document is skipped and the run is marked partial.
+
+On GitHub, labelling a PR `eval` runs `.github/workflows/eval-smoke.yml`: the
+command above with a 30-minute timeout, a sticky PR comment comparing each
+metric with `eval/smoke-baseline.json` (the last smoke run on `main`), and the
+results and saved reports uploaded as an artifact, so they can be rescored for
+free. Removing and re-adding the label runs it again; `workflow_dispatch` runs
+it by hand. PRs from forks skip it (they cannot read secrets). It needs
+`ANTHROPIC_API_KEY` and `TAVILY_API_KEY` as repository secrets; use a dedicated
+Anthropic key with its own spend limit as a third guard. Refresh the baseline
+after a change lands on `main` with
+`python -m eval smoke-report <results.json> --write-baseline eval/smoke-baseline.json --source "main @ <sha>"`.
+
+**Trade-offs.** Three documents and one repeat catch large regressions only. A
+difference of one or two caught facts is within run-to-run noise, so the run is
+advisory and never fails a PR, and its numbers are not a basis for published
+results. The full run (40 documents x 3 repeats) stays manual, before a release.
+
 ## Running it for real
 
 A real run calls Anthropic and Tavily on your keys and costs money (roughly

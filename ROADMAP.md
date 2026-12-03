@@ -91,11 +91,12 @@ remote server under "Later: hosted version".
 17. **A fuller evaluation.** Run all 40 seeded documents, three times each,
     against the single-prompt baseline, and publish the results table in the
     README.
-18. **Evaluation on demand in CI.** A small subset run by hand before
-    releases, since every run costs money.
 
 ## Shipped
 
+- Evaluation on demand in CI: labelling a PR `eval` runs a 3-document live
+  smoke set (full pipeline and baseline, judged), capped at $10 by
+  `eval run --max-cost`, and posts the numbers against `main` on the PR.
 - Cost in dollars: every model call records its model, tier, prompt and agent
   with cache tokens; the report footer shows the model cost, `--cost-breakdown`
   prints it by agent and prompt, and eval results show cost per document.

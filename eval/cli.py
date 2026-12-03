@@ -6,6 +6,7 @@ Commands:
 - ``list``: list the seeded documents and their defect counts.
 - ``run``: run pipelines over the dataset and print the results table.
 - ``rescore``: score the saved reports of a past run again, offline and free.
+- ``smoke-report``: the smoke-run comment (metrics vs a baseline) from a results file.
 
 Pipelines (``-p``, repeatable) are either built-in names or import specs:
 
@@ -25,6 +26,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import importlib
+import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -37,6 +39,15 @@ from eval.harness import RESULTS_DIR, rescore_reports, run_eval, save_results
 from eval.judge import LLMJudge
 from eval.metrics import DocScore
 from eval.results import EvalResults, render_costs, render_misses
+from eval.smoke import (
+    SMOKE_BASELINE,
+    baseline_payload,
+    load_results,
+    render_comment,
+    smoke_summary,
+    write_json,
+)
+from eval.spend import DEFAULT_FIRST_ESTIMATE, MeteredLLM, SpendCap
 from secondread.contracts import LLMClient, ReviewPipeline, utcnow
 
 
@@ -156,14 +167,44 @@ def cmd_rescore(args: argparse.Namespace) -> int:
     return 0
 
 
+def parse_doc_ids(value: str) -> list[str] | None:
+    """``--docs``: comma-separated ids, or ``@file`` with one id per line.
+
+    In a file, blank lines and text after ``#`` are ignored. Returns None for
+    an empty value (all documents).
+    """
+    if value.startswith("@"):
+        path = Path(value[1:])
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise CLIError(f"cannot read document list {path}: {exc.strerror}") from None
+        ids = [line.split("#", 1)[0].strip() for line in text.splitlines()]
+        ids = [i for i in ids if i]
+        if not ids:
+            raise CLIError(f"document list {path} names no documents")
+        return ids
+    ids = [i.strip() for i in value.split(",") if i.strip()]
+    return ids or None
+
+
 def cmd_run(args: argparse.Namespace) -> int:
-    ids = [i for i in args.docs.split(",") if i] if args.docs else None
-    dataset = load_dataset(args.data, ids=ids)
+    dataset = load_dataset(args.data, ids=parse_doc_ids(args.docs))
     llm = make_llm(args.llm)
     if args.judge and llm is None:
         raise CLIError("--judge needs --llm module:factory")
+    if args.max_cost is not None and args.max_cost <= 0:
+        raise CLIError("--max-cost must be a positive number of dollars")
     pipelines = resolve_pipelines(args.pipeline or ["oracle"], dataset, llm)
-    judge = LLMJudge(llm) if args.judge and llm is not None else None
+    judge_llm = MeteredLLM(llm) if args.judge and llm is not None else None
+    judge = LLMJudge(judge_llm) if judge_llm is not None else None
+    spend = None
+    if args.max_cost is not None:
+        spend = SpendCap(
+            args.max_cost,
+            first_estimate=args.first_estimate,
+            meters=[judge_llm] if judge_llm is not None else [],
+        )
     checkpoint = reports_dir = None
     if not args.no_save:
         stamp = utcnow().strftime("%Y%m%dT%H%M%SZ")
@@ -181,6 +222,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             on_score=None if args.quiet else _progress,
             checkpoint=checkpoint,
             reports_dir=reports_dir,
+            spend=spend,
         )
     )
     _print_results(results)
@@ -193,6 +235,37 @@ def cmd_run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 3
+    if results.partial:
+        print(
+            f"\nwarning: run is partial: the next document would have crossed the "
+            f"${args.max_cost:.2f} cap.",
+            file=sys.stderr,
+        )
+    return 0
+
+
+def cmd_smoke_report(args: argparse.Namespace) -> int:
+    path = Path(args.results)
+    if not path.is_file():
+        raise CLIError(f"no such results file: {path}")
+    results = load_results(path)
+    if args.write_baseline:
+        write_json(Path(args.write_baseline), baseline_payload(results, args.source))
+        print(f"wrote {args.write_baseline}", file=sys.stderr)
+        return 0
+    baseline = None
+    if args.baseline and Path(args.baseline).is_file():
+        baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+    print(
+        render_comment(
+            smoke_summary(results),
+            baseline,
+            spend_usd=results.spend_usd,
+            partial=results.partial,
+            run_url=args.run_url,
+        ),
+        end="",
+    )
     return 0
 
 
@@ -205,12 +278,28 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run pipelines and print the results table")
     run.add_argument("-p", "--pipeline", action="append", help="pipeline name or NAME=mod:attr")
     run.add_argument("--repeats", type=int, default=1, help="runs per document (default 1)")
-    run.add_argument("--docs", default="", help="comma-separated document ids")
+    run.add_argument(
+        "--docs", default="", help="comma-separated document ids, or @FILE (one id per line)"
+    )
     run.add_argument("--llm", default=None, help="module:factory returning an LLMClient")
     run.add_argument("--judge", action="store_true", help="use the LLM judge (needs --llm)")
     run.add_argument("--concurrency", type=int, default=1)
     run.add_argument("--timeout", type=float, default=None, help="seconds per document run")
     run.add_argument("--auto-profile", action="store_true", help="pass profile=auto")
+    run.add_argument(
+        "--max-cost",
+        type=float,
+        default=None,
+        metavar="DOLLARS",
+        help="stop before a document would push spend past this cap; the run is marked partial",
+    )
+    run.add_argument(
+        "--first-estimate",
+        type=float,
+        default=DEFAULT_FIRST_ESTIMATE,
+        metavar="DOLLARS",
+        help=f"assumed cost of a pipeline's first document (default {DEFAULT_FIRST_ESTIMATE})",
+    )
     run.add_argument("--out", type=Path, default=RESULTS_DIR, help="results directory")
     run.add_argument("--no-save", action="store_true", help="do not write result files")
     run.add_argument("-q", "--quiet", action="store_true", help="no per-document progress")
@@ -220,6 +309,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rescore.add_argument("reports", type=Path, help="a results/<stamp>-reports directory")
     rescore.set_defaults(func=cmd_rescore)
+    smoke = sub.add_parser(
+        "smoke-report", help="markdown summary of a smoke run, compared with a baseline"
+    )
+    smoke.add_argument("results", type=Path, help="a results/<stamp>.json file")
+    smoke.add_argument("--baseline", default=str(SMOKE_BASELINE), help="baseline summary JSON")
+    smoke.add_argument("--run-url", default=None, help="link to the workflow run")
+    smoke.add_argument(
+        "--write-baseline", default=None, metavar="FILE", help="write a baseline summary instead"
+    )
+    smoke.add_argument("--source", default="main", help="where the baseline came from")
+    smoke.set_defaults(func=cmd_smoke_report)
     return parser
 
 

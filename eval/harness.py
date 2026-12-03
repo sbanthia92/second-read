@@ -25,6 +25,7 @@ from eval.dataset import SeededDocument
 from eval.judge import EvalJudge
 from eval.metrics import DocScore, score_report
 from eval.results import EvalResults, render_costs, render_misses
+from eval.spend import SpendCap
 from secondread.contracts import Profile, ProgressEvent, Report, ReviewPipeline
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -99,6 +100,7 @@ async def run_eval(
     on_score: Callable[[DocScore], None] | None = None,
     checkpoint: Path | None = None,
     reports_dir: Path | None = None,
+    spend: SpendCap | None = None,
 ) -> EvalResults:
     """Run every pipeline ``repeats`` times over ``dataset`` and collect scores.
 
@@ -107,6 +109,9 @@ async def run_eval(
     answer key's profile. ``on_score`` is called as each score completes.
     ``checkpoint`` is a JSON-lines file each score is appended to as it
     completes. A fatal provider error stops the run early (see module docstring).
+    ``spend`` caps the dollars spent: before each run starts it estimates the
+    spend so far plus the runs in flight plus this one, and if that would cross
+    the cap, the run is skipped and the results are marked ``partial``.
     """
     if repeats < 1:
         raise ValueError("repeats must be at least 1")
@@ -123,16 +128,24 @@ async def run_eval(
         async with gate:
             if aborted:
                 return None  # the run was stopped; do not start more work
-            score = await run_one(
-                name,
-                pipeline,
-                seeded,
-                repeat=r,
-                judge=judge,
-                time_limit=time_limit,
-                auto_profile=auto_profile,
-                reports_dir=reports_dir,
-            )
+            if spend is not None and not spend.reserve(name):
+                return None  # the next run would cross the spend cap
+            try:
+                score = await run_one(
+                    name,
+                    pipeline,
+                    seeded,
+                    repeat=r,
+                    judge=judge,
+                    time_limit=time_limit,
+                    auto_profile=auto_profile,
+                    reports_dir=reports_dir,
+                )
+            finally:
+                if spend is not None:
+                    spend.release(name)
+            if spend is not None:
+                spend.record(name, score.usage)
         if is_fatal(score.error):
             aborted.append(score.error or "fatal error")
         if checkpoint is not None:
@@ -157,6 +170,9 @@ async def run_eval(
         # A fatal error is the reason the run stopped, not a result worth scoring.
         scores=[s for s in scores if s is not None and not is_fatal(s.error)],
         aborted=aborted[0] if aborted else None,
+        partial=spend is not None and spend.skipped > 0,
+        spend_usd=spend.spent if spend is not None else None,
+        max_cost_usd=spend.cap if spend is not None else None,
     )
 
 
