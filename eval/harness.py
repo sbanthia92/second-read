@@ -234,14 +234,20 @@ def load_saved_reports(
     return found
 
 
-async def rescore_reports(dataset: Sequence[SeededDocument], reports_dir: Path) -> EvalResults:
+async def rescore_reports(
+    dataset: Sequence[SeededDocument],
+    reports_dir: Path,
+    *,
+    judge: EvalJudge | None = None,
+) -> EvalResults:
     """Score reports a past run saved, with the current scoring rules.
 
-    Costs nothing: the reports are scored offline. There is no judge, so
-    precision and citation validity come out ``n/a``, and timings are not known.
+    Without ``judge`` this costs nothing: precision and citation validity come
+    out ``n/a``. With one, the saved reports are judged again (the judge's
+    model calls cost money, the reviews are not rerun). Timings are not known.
     """
     scores = [
-        await score_report(seeded, report, pipeline=pipeline, repeat=repeat)
+        await score_report(seeded, report, pipeline=pipeline, repeat=repeat, judge=judge)
         for pipeline, seeded, repeat, report in load_saved_reports(dataset, reports_dir)
     ]
     pipelines = list(dict.fromkeys(s.pipeline for s in scores))
@@ -249,6 +255,6 @@ async def rescore_reports(dataset: Sequence[SeededDocument], reports_dir: Path) 
         pipelines=pipelines,
         doc_ids=list(dict.fromkeys(s.doc_id for s in scores)),
         repeats=max((s.repeat for s in scores), default=0) + 1,
-        judged=False,
+        judged=judge is not None,
         scores=scores,
     )

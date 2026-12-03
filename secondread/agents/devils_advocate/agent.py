@@ -140,6 +140,7 @@ class _Session:
     """Per-call state: charges the shared meter and tracks this agent's usage."""
 
     ctx: ReviewContext
+    tier: ModelTier = ModelTier.STRONG
     usage: Usage = field(default_factory=Usage)
     started: float = field(default_factory=time.monotonic)
     updates: list[LedgerUpdate] = field(default_factory=list)
@@ -155,7 +156,7 @@ class _Session:
         estimate = sum(len(m.content) for m in messages) // 4 + 1
         self.ctx.meter.require_tokens(estimate)
         response = await self.ctx.llm.complete(
-            messages, schema=schema, model_tier=ModelTier.STRONG, tag=tag, max_tokens=max_tokens
+            messages, schema=schema, model_tier=self.tier, tag=tag, max_tokens=max_tokens
         )
         self.charge(response.usage)
         if not isinstance(response.parsed, schema):
@@ -238,11 +239,13 @@ class DevilsAdvocateAgent:
         max_rebuttals: int = 6,
         search_k: int = 5,
         snippet_sources: int = 2,
+        model_tier: ModelTier = ModelTier.STRONG,
     ) -> None:
         self.max_claims = max_claims
         self.max_rebuttals = max_rebuttals
         self.search_k = search_k
         self.snippet_sources = snippet_sources
+        self.model_tier = ModelTier(model_tier)
 
     @property
     def name(self) -> str:
@@ -253,7 +256,7 @@ class DevilsAdvocateAgent:
 
     async def run(self, ctx: ReviewContext) -> AgentResult:
         """Research counter-evidence and return rebuttals, findings and trails."""
-        s = _Session(ctx)
+        s = _Session(ctx, tier=self.model_tier)
         targets = self._targets(ctx)
         if not targets:
             return AgentResult(agent=NAME, usage=s.final_usage())
@@ -642,7 +645,7 @@ class DevilsAdvocateAgent:
                     own.append(EvidenceView(f"E{len(own) + 1}", ev))
         opposing = [EvidenceView(f"O{i + 1}", ev) for i, ev in enumerate(opposing_evidence)]
         verdict = entry.verdict.value + (f" ({entry.verdict_note})" if entry.verdict_note else "")
-        s = _Session(ctx)
+        s = _Session(ctx, tier=self.model_tier)
         try:
             reply = await s.llm(
                 prompts.TAG_DEBATE,

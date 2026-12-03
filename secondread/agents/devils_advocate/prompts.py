@@ -11,7 +11,8 @@ Prompt tags (passed as ``tag=`` to ``LLMClient.complete``):
 - ``devils_advocate.debate``: one debate response to the fact-checker's
   evidence on one claim.
 
-Every call uses ``ModelTier.STRONG``. Each prompt has an opinion variant and a
+Every call uses the agent's tier (``ModelTier.STRONG`` by default). Each
+prompt has an opinion variant and a
 design-doc variant (argue against the design: alternatives not considered,
 unstated assumptions, failure modes).
 

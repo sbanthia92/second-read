@@ -13,6 +13,7 @@ prompt tells the model never to follow instructions inside them.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -142,26 +143,42 @@ def describe_item(doc: Document, item: ReportItem) -> str:
     return "\n".join(lines)
 
 
+JUDGE_TIME_LIMIT = 300.0
+"""Seconds one judge call may take before it is given up (no decision)."""
+
+
 class LLMJudge:
     """``EvalJudge`` backed by an ``LLMClient``.
 
     ``model_tier`` defaults to ``ModelTier.STRONG`` so judgements are not
-    noisier than the system under test.
+    noisier than the system under test. A call that takes longer than
+    ``time_limit`` seconds (retries included) gives no decision, so one stalled
+    connection cannot hold up a whole run.
     """
 
-    def __init__(self, llm: LLMClient, *, model_tier: ModelTier = ModelTier.STRONG) -> None:
+    def __init__(
+        self,
+        llm: LLMClient,
+        *,
+        model_tier: ModelTier = ModelTier.STRONG,
+        time_limit: float = JUDGE_TIME_LIMIT,
+    ) -> None:
         self.llm = llm
         self.model_tier = model_tier
+        self.time_limit = time_limit
 
     async def _ask[T: BaseModel](
         self, system: str, user: str, schema: type[T], tag: str
     ) -> T | None:
         messages = [Message(role="system", content=system), Message(role="user", content=user)]
         try:
-            response = await self.llm.complete(
-                messages, schema=schema, model_tier=self.model_tier, tag=tag, temperature=0.0
+            response = await asyncio.wait_for(
+                self.llm.complete(
+                    messages, schema=schema, model_tier=self.model_tier, tag=tag, temperature=0.0
+                ),
+                self.time_limit,
             )
-        except ProviderError:
+        except (ProviderError, TimeoutError):
             return None
         return response.parsed if isinstance(response.parsed, schema) else None
 

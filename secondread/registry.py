@@ -9,6 +9,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``TAVILY_API_KEY`` | search key (required) |
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
 | ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
+| ``SECONDREAD_DEVILS_ADVOCATE_TIER`` | model tier for the devil's advocate (mid default, strong) |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
@@ -52,6 +53,7 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "ASSESS_EFFORT_ENV",
+    "DEVILS_ADVOCATE_TIER_ENV",
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
     "MODEL_ENV",
@@ -91,6 +93,10 @@ ASSESS_TAGS = ("factcheck.assess", "devils_advocate.assess")
 """Prompt tags that judge how retrieved sources bear on a claim."""
 _EFFORTS = ("low", "medium", "high")
 
+DEVILS_ADVOCATE_TIER_ENV = "SECONDREAD_DEVILS_ADVOCATE_TIER"
+DEVILS_ADVOCATE_TIER_DEFAULT = ModelTier.MID
+_ADVOCATE_TIERS = (ModelTier.STRONG, ModelTier.MID)
+
 PROMPT_CACHE_ENV = "SECONDREAD_PROMPT_CACHE"
 PROMPT_CACHE_DEFAULT = True
 
@@ -116,6 +122,7 @@ class EnvConfig:
     models: dict[ModelTier, str] = field(default_factory=dict)
     cache_prompts: bool = PROMPT_CACHE_DEFAULT
     assess_effort: str = ASSESS_EFFORT_DEFAULT
+    advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
@@ -191,6 +198,13 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
     if assess_effort not in _EFFORTS:
         problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
+    advocate_tier = DEVILS_ADVOCATE_TIER_DEFAULT
+    requested_tier = _get(source, DEVILS_ADVOCATE_TIER_ENV).lower()
+    if requested_tier:
+        if requested_tier in {t.value for t in _ADVOCATE_TIERS}:
+            advocate_tier = ModelTier(requested_tier)
+        else:
+            problems.append(f"{DEVILS_ADVOCATE_TIER_ENV} must be one of: strong, mid")
     if llm is None or search is None or problems:
         raise MissingSetup("Second Read is not set up: " + "; ".join(problems) + ".")
     models = {tier: value for tier, var in MODEL_ENV.items() if (value := _get(source, var))}
@@ -202,15 +216,16 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         models=models,
         cache_prompts=cache_prompts,
         assess_effort=assess_effort,
+        advocate_tier=advocate_tier,
     )
 
 
-def default_agents() -> list[Agent]:
+def default_agents(*, advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT) -> list[Agent]:
     """The six real agents with their default settings."""
     return [
         ExtractorAgent(),
         FactCheckAgent(),
-        DevilsAdvocateAgent(),
+        DevilsAdvocateAgent(model_tier=advocate_tier),
         CopyEditAgent(),
         StructureAgent(),
         OriginalityAgent(),
@@ -280,6 +295,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
         search_provider=config.search_provider,
         search_api_key=config.search_api_key,
         models=overrides or None,
+        agents=default_agents(advocate_tier=config.advocate_tier),
         llm_options={
             "cache_prompts": config.cache_prompts,
             "tag_effort": {tag: config.assess_effort for tag in ASSESS_TAGS},

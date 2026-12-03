@@ -300,11 +300,11 @@ text. Cost: fixed rules cannot weigh nuance a human editor would.
 ### Models and cost
 
 **Three model tiers by task.**
-Why: extraction and copy edits need a cheap model; judging evidence needs a
-mid one; building the opposing case and ruling on debates need a strong one.
-Cost: three model settings to configure, and rebuttal quality could drop if the
-strong tier is downgraded (trying a cheaper devil's advocate is on the roadmap,
-to be checked against the evaluation set).
+Why: extraction and copy edits need a cheap model; judging evidence and
+building the opposing case need a mid one; planning and ruling on debates use
+a strong one. The devil's advocate ran on the strong tier until a smoke-set
+measurement showed Sonnet matched it (below). Cost: three model settings to
+configure.
 
 **The originality check uses no model.**
 Why: sampling, exact-phrase search and similarity scoring are deterministic,
@@ -360,6 +360,7 @@ search), wrong facts 12/14, false alarms 2/13, citation support 112/146 (0.77).
 |---|---|---|---|---|---|---|
 | Prompt caching | `SECONDREAD_PROMPT_CACHE` | $0.653 (-13%) | 14/14 | 1/13 | 130/172 (0.76) | yes, on by default |
 | Low effort for assessing evidence | `SECONDREAD_ASSESS_EFFORT=low` | $0.601 (-8% vs caching) | 12/14 | 0/13 | 134/158 (0.85) | no |
+| Devil's advocate on Sonnet | `SECONDREAD_DEVILS_ADVOCATE_TIER=mid` | $0.546 (-16% vs caching) | 13/14 | 1/13 | 106/137 (0.77) | yes, on by default |
 
 *Prompt caching.* The system prompt (instructions plus the tool schema, which
 renders before it) carries a cache breakpoint, so the many fact-check and
@@ -378,6 +379,15 @@ assessment cost did not move ($0.221 to $0.227), and wrong facts caught fell by
 two, past the one-fact limit. Dropped; the setting stays (default `medium`).
 Extraction already runs on Haiku without thinking, so there was no "no thinking
 for extraction" change to make.
+
+*Devil's advocate on Sonnet* (against main with caching). Every
+devil's-advocate call moved from Opus to Sonnet. Its cost fell from about
+$0.25 to $0.09 per document; judged rebuttal strength stayed at 4.50 of 5 and
+weak arguments rebutted stayed at 2 of 3. Wrong facts caught were 13 of 14,
+within the one-fact limit (the devil's advocate does not decide fact verdicts,
+so this is run-to-run noise). Kept, and on by default; `strong` brings Opus
+back. The judging step of this run stalled on a connection and was redone on
+the saved reports (`eval rescore --judge`), so its timing is not recorded.
 
 ### Product shape
 
