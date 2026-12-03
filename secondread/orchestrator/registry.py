@@ -21,12 +21,15 @@ class AgentRegistry:
     ``llm`` is used by the orchestrator itself (classification, planning,
     debate rulings) and handed to every agent through ``ReviewContext``.
     Agents missing from the registry are simply not scheduled.
+    ``words_per_deep_claim``, when set, caps deep research at one claim per that
+    many words of the document (at least ``MIN_DEEP_CLAIMS``).
     """
 
     llm: LLMClient
     search: SearchClient
     fetcher: Fetcher
     agents: dict[str, Agent] = field(default_factory=dict)
+    words_per_deep_claim: int | None = None
 
     @classmethod
     def of(
@@ -36,13 +39,20 @@ class AgentRegistry:
         llm: LLMClient,
         search: SearchClient,
         fetcher: Fetcher,
+        words_per_deep_claim: int | None = None,
     ) -> AgentRegistry:
         """Build a registry from agents (keyed by ``agent.name``) or a mapping."""
         if isinstance(agents, Mapping):
             table = {str(name): agent for name, agent in agents.items()}
         else:
             table = {agent.name: agent for agent in agents}
-        return cls(llm=llm, search=search, fetcher=fetcher, agents=table)
+        return cls(
+            llm=llm,
+            search=search,
+            fetcher=fetcher,
+            agents=table,
+            words_per_deep_claim=words_per_deep_claim,
+        )
 
     def register(self, agent: Agent, *, name: str | None = None) -> None:
         """Add or replace an agent (keyed by ``name`` or ``agent.name``)."""

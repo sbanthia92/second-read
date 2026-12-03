@@ -10,6 +10,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
 | ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
 | ``SECONDREAD_DEVILS_ADVOCATE_TIER`` | model tier for the devil's advocate (mid default, strong) |
+| ``SECONDREAD_DEEP_BY_LENGTH`` | ``on`` / ``off``: scale deep research to document length |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
@@ -48,11 +49,13 @@ from secondread.contracts import (
     SearchClient,
 )
 from secondread.orchestrator import AgentRegistry
+from secondread.orchestrator.planning import WORDS_PER_DEEP_CLAIM
 
 log = logging.getLogger(__name__)
 
 __all__ = [
     "ASSESS_EFFORT_ENV",
+    "DEEP_BY_LENGTH_ENV",
     "DEVILS_ADVOCATE_TIER_ENV",
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
@@ -97,6 +100,9 @@ DEVILS_ADVOCATE_TIER_ENV = "SECONDREAD_DEVILS_ADVOCATE_TIER"
 DEVILS_ADVOCATE_TIER_DEFAULT = ModelTier.MID
 _ADVOCATE_TIERS = (ModelTier.STRONG, ModelTier.MID)
 
+DEEP_BY_LENGTH_ENV = "SECONDREAD_DEEP_BY_LENGTH"
+DEEP_BY_LENGTH_DEFAULT = False
+
 PROMPT_CACHE_ENV = "SECONDREAD_PROMPT_CACHE"
 PROMPT_CACHE_DEFAULT = True
 
@@ -123,6 +129,7 @@ class EnvConfig:
     cache_prompts: bool = PROMPT_CACHE_DEFAULT
     assess_effort: str = ASSESS_EFFORT_DEFAULT
     advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT
+    deep_by_length: bool = DEEP_BY_LENGTH_DEFAULT
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
@@ -195,6 +202,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         problems=problems,
     )
     cache_prompts = _flag(source, PROMPT_CACHE_ENV, PROMPT_CACHE_DEFAULT, problems)
+    deep_by_length = _flag(source, DEEP_BY_LENGTH_ENV, DEEP_BY_LENGTH_DEFAULT, problems)
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
     if assess_effort not in _EFFORTS:
         problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
@@ -217,6 +225,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         cache_prompts=cache_prompts,
         assess_effort=assess_effort,
         advocate_tier=advocate_tier,
+        deep_by_length=deep_by_length,
     )
 
 
@@ -244,6 +253,7 @@ def build_registry(
     search_api_key: str | None = None,
     models: Mapping[ModelTier | str, str] | None = None,
     llm_options: Mapping[str, object] | None = None,
+    words_per_deep_claim: int | None = None,
 ) -> AgentRegistry:
     """Build a registry from explicit clients, or from provider names and keys.
 
@@ -251,7 +261,8 @@ def build_registry(
     or (``search_provider`` and ``search_api_key``). ``fetcher`` defaults to
     the SSRF-safe ``HttpFetcher`` and ``agents`` to ``default_agents()``.
     ``llm_options`` are passed to the LLM adapter (for example
-    ``cache_prompts``).
+    ``cache_prompts``). ``words_per_deep_claim`` scales deep research to the
+    document's length (see ``AgentRegistry``).
     """
     if llm is None:
         if not llm_provider or not llm_api_key:
@@ -278,7 +289,13 @@ def build_registry(
 
         fetcher = HttpFetcher()
     chosen = list(agents) if agents is not None else default_agents()
-    return AgentRegistry.of(chosen, llm=llm, search=search, fetcher=fetcher)
+    return AgentRegistry.of(
+        chosen,
+        llm=llm,
+        search=search,
+        fetcher=fetcher,
+        words_per_deep_claim=words_per_deep_claim,
+    )
 
 
 def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegistry:
@@ -296,6 +313,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
         search_api_key=config.search_api_key,
         models=overrides or None,
         agents=default_agents(advocate_tier=config.advocate_tier),
+        words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,
         llm_options={
             "cache_prompts": config.cache_prompts,
             "tag_effort": {tag: config.assess_effort for tag in ASSESS_TAGS},

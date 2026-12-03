@@ -232,3 +232,25 @@ def test_originality_is_required_for_opinion_only_when_available() -> None:
     )
     assert plan is not None
     assert "originality" not in [a.value for a in plan.agents]
+
+
+def test_deep_claim_cap_scales_with_length() -> None:
+    from secondread.orchestrator.planning import MIN_DEEP_CLAIMS, deep_claim_cap
+
+    assert deep_claim_cap(100) == MIN_DEEP_CLAIMS
+    assert deep_claim_cap(500) == 3
+    assert deep_claim_cap(1500) == 10
+    assert deep_claim_cap(600, words_per_claim=100) == 6
+
+
+def test_cap_deep_claims_keeps_the_most_important() -> None:
+    from secondread.orchestrator.planning import cap_deep_claims
+
+    ledger = bare_ledger()
+    plan = default_plan(Profile.OPINION, ledger, Budget(), available=ALL, document=OPINION_DOC)
+    plan = plan.model_copy(
+        update={"deep_research_claim_ids": ["claim_shots", "claim_thesis", "claim_goals"]}
+    )
+    capped = cap_deep_claims(plan, ledger, 2)
+    assert capped.deep_research_claim_ids == ["claim_thesis", "claim_goals"]
+    assert cap_deep_claims(plan, ledger, 5) is plan

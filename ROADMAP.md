@@ -57,9 +57,9 @@ remote server under "Later: hosted version".
     were the largest parts. Prompt caching is in (13% less model cost on the
     smoke set) and the devil's advocate now runs on Sonnet (a further 16%).
     Lower effort for assessing sources was tried and dropped (two fewer wrong
-    facts caught). Still to try: settling claims from memory before research,
-    and fewer deep-research claims on short documents, each checked against
-    the evaluation set.
+    facts caught), and so was capping deep research by document length (wrong
+    numbers were left unsupported after a single search). Still to try:
+    settling claims from memory before research.
 10. **Faster reviews.** About two minutes today. Run more research in
     parallel and stream partial results as they arrive.
 

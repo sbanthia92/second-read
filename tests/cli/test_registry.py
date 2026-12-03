@@ -335,3 +335,18 @@ async def test_devils_advocate_tier_setting() -> None:
         assert advocate.model_tier is ModelTier.STRONG
     finally:
         await aclose_registry(registry)
+
+
+async def test_deep_by_length_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).deep_by_length is False
+    registry = await _build({**env, "SECONDREAD_DEEP_BY_LENGTH": "on"})
+    try:
+        assert registry.words_per_deep_claim == 150
+    finally:
+        await aclose_registry(registry)
+    registry = await _build(env)
+    try:
+        assert registry.words_per_deep_claim is None
+    finally:
+        await aclose_registry(registry)

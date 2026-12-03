@@ -40,6 +40,10 @@ DEEP_IMPORTANCE = 0.5
 """Claims at or above this importance get deep research in the default plan."""
 MAX_DEEP_CLAIMS = 8
 MAX_DEEP_CLAIMS_NUMBER_HEAVY = 12
+WORDS_PER_DEEP_CLAIM = 150
+"""With length scaling on, one deep-research claim per this many words..."""
+MIN_DEEP_CLAIMS = 2
+"""...but never fewer than this many."""
 UNLISTED_CLAIM_BUDGET = ClaimBudget(max_iterations=1, max_search_calls=1, max_tokens=2_000)
 """Budget a validated LLM plan gives claims it did not list."""
 _MIN_WEIGHT = 0.05
@@ -219,3 +223,27 @@ def validate_plan(
     if tokens > budget.max_tokens:
         return None, "claim token budgets exceed the job's token budget"
     return plan, ""
+
+
+def deep_claim_cap(word_count: int, words_per_claim: int = WORDS_PER_DEEP_CLAIM) -> int:
+    """How many claims a document of ``word_count`` words gets deep research for."""
+    return max(MIN_DEEP_CLAIMS, word_count // max(1, words_per_claim))
+
+
+def cap_deep_claims(plan: ExecutionPlan, ledger: ClaimLedger, cap: int) -> ExecutionPlan:
+    """Keep at most ``cap`` deep-research claims, the most important first.
+
+    Claims dropped from the deep list get one research round (the agents give
+    non-deep claims a single iteration); their search and token budgets stay.
+    """
+    deep = plan.deep_research_claim_ids
+    if len(deep) <= cap:
+        return plan
+    order = {cid: i for i, cid in enumerate(deep)}
+
+    def importance(cid: str) -> float:
+        entry = ledger.entries.get(cid)
+        return entry.claim.importance if entry is not None else 0.0
+
+    kept = set(sorted(deep, key=lambda cid: (-importance(cid), order[cid]))[:cap])
+    return plan.model_copy(update={"deep_research_claim_ids": [cid for cid in deep if cid in kept]})
