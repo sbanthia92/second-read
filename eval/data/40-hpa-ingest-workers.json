@@ -109,6 +109,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "the CPU initialization period, which is 5 minutes by default",
       "note": "[needs-source] True: --horizontal-pod-autoscaler-cpu-initialization-period defaults to 5 minutes. Source: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "it is the release in which the `metrics.k8s.io` API graduated to Stable",
+      "source_url": "https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "within a tolerance of 10% by default",
+      "source_url": "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "the default policy adds at most 4 pods or 100% of the current replicas every 15 seconds",
+      "source_url": "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
+      "note": "Same fact as c6."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "the CPU initialization period, which is 5 minutes by default",
+      "source_url": "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
+      "note": "Same fact as c7."
     }
   ]
 }

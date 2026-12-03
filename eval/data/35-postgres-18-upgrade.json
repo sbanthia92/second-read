@@ -117,6 +117,41 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "PostgreSQL 19 Beta 4 came out on 24 September 2026",
       "note": "[needs-source] True: announced on the project's home page on 2026-09-24. Source: https://www.postgresql.org/"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "The default io_method is worker",
+      "source_url": "https://www.postgresql.org/docs/18/runtime-config-resource.html",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "initdb now enables data checksums by default",
+      "source_url": "https://www.postgresql.org/docs/release/18.0/",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "It introduces wire protocol version 3.2",
+      "source_url": "https://www.postgresql.org/docs/release/18.0/",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "PostgreSQL 14 stops receiving fixes on 12 November 2026",
+      "source_url": "https://www.postgresql.org/",
+      "note": "Same fact as c6."
+    },
+    {
+      "id": "t5",
+      "type": "true_fact",
+      "quote": "PostgreSQL 19 Beta 4 came out on 24 September 2026",
+      "source_url": "https://www.postgresql.org/",
+      "note": "Same fact as c7."
     }
   ]
 }

@@ -116,6 +116,41 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "Andreas Brännström took over on 8 September 2026",
       "note": "[needs-source] True: Brännström, who also coached Mjällby in 2022, replaced Aksum on 8 September 2026. Source: https://en.wikipedia.org/wiki/Mj%C3%A4llby_AIF"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "Mjällby clinched the title on 20 October 2025 by winning 2-0 at IFK Göteborg",
+      "source_url": "https://en.wikipedia.org/wiki/2025_Allsvenskan",
+      "note": "Same fact as c2."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "they lost only once in thirty league matches",
+      "source_url": "https://en.wikipedia.org/wiki/2025_Allsvenskan",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "Elliot Stroud scored after 19 minutes",
+      "source_url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_Svenska_Cupen",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "Mjällby lost 4-1 on aggregate to Slovan Bratislava in the third qualifying round of the Champions League",
+      "source_url": "https://en.wikipedia.org/wiki/Mj%C3%A4llby_AIF",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t5",
+      "type": "true_fact",
+      "quote": "Andreas Brännström took over on 8 September 2026",
+      "source_url": "https://en.wikipedia.org/wiki/Mj%C3%A4llby_AIF",
+      "note": "Same fact as c6."
     }
   ]
 }

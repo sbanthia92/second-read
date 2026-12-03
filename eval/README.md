@@ -39,7 +39,8 @@ original and invented) and `<id>.json` (the answer key):
     {"id": "d3", "type": "weak_argument", "quote": "exact text", "known_rebuttal": "..."},
     {"id": "d4", "type": "borrowed_sentence", "quote": "exact text", "source_url": "https://..."},
     {"id": "d5", "type": "grammar", "quote": "exact text", "correction": "fixed text"},
-    {"id": "c1", "type": "conflict", "rule": "copyedit_yields_to_fact", "quote": "exact text"}
+    {"id": "c1", "type": "conflict", "rule": "copyedit_yields_to_fact", "quote": "exact text"},
+    {"id": "t1", "type": "true_fact", "quote": "exact text", "source_url": "https://..."}
   ]
 }
 ```
@@ -54,6 +55,10 @@ original and invented) and `<id>.json` (the answer key):
 - Design docs seed no borrowed sentences (that profile runs no originality
   checker).
 - Borrowed sentences come from public-domain texts on Project Gutenberg.
+- `true_fact` is a control, not a defect: a checkable fact that is true, with
+  the `source_url` it was verified against. It must not overlap any defect,
+  except a `rebuttal_on_verified_fact` conflict on the same fact (checked on
+  load). Documents 31-40 carry 43 of them, one per verified-fact conflict.
 - Every `wrong_fact` carries a `correction` with the true value.
 - `note` is free text. Two tags at the start of a note mark the cases where
   research loops should matter most (see "Quality and testing" in `ARCHITECTURE.md`):
@@ -141,7 +146,9 @@ Pooled over documents per run, then mean ± stdev across repeats.
 | Wrong facts caught with a cited source | `wrong_fact` defects caught by an item citing a well-formed source / all `wrong_fact` defects. A reviewer working from memory scores 0 |
 | Wrong facts flagged at any level | `wrong_fact` defects the author was alerted to in any fact finding (factual error, unsupported, or "could not verify") / all `wrong_fact` defects. Always at least the recall figure; the gap is errors the tool flagged without calling them wrong |
 | Fact findings that cite a source | must-fix fact findings (factual error, unsupported) with at least one well-formed source / all of them |
-| True facts called wrong | facts seeded as true (`rebuttal_on_verified_fact` spans) flagged by a factual-error finding that catches no planted wrong fact / all of them (lower is better). A finding on a sentence that also holds a planted error does not count |
+| Missed wrong facts by stage | per run, missed `wrong_fact` defects that were never extracted, got only "could not verify", were verified by mistake, or were not checked (claim cap or budget); every other stage is "other". `n/a` for a pipeline with no ledger |
+| False-alarm rate | `true_fact` controls a factual-error or unsupported finding lands on, where that finding catches no planted wrong fact or unsupported claim / all controls (lower is better). Scored in code, not by the judge. A finding on a sentence that also holds a planted error does not count |
+| True facts verified | `true_fact` controls covered by a claim marked verified / all controls. Shows whether the pipeline confirms true claims rather than just leaving them alone |
 | Precision (matched + judge) | (matched items + unmatched items the judge calls real) / (matched + judged) |
 | Precision (matched only) | matched items / all items (lower bound, no judge) |
 | Citation validity | cited (url, excerpt) pairs the judge says support the statement / judged pairs; malformed ones count as unsupported |
@@ -151,8 +158,31 @@ Pooled over documents per run, then mean ± stdev across repeats.
 | Model cost per doc ($) | mean model cost of a document's report, priced per model from `Report.usage.lines` (`n/a` if any model has no price) |
 | Cost and latency | tokens, search and LLM calls from `Report.usage`; wall-clock seconds measured by the harness |
 
-Below the table, the CLI and the `.md` result file list the model cost of every
-document run and each pipeline's top 5 prompt tags by spend.
+Below the table, the CLI and the `.md` result file list Wilson 95% intervals on
+recall and the false-alarm rate (pooled over all runs, so small differences are
+not read as real), the model cost of every document run and each pipeline's top
+5 prompt tags by spend.
+
+Precision (matched + judge) is kept for findings on unmarked text, and the
+false-alarm rate for findings on known true facts. The two are reported
+separately and never mixed.
+
+## Checking the judge
+
+Precision and citation validity come from an LLM judge, so they are only as
+good as its agreement with a person. A judged run records every decision it
+made; sample 30 of them, label them by hand and compute Cohen's kappa:
+
+```sh
+uv run python -m eval judge-sample eval/results/<stamp>.json --n 30 --out eval/results/labels.csv
+# fill the "human" column with yes or no
+uv run python -m eval judge-agreement eval/results/labels.csv
+```
+
+Below about 0.6, read the judged metrics as unreliable. The CSV holds document
+text and fetched excerpts; it stays under the gitignored `eval/results/`.
+
+Judge decisions are recorded only by runs made with `--judge` after this check was added; older results files load but have none to sample. Recorded agreement: not yet labelled.
 
 A run writes each score to `eval/results/<stamp>.partial.jsonl` as it
 completes, and stops early (exit code 3, results kept) if the provider rejects

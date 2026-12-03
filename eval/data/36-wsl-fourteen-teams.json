@@ -109,6 +109,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "Arsenal's 1-1 draw with Manchester United on 19 September",
       "note": "[needs-source] [multi-part] The true half of the sentence that also carries d2 (score and date are right). Source: https://en.wikipedia.org/wiki/2026%E2%80%9327_Women%27s_Super_League"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "beating Leicester City on penalties in a one-off play-off on 23 May 2026",
+      "source_url": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Women%27s_Super_League",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "only 1,274 people watched Crystal Palace beat Everton 1-0 on 6 September",
+      "source_url": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Women%27s_Super_League",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "Manchester United appointed Eva Olid as head coach on 5 August 2026",
+      "source_url": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Women%27s_Super_League",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "Arsenal's 1-1 draw with Manchester United on 19 September",
+      "source_url": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Women%27s_Super_League",
+      "note": "Same fact as c6."
     }
   ]
 }

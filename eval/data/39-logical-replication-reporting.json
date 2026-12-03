@@ -115,6 +115,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "From PostgreSQL 18 the default `streaming` option for a new subscription is `parallel`",
       "note": "[needs-source] True: PostgreSQL 18 changed the default CREATE SUBSCRIPTION streaming option from off to parallel. Source: https://www.postgresql.org/docs/18/sql-createsubscription.html"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "The default for `max_replication_slots` is 10",
+      "source_url": "https://www.postgresql.org/docs/18/runtime-config-replication.html",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "`checkpoint_timeout` is five minutes by default",
+      "source_url": "https://www.postgresql.org/docs/18/runtime-config-wal.html",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "the default for `max_logical_replication_workers` is 4",
+      "source_url": "https://www.postgresql.org/docs/18/runtime-config-replication.html",
+      "note": "Same fact as c6."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "From PostgreSQL 18 the default `streaming` option for a new subscription is `parallel`",
+      "source_url": "https://www.postgresql.org/docs/18/sql-createsubscription.html",
+      "note": "Same fact as c7."
     }
   ]
 }

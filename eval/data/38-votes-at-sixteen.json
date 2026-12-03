@@ -109,6 +109,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "Austria followed in 2007 and became the first member of the European Union to do so",
       "note": "[multi-part] The true half of the sentence that also carries d3. Source: https://en.wikipedia.org/wiki/Voting_age"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "In 1999 an amendment from Simon Hughes to lower the voting age was defeated by 434 votes to 36.",
+      "source_url": "https://en.wikipedia.org/wiki/Voting_age",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "a Conservative amendment to block the Bill at second reading was defeated by 410 votes to 105 on 2 March",
+      "source_url": "https://www.beyondthevote.co.uk/division/2267",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "the House of Keys approved the change by 19 votes to 4",
+      "source_url": "https://en.wikipedia.org/wiki/Voting_age",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "Austria followed in 2007 and became the first member of the European Union to do so",
+      "source_url": "https://en.wikipedia.org/wiki/Voting_age",
+      "note": "Same fact as c6."
     }
   ]
 }

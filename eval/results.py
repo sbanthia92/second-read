@@ -10,6 +10,7 @@ as ``n/a``.
 
 from __future__ import annotations
 
+import math
 import statistics
 from collections import defaultdict
 from datetime import datetime
@@ -18,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from eval.dataset import RECALL_TYPES, DefectType
 from eval.diagnose import ALERTED_STAGES, MissStage
-from eval.metrics import ConflictStatus, DocScore
+from eval.metrics import ConflictStatus, DefectOutcome, DocScore
 from secondread.contracts import Usage, utcnow
 from secondread.report.cost import top_tags
 
@@ -33,8 +34,14 @@ METRICS: list[tuple[str, str, str]] = [
     ("recall.needs_source", "Recall: wrong facts that need a source", RATIO),
     ("recall.wrong_fact_sourced", "Wrong facts caught with a cited source", RATIO),
     ("recall.wrong_fact_flagged", "Wrong facts flagged at any level", RATIO),
+    ("missed.not_extracted", "Missed wrong facts: never extracted", COUNT),
+    ("missed.could_not_verify", "Missed wrong facts: could not verify", COUNT),
+    ("missed.wrongly_verified", "Missed wrong facts: verified by mistake", COUNT),
+    ("missed.over_cap", "Missed wrong facts: not checked (cap or budget)", COUNT),
+    ("missed.other", "Missed wrong facts: other stage", COUNT),
     ("fact_findings_sourced", "Fact findings that cite a source", RATIO),
-    ("true_facts_flagged", "True facts called wrong", RATIO),
+    ("false_alarm_rate", "False-alarm rate (true facts flagged)", RATIO),
+    ("true_fact_verified_rate", "True facts verified", RATIO),
     ("precision", "Precision (matched + judge)", RATIO),
     ("precision_matched", "Precision (matched only)", RATIO),
     ("citation_validity", "Citation validity (judge)", RATIO),
@@ -74,12 +81,13 @@ def run_metrics(scores: list[DocScore]) -> dict[str, float | None]:
         sum(o.caught and o.sourced for o in wrong), len(wrong)
     )
     out["recall.wrong_fact_flagged"] = _ratio(sum(o.flagged for o in wrong), len(wrong))
+    out.update(miss_breakdown([o for o in wrong if not o.caught]))
     out["fact_findings_sourced"] = _ratio(
         sum(s.fact_items_sourced for s in scores), sum(s.fact_items for s in scores)
     )
-    out["true_facts_flagged"] = _ratio(
-        sum(s.true_facts_flagged for s in scores), sum(s.true_facts for s in scores)
-    )
+    controls = sum(s.true_facts for s in scores)
+    out["false_alarm_rate"] = _ratio(sum(s.false_alarms for s in scores), controls)
+    out["true_fact_verified_rate"] = _ratio(sum(s.true_facts_verified for s in scores), controls)
 
     items = sum(s.items for s in scores)
     matched = sum(s.items_matched for s in scores)
@@ -119,6 +127,75 @@ def run_metrics(scores: list[DocScore]) -> dict[str, float | None]:
     out["seconds_per_doc"] = _ratio(sum(s.seconds for s in scores), n)
     out["errors"] = float(sum(s.error is not None for s in scores))
     return out
+
+
+MISS_BUCKETS: dict[MissStage, str] = {
+    MissStage.NOT_EXTRACTED: "missed.not_extracted",
+    MissStage.COULD_NOT_VERIFY: "missed.could_not_verify",
+    MissStage.JUDGED_VERIFIED: "missed.wrongly_verified",
+    MissStage.NOT_CHECKED: "missed.over_cap",
+}
+"""Miss stages reported as their own row; every other stage counts as "other"."""
+
+
+def miss_breakdown(missed: list[DefectOutcome]) -> dict[str, float | None]:
+    """Missed wrong facts by stage. All None when a miss has no diagnosis (no ledger)."""
+    keys = [*MISS_BUCKETS.values(), "missed.other"]
+    if any(o.miss is None for o in missed):
+        return dict.fromkeys(keys)
+    counts: dict[str, float | None] = dict.fromkeys(keys, 0.0)
+    for o in missed:
+        assert o.miss is not None
+        key = MISS_BUCKETS.get(o.miss.stage, "missed.other")
+        counts[key] = (counts[key] or 0.0) + 1
+    return counts
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Wilson score interval for ``k`` successes out of ``n`` (95% by default)."""
+    if n <= 0:
+        return None
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def interval_counts(scores: list[DocScore]) -> dict[str, tuple[int, int]]:
+    """Pooled (k, n) over every run of one pipeline, for the interval table."""
+    ok = [s for s in scores if s.error is None]
+    out: dict[str, tuple[int, int]] = {}
+    for t in (DefectType.WRONG_FACT, DefectType.UNSUPPORTED):
+        outcomes = [o for s in ok for o in s.defects if o.type is t]
+        out[f"Recall: {t.value}"] = (sum(o.caught for o in outcomes), len(outcomes))
+    recall = [o for s in ok for o in s.defects if o.type in RECALL_TYPES]
+    out["Recall: overall"] = (sum(o.caught for o in recall), len(recall))
+    out["False-alarm rate"] = (
+        sum(s.false_alarms for s in ok),
+        sum(s.true_facts for s in ok),
+    )
+    return out
+
+
+def render_intervals(results: EvalResults) -> str:
+    """Markdown: Wilson 95% intervals on recall and the false-alarm rate, pooled over runs."""
+    lines = [
+        "95% intervals (Wilson, pooled over all runs; overlapping intervals are not "
+        "a real difference):",
+        "",
+    ]
+    for pipeline in results.pipelines:
+        counts = interval_counts([s for s in results.scores if s.pipeline == pipeline])
+        parts = []
+        for label, (k, n) in counts.items():
+            ci = wilson(k, n)
+            if ci is None:
+                continue
+            parts.append(f"{label} {k}/{n} = {k / n:.2f} [{ci[0]:.2f}, {ci[1]:.2f}]")
+        if parts:
+            lines.append(f"- {pipeline}: " + "; ".join(parts) + ".")
+    return "\n".join(lines) if len(lines) > 2 else ""
 
 
 class Stat(BaseModel):
@@ -335,4 +412,6 @@ def render_table(results: EvalResults) -> str:
         caption += "."
     if results.partial:
         caption += " PARTIAL: later runs were skipped to stay under the spend cap."
-    return "\n".join([caption, "", line(header), sep, *(line(r) for r in rows)])
+    table = "\n".join([caption, "", line(header), sep, *(line(r) for r in rows)])
+    intervals = render_intervals(results)
+    return table + ("\n\n" + intervals if intervals else "")

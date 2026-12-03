@@ -497,7 +497,7 @@ async def test_source_metrics_and_missed_list() -> None:
     n_wrong = len(seeded.of_type(DefectType.WRONG_FACT))
     assert sourced["recall.wrong_fact_sourced"] == 1 / n_wrong
     assert memory["recall.wrong_fact_sourced"] == 0.0
-    assert sourced["true_facts_flagged"] == 0.0
+    assert sourced["false_alarm_rate"] is None  # document 01 has no true-fact controls
     missed = results.missed()["sourced"]
     assert missed and all(wrong.id not in entry.split(" ")[0].split(":")[1] for entry in missed)
 
@@ -545,5 +545,5 @@ async def test_finding_on_a_sentence_with_a_planted_error_is_not_a_false_alarm()
         {"whole_sentence": reviewer(whole), "true_half_only": reviewer(true_half.located)},
         [seeded],
     )
-    flagged = {s.pipeline: s.true_facts_flagged for s in results.scores}
+    flagged = {s.pipeline: s.false_alarms for s in results.scores}
     assert flagged == {"whole_sentence": 0, "true_half_only": 1}
