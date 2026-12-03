@@ -203,15 +203,56 @@ def _norm(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def verified_quote(quote: str, source_text: str, fallback: str) -> str:
-    """``quote`` if it appears verbatim in ``source_text``, else ``fallback``.
+QUOTE_MIN_OVERLAP = 0.8
+"""Share of a quote's terms a source sentence must contain to stand in for it."""
+_ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…|\[\.\.\.\])\s*")
 
-    Keeps evidence excerpts honest: an excerpt is always text we retrieved.
+
+def _numbers(text: str) -> set[str]:
+    return {t for t in _terms(text) if any(ch.isdigit() for ch in t)}
+
+
+def located_quote(quote: str, source_text: str) -> str | None:
+    """The excerpt to cite for the model's ``quote``, or None if it is not on the page.
+
+    In order: the quote verbatim (case and whitespace aside); a quote with
+    elisions ("...") whose pieces all appear, in order; or the one source
+    sentence holding at least ``QUOTE_MIN_OVERLAP`` of the quote's terms and
+    every number in it (light paraphrase repaired to the real text). Anything
+    else is None: the source is not cited, rather than citing some other
+    passage of the page that may not back the finding.
     """
     quote = " ".join(quote.split())
-    if quote and _norm(quote) in _norm(source_text):
+    if not quote:
+        return None
+    page = _norm(source_text)
+    if _norm(quote) in page:
         return quote[:MAX_EXCERPT_CHARS]
-    return " ".join(fallback.split())[:MAX_EXCERPT_CHARS]
+    pieces = [p for p in _ELLIPSIS.split(quote) if p.strip()]
+    if len(pieces) > 1:
+        at = 0
+        for piece in pieces:
+            found = page.find(_norm(piece), at)
+            if found < 0 or len(piece.split()) < 2:
+                break
+            at = found + len(_norm(piece))
+        else:
+            return quote[:MAX_EXCERPT_CHARS]
+    wanted, numbers = _terms(quote), _numbers(quote)
+    if len(wanted) < 3:
+        return None
+    best: tuple[float, str] | None = None
+    for raw in _SENTENCE.split(source_text):
+        sentence = " ".join(raw.split())
+        terms = _terms(sentence)
+        if not numbers <= terms:
+            continue
+        overlap = len(wanted & terms) / len(wanted)
+        if best is None or overlap > best[0]:
+            best = (overlap, sentence)
+    if best is not None and best[0] >= QUOTE_MIN_OVERLAP:
+        return best[1][:MAX_EXCERPT_CHARS]
+    return None
 
 
 @dataclass

@@ -136,3 +136,16 @@ class TriageReply(BaseModel):
     """Reply to ``factcheck.triage``: which claims need deep research."""
 
     claims: list[TriageItem] = Field(default_factory=list)
+
+
+class SupportItem(BaseModel):
+    """Whether one cited excerpt itself backs the stance it was cited for."""
+
+    url: str
+    backs: bool = False
+
+
+class SupportCheck(BaseModel):
+    """Reply to ``factcheck.support``: one entry per excerpt shown."""
+
+    checks: list[SupportItem] = Field(default_factory=list)

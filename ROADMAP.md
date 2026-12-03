@@ -24,12 +24,13 @@ remote server under "Later: hosted version".
 
 3. **Citations that always support the finding.** In the October 2026
    evaluation, about a third of cited sources were judged not to support the
-   finding they were attached to. Partly done: the evidence attached to a
-   finding is now limited to the sources the judge relied on, and the judge is
-   told to leave out any whose excerpt does not back the verdict. Not yet
-   measured against the evaluation. Still open: when the model's quote is not
-   found verbatim in the page, the excerpt falls back to the page's first
-   matching passage, which may not support the finding.
+   finding they were attached to. Measured on the smoke set in December 2026:
+   0.72-0.77 of cited excerpts judged supportive. Done: evidence is limited to
+   the sources the judge relied on, and a source whose quote is not on the page
+   is dropped instead of citing another passage. An excerpt support check
+   (`SECONDREAD_CITATION_CHECK`) did not raise the judged rate and is off. Still
+   open: find out why a quarter of excerpts are judged unsupportive (the judge
+   itself is not yet checked against hand labels), then fix that cause.
 4. **Steadier results between runs.** Two runs on the same draft can reach
    different verdicts, because search results and model judgments vary.
    Options: re-judge disputed claims a second time and keep only agreed

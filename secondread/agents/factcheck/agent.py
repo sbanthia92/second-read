@@ -69,11 +69,13 @@ class FactCheckAgent:
         default_deep_claims: int = DEFAULT_DEEP_CLAIMS,
         concurrency: int = DEFAULT_CONCURRENCY,
         memory_first: bool = False,
+        check_citations: bool = False,
     ) -> None:
         self.max_claims = max_claims
         self.default_deep_claims = default_deep_claims
         self.concurrency = max(1, concurrency)
         self.memory_first = memory_first
+        self.check_citations = check_citations
 
     @property
     def name(self) -> str:
@@ -132,7 +134,13 @@ class FactCheckAgent:
                     )
                 )
                 budget = plan.budget_for(claim.id) if plan is not None else ClaimBudget()
-                research = ClaimResearch(ctx, claim, budget, deep=claim.id in deep_ids)
+                research = ClaimResearch(
+                    ctx,
+                    claim,
+                    budget,
+                    deep=claim.id in deep_ids,
+                    check_support=self.check_citations,
+                )
                 researches.append(research)
                 try:
                     return await research.run()
@@ -236,7 +244,9 @@ class FactCheckAgent:
         except KeyError:
             return AgentResult(agent=self.name, error=f"re-check: unknown claim {claim_id!r}")
         budget = ctx.plan.budget_for(claim_id) if ctx.plan is not None else ClaimBudget()
-        research = ClaimResearch(ctx, entry.claim, budget, deep=True)
+        research = ClaimResearch(
+            ctx, entry.claim, budget, deep=True, check_support=self.check_citations
+        )
         try:
             outcome = await research.recheck(entry.verdict_evidence, counter_evidence)
         except SecondReadError as exc:
