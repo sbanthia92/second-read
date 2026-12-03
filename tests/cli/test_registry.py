@@ -350,3 +350,15 @@ async def test_deep_by_length_setting() -> None:
         assert registry.words_per_deep_claim is None
     finally:
         await aclose_registry(registry)
+
+
+async def test_memory_first_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).memory_first is False
+    registry = await _build({**env, "SECONDREAD_MEMORY_FIRST": "on"})
+    try:
+        checker = registry.get(AgentName.FACTCHECK)
+        assert isinstance(checker, FactCheckAgent)
+        assert checker.memory_first is True
+    finally:
+        await aclose_registry(registry)

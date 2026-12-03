@@ -362,6 +362,7 @@ search), wrong facts 12/14, false alarms 2/13, citation support 112/146 (0.77).
 | Low effort for assessing evidence | `SECONDREAD_ASSESS_EFFORT=low` | $0.601 (-8% vs caching) | 12/14 | 0/13 | 134/158 (0.85) | no |
 | Devil's advocate on Sonnet | `SECONDREAD_DEVILS_ADVOCATE_TIER=mid` | $0.546 (-16% vs caching) | 13/14 | 1/13 | 106/137 (0.77) | yes, on by default |
 | Deep research scaled to length | `SECONDREAD_DEEP_BY_LENGTH=on` | $0.501 (-8% vs Sonnet advocate) | 11/14 | 2/13 | 112/146 (0.77) | no |
+| Memory first | `SECONDREAD_MEMORY_FIRST=on` | $0.505 (-8% vs Sonnet advocate) | 13/14 | 0/13 | 105/155 (0.68) | no |
 
 *Prompt caching.* The system prompt (instructions plus the tool schema, which
 renders before it) carries a cache breakpoint, so the many fact-check and
@@ -397,6 +398,26 @@ claims instead of up to eight. Model cost fell 8%, but wrong facts caught fell
 by two and false alarms rose by one. Two of the misses were wrong numbers left
 at "unsupported" after the single search a non-deep claim gets: the extra
 rounds are what settle them. Dropped; the setting stays (default off).
+
+*Memory first* (against the same main). Before research, one Sonnet call
+(`factcheck.triage`) marks the deep-research claims that are well-known facts
+the model is confident are true; those get one research round instead of the
+deep loop. Every claim is still searched and every verdict still comes from
+retrieved evidence, so the report does not change (skipping research outright
+would leave claims unchecked and mark the review partial). Model cost fell 8%,
+wrong facts held at 13 of 14 and false alarms fell to 0 of 13, but judged
+citation support fell from 0.77 to 0.68 (95% intervals 0.70-0.84 and
+0.60-0.75, which overlap slightly). Thinner research behind demoted claims is
+a plausible cause. Dropped under the citation rule; the setting stays
+(default off).
+
+**Result of the cost round.** Kept: prompt caching and the devil's advocate on
+Sonnet. Model cost per document on the smoke set went from $0.749 to $0.546
+(-27%), and from $0.973 to $0.797 with search (-18%). For a ~700-word article
+that is about $0.55 in model tokens plus about 30 searches. The $0.30-0.50
+target is not met: the fact-checker's source assessment ($0.25 per document)
+and verdicts ($0.10) are now most of the bill, and the two changes that cut
+research depth lost catches.
 
 ### Product shape
 

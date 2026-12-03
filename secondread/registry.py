@@ -11,6 +11,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
 | ``SECONDREAD_DEVILS_ADVOCATE_TIER`` | model tier for the devil's advocate (mid default, strong) |
 | ``SECONDREAD_DEEP_BY_LENGTH`` | ``on`` / ``off``: scale deep research to document length |
+| ``SECONDREAD_MEMORY_FIRST`` | ``on`` / ``off``: no deep research for claims settled from memory |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
@@ -59,6 +60,7 @@ __all__ = [
     "DEVILS_ADVOCATE_TIER_ENV",
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
+    "MEMORY_FIRST_ENV",
     "MODEL_ENV",
     "PROMPT_CACHE_ENV",
     "SEARCH_KEY_VARS",
@@ -103,6 +105,9 @@ _ADVOCATE_TIERS = (ModelTier.STRONG, ModelTier.MID)
 DEEP_BY_LENGTH_ENV = "SECONDREAD_DEEP_BY_LENGTH"
 DEEP_BY_LENGTH_DEFAULT = False
 
+MEMORY_FIRST_ENV = "SECONDREAD_MEMORY_FIRST"
+MEMORY_FIRST_DEFAULT = False
+
 PROMPT_CACHE_ENV = "SECONDREAD_PROMPT_CACHE"
 PROMPT_CACHE_DEFAULT = True
 
@@ -130,6 +135,7 @@ class EnvConfig:
     assess_effort: str = ASSESS_EFFORT_DEFAULT
     advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT
     deep_by_length: bool = DEEP_BY_LENGTH_DEFAULT
+    memory_first: bool = MEMORY_FIRST_DEFAULT
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
@@ -203,6 +209,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     )
     cache_prompts = _flag(source, PROMPT_CACHE_ENV, PROMPT_CACHE_DEFAULT, problems)
     deep_by_length = _flag(source, DEEP_BY_LENGTH_ENV, DEEP_BY_LENGTH_DEFAULT, problems)
+    memory_first = _flag(source, MEMORY_FIRST_ENV, MEMORY_FIRST_DEFAULT, problems)
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
     if assess_effort not in _EFFORTS:
         problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
@@ -226,14 +233,19 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         assess_effort=assess_effort,
         advocate_tier=advocate_tier,
         deep_by_length=deep_by_length,
+        memory_first=memory_first,
     )
 
 
-def default_agents(*, advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT) -> list[Agent]:
+def default_agents(
+    *,
+    advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT,
+    memory_first: bool = MEMORY_FIRST_DEFAULT,
+) -> list[Agent]:
     """The six real agents with their default settings."""
     return [
         ExtractorAgent(),
-        FactCheckAgent(),
+        FactCheckAgent(memory_first=memory_first),
         DevilsAdvocateAgent(model_tier=advocate_tier),
         CopyEditAgent(),
         StructureAgent(),
@@ -312,7 +324,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
         search_provider=config.search_provider,
         search_api_key=config.search_api_key,
         models=overrides or None,
-        agents=default_agents(advocate_tier=config.advocate_tier),
+        agents=default_agents(advocate_tier=config.advocate_tier, memory_first=config.memory_first),
         words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,
         llm_options={
             "cache_prompts": config.cache_prompts,
