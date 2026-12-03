@@ -175,6 +175,8 @@ def render_view_markdown(view: ReportView) -> str:
     )
     if u.seconds is not None:
         usage += f" · {u.seconds}s"
+    if u.cost:
+        usage += f" · Model cost: {md(u.cost)}"
     lines.append(f"*Profile: {md(view.profile)} · Generated {view.generated_at}*  ")
     lines.append(f"*{usage}*")
     lines.append("")

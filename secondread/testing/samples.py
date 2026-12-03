@@ -27,6 +27,7 @@ from secondread.contracts.models import (
     Severity,
     Span,
     Usage,
+    UsageLine,
     Verdict,
 )
 
@@ -332,7 +333,33 @@ def sample_report() -> Report:
         polish=polish,
         originality=originality,
         ledger=ledger,
-        usage=Usage(input_tokens=12_000, output_tokens=3_000, search_calls=9, llm_calls=14),
+        usage=Usage(
+            input_tokens=12_000,
+            output_tokens=3_200,
+            search_calls=9,
+            llm_calls=14,
+            lines=[
+                UsageLine(
+                    agent="factcheck",
+                    tag="factcheck.judge",
+                    model="claude-sonnet-5-5",
+                    tier="mid",
+                    calls=8,
+                    input_tokens=6_000,
+                    cache_read_tokens=2_000,
+                    output_tokens=2_000,
+                ),
+                UsageLine(
+                    agent="extractor",
+                    tag="extractor.extract",
+                    model="claude-haiku-4-5-20251001",
+                    tier="cheap",
+                    calls=6,
+                    input_tokens=4_000,
+                    output_tokens=1_200,
+                ),
+            ],
+        ),
         notes=[],
         generated_at=FIXED_TIME,
     )

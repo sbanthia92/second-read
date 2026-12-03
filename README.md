@@ -48,8 +48,10 @@ account has no credit. Keep keys out of chats and out of version control; put
 them in the MCP client's `env` block or in a `.env` file as shown below.
 
 A review of a 700-word article takes about two minutes and uses roughly
-150,000–180,000 tokens on your model key (about $0.60–$1.20 at Anthropic's
-list prices in October 2026) plus about 30 searches.
+145,000 tokens on your model key plus about 26 searches. One measured review
+of a 745-word article cost $0.66 in model tokens at Anthropic's list prices
+(checked December 2026); search is billed separately on your Tavily plan.
+Every report's footer shows that review's model cost.
 
 ## Install: Claude Code
 
@@ -120,7 +122,9 @@ Or keep the keys in a `.env` file and pass it with `--env-file path/to/.env`.
 
 Progress prints to the terminal; the report goes to `report.md`. Use
 `--profile design_doc` for technical design docs, or leave the profile out to
-let the tool decide. A URL works in place of a file path.
+let the tool decide. A URL works in place of a file path. Add
+`--cost-breakdown` to print the model cost by agent, prompt and model after
+the review.
 
 ## The tool
 

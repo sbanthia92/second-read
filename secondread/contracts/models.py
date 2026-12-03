@@ -23,6 +23,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from secondread.contracts.pricing import price_for
+
 
 def new_id(prefix: str) -> str:
     """Return a unique ID such as ``claim_3f9a1c2b``."""
@@ -590,8 +592,99 @@ class ExecutionPlan(_Model):
 # ---------------------------------------------------------------------------
 
 
+class UsageLine(_Model):
+    """Model tokens for one (agent, prompt tag, model, tier), summed over calls.
+
+    ``input_tokens`` here is uncached input only; cache reads and writes are
+    counted apart because they are priced apart. Thinking tokens are in
+    ``output_tokens`` (the provider bills them as output).
+    """
+
+    agent: str = ""
+    tag: str = ""
+    model: str = ""
+    tier: str = ""
+    calls: int = Field(default=0, ge=0)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    cache_read_tokens: int = Field(default=0, ge=0)
+    cache_write_tokens: int = Field(default=0, ge=0)
+
+    @property
+    def key(self) -> tuple[str, str, str, str]:
+        return (self.agent, self.tag, self.model, self.tier)
+
+    @property
+    def all_input_tokens(self) -> int:
+        """Uncached input plus cache reads and writes."""
+        return self.input_tokens + self.cache_read_tokens + self.cache_write_tokens
+
+    @property
+    def cost_usd(self) -> float | None:
+        """Dollars for this line, or None if the model has no known price."""
+        price = price_for(self.model)
+        if price is None:
+            return None
+        return price.cost(
+            input_tokens=self.input_tokens,
+            output_tokens=self.output_tokens,
+            cache_read_tokens=self.cache_read_tokens,
+            cache_write_tokens=self.cache_write_tokens,
+        )
+
+    def __add__(self, other: UsageLine) -> UsageLine:
+        return self.model_copy(
+            update={
+                "calls": self.calls + other.calls,
+                "input_tokens": self.input_tokens + other.input_tokens,
+                "output_tokens": self.output_tokens + other.output_tokens,
+                "cache_read_tokens": self.cache_read_tokens + other.cache_read_tokens,
+                "cache_write_tokens": self.cache_write_tokens + other.cache_write_tokens,
+            }
+        )
+
+    @classmethod
+    def for_call(
+        cls,
+        *,
+        tag: str,
+        model: str,
+        tier: str,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        cache_read_tokens: int = 0,
+        cache_write_tokens: int = 0,
+    ) -> UsageLine:
+        """One model call. The agent is the tag's prefix (``factcheck.judge`` -> ``factcheck``)."""
+        return cls(
+            agent=tag.partition(".")[0] if tag else "",
+            tag=tag,
+            model=model,
+            tier=str(tier),
+            calls=1,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cache_read_tokens=cache_read_tokens,
+            cache_write_tokens=cache_write_tokens,
+        )
+
+
+def merge_lines(a: list[UsageLine], b: list[UsageLine]) -> list[UsageLine]:
+    """Sum two line lists by key, keeping first-seen order."""
+    merged: dict[tuple[str, str, str, str], UsageLine] = {}
+    for line in (*a, *b):
+        merged[line.key] = merged[line.key] + line if line.key in merged else line
+    return list(merged.values())
+
+
 class Usage(_Model):
-    """Resource usage. Add two with ``+``."""
+    """Resource usage. Add two with ``+``.
+
+    The token totals count every model call; ``lines`` breaks model tokens
+    down by agent, prompt tag, model and tier so they can be priced. Usage
+    built without lines (older reports, fakes that set totals only) has no
+    computable cost.
+    """
 
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
@@ -599,11 +692,45 @@ class Usage(_Model):
     fetch_calls: int = Field(default=0, ge=0)
     llm_calls: int = Field(default=0, ge=0)
     seconds: float = Field(default=0.0, ge=0)
+    lines: list[UsageLine] = Field(default_factory=list)
 
     @property
     def total_tokens(self) -> int:
         """Input plus output tokens."""
         return self.input_tokens + self.output_tokens
+
+    @property
+    def priced(self) -> bool:
+        """True when every model call is in ``lines`` and every line's model has a price."""
+        return sum(line.calls for line in self.lines) == self.llm_calls and all(
+            line.cost_usd is not None for line in self.lines
+        )
+
+    @property
+    def unpriced_models(self) -> list[str]:
+        """Models in ``lines`` with no known price."""
+        return list(
+            dict.fromkeys(line.model or "unknown" for line in self.lines if line.cost_usd is None)
+        )
+
+    @property
+    def cost_usd(self) -> float | None:
+        """Model cost in dollars, or None when any call cannot be priced."""
+        if not self.priced:
+            return None
+        return sum(line.cost_usd or 0.0 for line in self.lines)
+
+    @property
+    def known_cost_usd(self) -> float:
+        """Dollars for the lines that can be priced (a lower bound when not ``priced``)."""
+        return sum(line.cost_usd or 0.0 for line in self.lines)
+
+    def by(self, field: Literal["agent", "tag", "model", "tier"]) -> dict[str, list[UsageLine]]:
+        """Lines grouped by one key field."""
+        groups: dict[str, list[UsageLine]] = {}
+        for line in self.lines:
+            groups.setdefault(getattr(line, field) or "(none)", []).append(line)
+        return groups
 
     def __add__(self, other: Usage) -> Usage:
         return Usage(
@@ -613,6 +740,17 @@ class Usage(_Model):
             fetch_calls=self.fetch_calls + other.fetch_calls,
             llm_calls=self.llm_calls + other.llm_calls,
             seconds=self.seconds + other.seconds,
+            lines=merge_lines(self.lines, other.lines),
+        )
+
+    @classmethod
+    def from_line(cls, line: UsageLine) -> Usage:
+        """Usage for one model call described by ``line``."""
+        return cls(
+            input_tokens=line.all_input_tokens,
+            output_tokens=line.output_tokens,
+            llm_calls=line.calls,
+            lines=[line],
         )
 
 

@@ -112,6 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     review.add_argument("--quiet", action="store_true", help="do not print progress")
     review.add_argument(
+        "--cost-breakdown",
+        action="store_true",
+        help="after the review, print model cost by agent, prompt tag and model to stderr",
+    )
+    review.add_argument(
         "--env-file",
         metavar="FILE",
         help=f"load variables from FILE (default: ./{DEFAULT_ENV_FILE} if present)",
@@ -218,6 +223,7 @@ async def _review(
     factory: RegistryFactory,
     stdout: TextIO,
     progress: ProgressPrinter,
+    stderr: TextIO | None = None,
 ) -> None:
     from secondread.pipeline import run_review
     from secondread.registry import aclose_registry
@@ -273,6 +279,11 @@ async def _review(
     output = render_report(report, doc, as_json=args.json)
     stdout.write(output if output.endswith("\n") else output + "\n")
     stdout.flush()
+    if args.cost_breakdown and stderr is not None:
+        from secondread.report.cost import cost_breakdown
+
+        stderr.write("\n" + cost_breakdown(report.usage))
+        stderr.flush()
 
 
 def run(
@@ -310,7 +321,7 @@ def run(
         else:
             factory = _real_factory
         progress = ProgressPrinter(err, quiet=args.quiet)
-        asyncio.run(_review(args, env, factory, out, progress))
+        asyncio.run(_review(args, env, factory, out, progress, err))
     except KeyboardInterrupt:
         err.write("secondread: interrupted\n")
         return EXIT_INTERRUPTED

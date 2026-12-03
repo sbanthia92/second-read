@@ -41,4 +41,4 @@ None found.
 
 ----------------------------------------
 Profile: opinion. Generated 2026-09-01 12:00 UTC.
-Usage: 0 tokens (0 in, 0 out), 0 model calls, 0 search calls, 0 page fetches.
+Usage: 0 tokens (0 in, 0 out), 0 model calls, 0 search calls, 0 page fetches, model cost $0.00.

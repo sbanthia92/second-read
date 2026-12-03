@@ -26,6 +26,7 @@ from secondread.contracts.models import (
     Report,
     Severity,
     Span,
+    Usage,
     Verdict,
 )
 
@@ -194,6 +195,8 @@ class UsageView:
     search_calls: str
     fetch_calls: str
     seconds: str | None
+    cost: str = ""
+    """Model cost, e.g. ``$0.84``, or ``unknown (no price for X)``."""
 
 
 @dataclass(frozen=True)
@@ -284,7 +287,19 @@ def _usage(report: Report) -> UsageView:
         search_calls=f"{u.search_calls:,}",
         fetch_calls=f"{u.fetch_calls:,}",
         seconds=f"{u.seconds:.1f}" if u.seconds > 0 else None,
+        cost=format_cost(u),
     )
+
+
+def format_cost(usage: Usage) -> str:
+    """Model cost for a footer: ``$0.84``, or why it is unknown (never a false $0)."""
+    cost = usage.cost_usd
+    if cost is not None:
+        return f"${cost:.2f}"
+    missing = [one_line(m) for m in usage.unpriced_models]
+    if missing:
+        return "unknown (no price for " + ", ".join(missing[:3]) + ")"
+    return "unknown"
 
 
 def _source(evidence: Evidence) -> SourceView:

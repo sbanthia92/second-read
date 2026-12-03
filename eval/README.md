@@ -148,7 +148,11 @@ Pooled over documents per run, then mean ± stdev across repeats.
 | Citations well-formed | non-empty excerpt and absolute http(s) URL |
 | Rebuttal strength | judge score 1–5 of the best matched rebuttal (up to 3 tried) vs the known strongest rebuttal |
 | Conflict accuracy | resolved / (resolved + violated); `not_triggered` conflicts are excluded and reported as "Conflicts triggered" |
+| Model cost per doc ($) | mean model cost of a document's report, priced per model from `Report.usage.lines` (`n/a` if any model has no price) |
 | Cost and latency | tokens, search and LLM calls from `Report.usage`; wall-clock seconds measured by the harness |
+
+Below the table, the CLI and the `.md` result file list the model cost of every
+document run and each pipeline's top 5 prompt tags by spend.
 
 A run writes each score to `eval/results/<stamp>.partial.jsonl` as it
 completes, and stops early (exit code 3, results kept) if the provider rejects

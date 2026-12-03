@@ -27,6 +27,7 @@ from secondread.contracts import (
     ModelTier,
     ProviderError,
     Usage,
+    UsageLine,
 )
 from secondread.providers.llm._common import (
     REPAIR_PROMPT,
@@ -159,7 +160,7 @@ class AnthropicLLM:
         if schema is None:
             msg = await self._create(messages=convo, **kwargs)
             _raise_if_refused(msg)
-            usage = _usage(msg)
+            usage = _usage(msg, tier=model_tier, tag=tag, model=model)
             return LLMResponse(text=_text(msg), model=msg.model or model, usage=usage)
 
         tool = schema_name(schema)
@@ -178,7 +179,7 @@ class AnthropicLLM:
         for _ in range(self.schema_retries + 1):
             msg = await self._create(messages=convo, **kwargs)
             _raise_if_refused(msg)
-            total = total + _usage(msg)
+            total = total + _usage(msg, tier=model_tier, tag=tag, model=model)
             block = next(
                 (b for b in msg.content if b.type == "tool_use" and b.name == tool),
                 None,
@@ -267,14 +268,24 @@ def _echo_blocks(msg: anthropic.types.Message) -> list[Any]:
     return out
 
 
-def _usage(msg: anthropic.types.Message) -> Usage:
+def _usage(msg: anthropic.types.Message, *, tier: ModelTier, tag: str, model: str) -> Usage:
+    """Usage for one response.
+
+    ``input_tokens`` from the API excludes cache reads and writes; the totals
+    add them back, and the line keeps them apart for pricing. ``output_tokens``
+    already includes thinking tokens, which are billed as output.
+    """
     u = msg.usage
-    cached = (u.cache_read_input_tokens or 0) + (u.cache_creation_input_tokens or 0)
-    return Usage(
-        input_tokens=(u.input_tokens or 0) + cached,
+    line = UsageLine.for_call(
+        tag=tag,
+        model=msg.model or model,
+        tier=ModelTier(tier).value,
+        input_tokens=u.input_tokens or 0,
         output_tokens=u.output_tokens or 0,
-        llm_calls=1,
+        cache_read_tokens=u.cache_read_input_tokens or 0,
+        cache_write_tokens=u.cache_creation_input_tokens or 0,
     )
+    return Usage.from_line(line)
 
 
 def _error_type(exc: anthropic.APIStatusError) -> str:

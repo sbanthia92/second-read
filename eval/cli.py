@@ -36,7 +36,7 @@ from eval.fake_pipeline import builtin_pipelines
 from eval.harness import RESULTS_DIR, rescore_reports, run_eval, save_results
 from eval.judge import LLMJudge
 from eval.metrics import DocScore
-from eval.results import EvalResults, render_misses
+from eval.results import EvalResults, render_costs, render_misses
 from secondread.contracts import LLMClient, ReviewPipeline, utcnow
 
 
@@ -132,6 +132,9 @@ def _print_results(results: EvalResults) -> None:
         print("\nMissed defects:")
         for pipeline, entries in missed.items():
             print(f"- {pipeline}: " + "; ".join(entries))
+    costs = render_costs(results)
+    if costs:
+        print("\n" + costs)
     misses = render_misses(results)
     if misses:
         print("\n" + misses)
