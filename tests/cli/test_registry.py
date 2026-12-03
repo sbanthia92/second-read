@@ -282,3 +282,26 @@ async def test_aclose_registry_closes_each_client_once() -> None:
 def test_mcp_wiring_finds_the_builder() -> None:
     builder = load_registry_builder()
     assert builder is build_registry_from_env
+
+
+def test_prompt_cache_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).cache_prompts is True
+    assert resolve_env_config({**env, "SECONDREAD_PROMPT_CACHE": "on"}).cache_prompts is True
+    assert resolve_env_config({**env, "SECONDREAD_PROMPT_CACHE": "off"}).cache_prompts is False
+    with pytest.raises(MissingSetup, match="SECONDREAD_PROMPT_CACHE"):
+        resolve_env_config({**env, "SECONDREAD_PROMPT_CACHE": "maybe"})
+
+
+async def test_prompt_cache_setting_reaches_the_adapter() -> None:
+    env = {
+        "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
+        "TAVILY_API_KEY": TAVILY_KEY,
+        "SECONDREAD_PROMPT_CACHE": "on",
+    }
+    registry = await _build(env)
+    try:
+        assert isinstance(registry.llm, AnthropicLLM)
+        assert registry.llm.cache_prompts is True
+    finally:
+        await aclose_registry(registry)

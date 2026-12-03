@@ -106,6 +106,24 @@ async def test_effort_and_headroom_are_configurable() -> None:
     assert body["output_config"] == {"effort": "low"}
 
 
+async def test_prompt_caching_marks_the_system_prompt() -> None:
+    replay = Replay("anthropic_tool_use")
+    llm = make(replay, cache_prompts=True)
+    await llm.complete(MSGS, schema=Verdict, model_tier=ModelTier.MID)
+    system = replay.body()["system"]
+    assert isinstance(system, list) and len(system) == 1
+    assert system[0]["cache_control"] == {"type": "ephemeral"}
+    assert system[0]["text"].startswith("You are a careful reviewer.")
+    # The user turn (document data) is never cached.
+    assert "cache_control" not in str(replay.body()["messages"])
+
+
+async def test_prompt_caching_off_by_default() -> None:
+    replay = Replay("anthropic_text")
+    await make(replay).complete(MSGS, model_tier=ModelTier.MID)
+    assert isinstance(replay.body()["system"], str)
+
+
 async def test_refusal_is_a_provider_error() -> None:
     replay = Replay("anthropic_refusal")
     with pytest.raises(ProviderError, match="refusal") as info:

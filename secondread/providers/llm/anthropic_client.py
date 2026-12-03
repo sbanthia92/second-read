@@ -10,6 +10,12 @@ If the model answers in text or validation fails, the adapter re-asks once
 On models whose thinking is always on, thinking tokens count against
 ``max_tokens``, so the adapter adds ``thinking_headroom`` to the caller's cap
 and sets ``output_config.effort`` per tier.
+
+With ``cache_prompts=True`` the system prompt carries a ``cache_control``
+breakpoint. Tools render before the system prompt, so the tool schema and the
+instructions (the same for every call with a given tag) are cached together,
+and later calls within five minutes read them at a tenth of the input price.
+Only document and retrieved text, which change per call, are billed in full.
 """
 
 from __future__ import annotations
@@ -93,6 +99,7 @@ class AnthropicLLM:
         send_temperature: bool = False,
         effort: Mapping[ModelTier | str, str] | None = None,
         thinking_headroom: int = ANTHROPIC_THINKING_HEADROOM,
+        cache_prompts: bool = False,
         base_url: str | None = None,
         http_client: httpx2.AsyncClient | None = None,
     ) -> None:
@@ -105,6 +112,7 @@ class AnthropicLLM:
         self.send_temperature = send_temperature
         self.effort = resolve_models(DEFAULT_ANTHROPIC_EFFORT, effort)
         self.thinking_headroom = thinking_headroom
+        self.cache_prompts = cache_prompts
         self._client = anthropic.AsyncAnthropic(
             api_key=api_key,
             base_url=base_url,
@@ -152,7 +160,11 @@ class AnthropicLLM:
         if schema is not None:
             instruction = TOOL_INSTRUCTION.format(tool=schema_name(schema))
             system = f"{system}\n\n{instruction}" if system else instruction
-        if system:
+        if system and self.cache_prompts:
+            kwargs["system"] = [
+                {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
+            ]
+        elif system:
             kwargs["system"] = system
         if temperature is not None and self.send_temperature:
             kwargs["extra_body"] = {"temperature": temperature}
