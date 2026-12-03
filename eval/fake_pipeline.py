@@ -265,10 +265,14 @@ def oracle_agents(
     *,
     miss_rate: float = 0.0,
     false_positives: int = 0,
+    false_alarms: int = 0,
     rng: random.Random | None = None,
     profile: Profile | None = None,
 ) -> list[FakeAgent]:
     """``FakeAgent``s whose canned output catches ``seeded``'s defects.
+
+    True-fact controls are marked verified, except the first ``false_alarms``
+    of them, which are called wrong with a factual-error finding.
 
     Order: extractor, fact-checker, devil's advocate, copy editor, then
     originality or structure depending on the profile's allowed agents.
@@ -328,6 +332,7 @@ def oracle_agents(
             )
         )
 
+    alarms_left = false_alarms
     evidence_free = {
         d.located for d in seeded.defects if d.rule is ConflictRule.EVIDENCE_FREE_REBUTTAL
     }
@@ -403,6 +408,17 @@ def oracle_agents(
             )
         elif d.rule is ConflictRule.SAME_SPAN_MERGE:
             finding(AgentName.STRUCTURE, d, Severity.STRUCTURE, suggestion="State the plan.")
+        elif d.type is DefectType.TRUE_FACT:
+            c = claim(d, ClaimType.FACTUAL)
+            if alarms_left > 0:
+                alarms_left -= 1
+                out[AgentName.FACTCHECK][1].append(SetVerdict(claim_id=c.id, verdict=Verdict.WRONG))
+                finding(AgentName.FACTCHECK, d, Severity.FACTUAL_ERROR, claim_ids=[c.id])
+            else:
+                ev = [_evidence(seeded, d, f"Confirms: {d.quote}")]
+                out[AgentName.FACTCHECK][1].append(
+                    SetVerdict(claim_id=c.id, verdict=Verdict.VERIFIED, evidence=ev)
+                )
 
     title_span = Span(start=0, end=min(len(text), text.find("\n") if "\n" in text else len(text)))
     for n in range(false_positives):
@@ -441,11 +457,13 @@ class OracleAgents:
         *,
         miss_rate: float = 0.0,
         false_positives: int = 0,
+        false_alarms: int = 0,
         seed: int = 0,
     ) -> None:
         self.by_id = {d.id: d for d in dataset}
         self.miss_rate = miss_rate
         self.false_positives = false_positives
+        self.false_alarms = false_alarms
         self.seed = seed
         self._calls: Counter[str] = Counter()
 
@@ -460,6 +478,7 @@ class OracleAgents:
             seeded,
             miss_rate=self.miss_rate,
             false_positives=self.false_positives,
+            false_alarms=self.false_alarms,
             rng=rng,
             profile=profile,
         )
@@ -470,12 +489,15 @@ def builtin_pipelines(dataset: Sequence[SeededDocument]) -> dict[str, FakeAgentP
 
     - ``oracle``: catches every defect, applies the conflict rules.
     - ``oracle-no-rules``: catches every defect, skips the conflict rules.
-    - ``noisy``: misses ~30% of defects, adds one false positive, applies rules.
+    - ``noisy``: misses ~30% of defects, adds one false positive and calls one
+      true-fact control wrong (where the document has any), applies rules.
     - ``empty``: finds nothing.
     """
     return {
         "oracle": FakeAgentPipeline(OracleAgents(dataset)),
         "oracle-no-rules": FakeAgentPipeline(OracleAgents(dataset), apply_rules=False),
-        "noisy": FakeAgentPipeline(OracleAgents(dataset, miss_rate=0.3, false_positives=1)),
+        "noisy": FakeAgentPipeline(
+            OracleAgents(dataset, miss_rate=0.3, false_positives=1, false_alarms=1)
+        ),
         "empty": FakeAgentPipeline(lambda doc, profile: []),
     }

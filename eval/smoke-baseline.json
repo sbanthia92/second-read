@@ -1,5 +1,5 @@
 {
-  "source": "main @ dc5f631 (local run, 2026-12-03)",
+  "source": "main @ dc5f631 (local run, 2026-12-03; false alarms rescored with true-fact controls)",
   "pipelines": {
     "baseline": {
       "docs": 3,
@@ -16,7 +16,7 @@
         3
       ],
       "false_alarms": [
-        0,
+        2,
         13
       ],
       "citation_support": null,

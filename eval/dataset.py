@@ -42,6 +42,10 @@ class DefectType(StrEnum):
     """A grammar or clarity error (copy editor)."""
     CONFLICT = "conflict"
     """A seeded conflict between agents, settled by one of the design's rules."""
+    TRUE_FACT = "true_fact"
+    """A checkable fact that is true, verified against ``source_url``. Not a defect:
+    a control. A fact finding on it is a false alarm; a verified claim on it is a
+    correct verification."""
 
 
 RECALL_TYPES: tuple[DefectType, ...] = (
@@ -109,6 +113,8 @@ class SeededDefect(BaseModel):
     - ``borrowed_sentence``: ``source_url`` (required) and ``source_title``.
     - ``grammar``: ``correction`` (optional) is the fixed text.
     - ``conflict``: ``rule`` (required).
+    - ``true_fact``: ``source_url`` (required), the page the fact was verified
+      against.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -137,6 +143,8 @@ class SeededDefect(BaseModel):
             raise ValueError(f"defect {self.id}: weak_argument needs known_rebuttal")
         if t is DefectType.BORROWED_SENTENCE and not self.source_url:
             raise ValueError(f"defect {self.id}: borrowed_sentence needs source_url")
+        if t is DefectType.TRUE_FACT and not self.source_url:
+            raise ValueError(f"defect {self.id}: true_fact needs source_url")
         if self.source_url and not self.source_url.startswith(("http://", "https://")):
             raise ValueError(f"defect {self.id}: source_url must be http(s)")
         if (t is DefectType.CONFLICT) != (self.rule is not None):
@@ -181,6 +189,7 @@ class SeededDocument(BaseModel):
         for defect in self.defects:
             defect.span = locate_defect(self.text, defect, doc_id=self.id)
             defect.sentence = sentence_span(self.text, defect.span)
+        _check_true_facts(self)
         return self
 
     @property
@@ -199,6 +208,24 @@ class SeededDocument(BaseModel):
             if d.id == defect_id:
                 return d
         raise KeyError(defect_id)
+
+
+def _check_true_facts(doc: SeededDocument) -> None:
+    """A true-fact control must not overlap any defect.
+
+    The one exception is a ``rebuttal_on_verified_fact`` conflict, which marks
+    the same kind of span (a fact that is true) for the conflict rules.
+    """
+    for fact in doc.defects:
+        if fact.type is not DefectType.TRUE_FACT:
+            continue
+        for other in doc.defects:
+            if other is fact or other.rule is ConflictRule.REBUTTAL_ON_VERIFIED_FACT:
+                continue
+            if fact.located.overlaps(other.located):
+                raise ValueError(
+                    f"{doc.id}/{fact.id}: true_fact overlaps {other.type.value} {other.id}"
+                )
 
 
 class DatasetError(ValueError):

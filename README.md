@@ -223,10 +223,18 @@ times the tokens, and did worse on borrowed sentences.
 matching rule than the one in use now, which also counts a finding on the whole
 sentence that holds a short planted phrase. It is small: 19 errors, one run each, so each error
 is worth about five points and the exact percentages are rough. It does not
-measure false alarms (true facts wrongly called wrong) for either setup. It
-does not say which of the six misses were careful "could not verify" results
-and which were missed outright. A larger run (all 40 documents, three runs
-each) is on the [roadmap](ROADMAP.md).
+say which of the six misses were careful "could not verify" results and which
+were missed outright. A larger run (all 40 documents, three runs each) is on
+the [roadmap](ROADMAP.md).
+
+**False alarms.** The evaluation now marks 43 checkable true facts in the hard
+documents and counts how often a finding calls one wrong or unsupported. A
+first measurement on three of those documents (December 2026, one run): Second
+Read flagged 2 of 13 true facts (95% interval 4%–42%) and confirmed 9 of 13
+with a source; the single prompt also flagged 2 of 13 and confirmed none. Its
+missed wrong facts: one never extracted as a claim, one left at "could not
+verify". Three documents are too few to rank the two setups; the full run will
+give a firmer rate.
 
 Getting the most from it:
 

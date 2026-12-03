@@ -36,51 +36,45 @@ remote server under "Later: hosted version".
    verdicts, or cache search results within a review. Before building, measure
    how often two judge calls on the same evidence disagree, to see whether the
    model or the search causes most of the variation.
-5. **Measure false alarms properly, and record the misses.** Re-run the hard
-   evaluation documents (31–40) with saved reports and confirm how often a
-   true fact is called wrong. The first estimate was inflated by a counting
-   bug that has since been fixed. Also record which planted errors were
-   missed and whether each was a careful "could not verify" or missed
-   outright; the published result (13 of 19) does not break this down.
-6. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
+5. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
    unsupported claims, where a single prompt caught all 4. Flag specific
    statistics and quotations that no source backs, even when nothing
    contradicts them.
-7. **Recognise famous quotations.** The originality check finds near-copies
+6. **Recognise famous quotations.** The originality check finds near-copies
    through search but missed well-known lines that a model recognises from
    memory (1 of 3, against 3 of 3). Add a check against public-domain texts
    and quotation collections.
-8. **Stronger rebuttals.** Judged rebuttal quality was 3.75 out of 5, against
+7. **Stronger rebuttals.** Judged rebuttal quality was 3.75 out of 5, against
    4.5 for a single prompt. Give the devil's advocate more room on the top
    claims and judge its drafts before reporting them.
-9. **PDF sources.** Official reports and papers are often PDFs, which the
+8. **PDF sources.** Official reports and papers are often PDFs, which the
    fetcher cannot read today.
 
 ## Next: cost and speed
 
-10. **Cheaper reviews.** A 745-word review measured $0.66 in model tokens:
+9. **Cheaper reviews.** A 745-word review measured $0.66 in model tokens:
     fact-check source assessment $0.23 and the devil's advocate on Opus $0.30
     are the largest parts. Try the devil's advocate on Sonnet instead of Opus,
     prompt caching for repeated instructions, and fewer deep-research claims
     on short documents, and check each change against the evaluation set.
-11. **Faster reviews.** About two minutes today. Run more research in
+10. **Faster reviews.** About two minutes today. Run more research in
     parallel and stream partial results as they arrive.
 
 ## Next: features
 
-12. **Style guide from the MCP tool.** The command line accepts
+11. **Style guide from the MCP tool.** The command line accepts
     `--style-guide`; the `review_document` tool does not yet.
-13. **More profiles.** Two more are planned: a report or analyst-note profile
+12. **More profiles.** Two more are planned: a report or analyst-note profile
     (number consistency, source checks) and an essay profile.
-14. **Save the report as HTML.** The HTML renderer exists for email; expose it
+13. **Save the report as HTML.** The HTML renderer exists for email; expose it
     as a command-line option.
-15. **More providers.** Adapters for OpenAI, Brave Search and Exa are in the
+14. **More providers.** Adapters for OpenAI, Brave Search and Exa are in the
     code but switched off. Enable each one after a real review has run
     through it end to end.
 
 ## Later: hosted version
 
-16. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
+15. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
     ChatGPT or Cursor, sign in with Google, add a key once, get the report by
     email. This makes Second Read usable from claude.ai and ChatGPT without
     installing anything. It needs hosting, a job queue, encrypted key storage
@@ -88,12 +82,17 @@ remote server under "Later: hosted version".
 
 ## Evaluation
 
-17. **A fuller evaluation.** Run all 40 seeded documents, three times each,
+16. **A fuller evaluation.** Run all 40 seeded documents, three times each,
     against the single-prompt baseline, and publish the results table in the
     README.
 
 ## Shipped
 
+- False alarms measured: 43 true-fact controls in documents 31-40, a
+  false-alarm rate and a true-fact verified rate scored in code, the misses
+  broken down by stage, Wilson 95% intervals, and a judge-vs-human agreement
+  check. First smoke-set numbers: 2 of 13 true facts flagged, 9 of 13 verified.
+  The judge's agreement with hand labels is not yet recorded.
 - Evaluation on demand in CI: labelling a PR `eval` runs a 3-document live
   smoke set (full pipeline and baseline, judged), capped at $10 by
   `eval run --max-cost`, and posts the numbers against `main` on the PR.

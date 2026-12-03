@@ -27,9 +27,10 @@ resolved + violated.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Any
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from eval.dataset import RECALL_TYPES, ConflictRule, DefectType, SeededDefect, SeededDocument
 from eval.diagnose import MissDiagnosis, diagnose_miss, flagged_at_any_level
@@ -120,10 +121,34 @@ class ConflictOutcome(BaseModel):
     detail: str = ""
 
 
+class JudgeRecord(BaseModel):
+    """One judge decision, with what the judge saw (for hand labelling)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    """``precision`` (is the unmatched finding a real issue) or ``citation``
+    (does the excerpt support the statement)."""
+    statement: str
+    """The finding (with its quoted span) or the statement a source is cited for."""
+    url: str = ""
+    excerpt: str = ""
+    decision: bool
+
+
 class DocScore(BaseModel):
     """Scores for one pipeline run on one document."""
 
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_legacy_fields(cls, data: Any) -> Any:
+        # Results saved before true-fact controls carry ``true_facts_flagged``,
+        # a count under an older rule. Drop it so those files still load.
+        if isinstance(data, dict) and "true_facts_flagged" in data:
+            data = {k: v for k, v in data.items() if k != "true_facts_flagged"}
+        return data
 
     pipeline: str
     doc_id: str
@@ -145,11 +170,16 @@ class DocScore(BaseModel):
     fact_items_sourced: int = 0
     """Of those, the ones citing at least one well-formed source."""
     true_facts: int = 0
-    """Facts the answer key seeds as true (``rebuttal_on_verified_fact`` spans)."""
-    true_facts_flagged: int = 0
-    """Of those, the ones flagged by a factual-error finding that catches no
-    planted wrong fact (a finding on a sentence that also holds a planted
-    error is correct, not a false alarm)."""
+    """True-fact controls in the answer key (``true_fact`` entries)."""
+    false_alarms: int = 0
+    """Of those, the ones a factual-error or unsupported finding lands on, where
+    the finding catches no planted wrong fact or unsupported claim (a finding on
+    a sentence that also holds a planted error is correct, not a false alarm)."""
+    true_facts_verified: int = 0
+    """Of those, the ones a claim marked verified covers."""
+    judgements: list[JudgeRecord] = Field(default_factory=list)
+    """Every judge decision on precision and citation support, for checking the
+    judge against hand labels (``python -m eval judge-sample``)."""
     usage: Usage = Field(default_factory=Usage)
     seconds: float = 0.0
     judged: bool = False
@@ -181,6 +211,30 @@ def item_matches(item: ReportItem, defect: SeededDefect) -> bool:
 # ---------------------------------------------------------------------------
 # Citations
 # ---------------------------------------------------------------------------
+
+
+def true_fact_outcomes(
+    seeded: SeededDocument, report: Report, fact_items: list[ReportItem]
+) -> tuple[int, int, int]:
+    """(controls, false alarms, verified) over the document's ``true_fact`` controls.
+
+    Scored in code, not by the judge. A fact finding (factual error or
+    unsupported) that catches a planted wrong fact or unsupported claim is
+    right, even when its span also covers a true half of the same sentence
+    ("won 2-0 at Göteborg" is true, "with two games to spare" is the planted
+    error). Only fact findings that catch no planted defect can be false alarms.
+    """
+    planted = seeded.of_type(*FACT_DEFECT_TYPES)
+    stray = [i for i in fact_items if not any(item_matches(i, d) for d in planted)]
+    controls = seeded.of_type(DefectType.TRUE_FACT)
+    alarms = verified = 0
+    for fact in controls:
+        span = fact.located
+        alarms += any(span_matches(s, span, fact.sentence) for i in stray for s in i.spans)
+        verified += any(
+            e.verdict is Verdict.VERIFIED for e in report.ledger.claims_overlapping(span)
+        )
+    return len(controls), alarms, verified
 
 
 def evidence_wellformed(evidence: Evidence) -> bool:
@@ -421,6 +475,14 @@ async def score_report(
             if real is not None:
                 score.items_judged += 1
                 score.items_judged_real += int(real)
+                quoted = " / ".join(s.text_of(seeded.text) for s in item.spans)
+                score.judgements.append(
+                    JudgeRecord(
+                        kind="precision",
+                        statement=f'{item.severity.label} on "{quoted}": {item.text}',
+                        decision=real,
+                    )
+                )
 
     for statement, evidence in citations(seeded, report):
         score.citations += 1
@@ -431,31 +493,25 @@ async def score_report(
             if supported is not None:
                 score.citations_judged += 1
                 score.citations_supported += int(supported)
+                if ok:
+                    score.judgements.append(
+                        JudgeRecord(
+                            kind="citation",
+                            statement=statement,
+                            url=evidence.url,
+                            excerpt=evidence.excerpt,
+                            decision=supported,
+                        )
+                    )
 
     fact_items = [i for i in items if i.kind is ItemKind.FINDING and i.severity in FACT_SEVERITIES]
     score.fact_items = len(fact_items)
     score.fact_items_sourced = sum(
         any(evidence_wellformed(e) for e in i.evidence) for i in fact_items
     )
-    # A factual-error finding that catches a planted wrong fact is right, even
-    # when its span also covers a true half of the same sentence ("won 2-0 at
-    # Göteborg" is true, "with two games to spare" is the planted error). Only
-    # factual-error findings that match no planted wrong fact can be false alarms.
-    planted_wrong = seeded.of_type(DefectType.WRONG_FACT)
-    wrong_items = [
-        i
-        for i in fact_items
-        if i.severity is Severity.FACTUAL_ERROR
-        and not any(item_matches(i, d) for d in planted_wrong)
-    ]
-    for defect in seeded.of_type(DefectType.CONFLICT):
-        if defect.rule is ConflictRule.REBUTTAL_ON_VERIFIED_FACT:
-            score.true_facts += 1
-            score.true_facts_flagged += any(
-                span_matches(s, defect.located, defect.sentence)
-                for i in wrong_items
-                for s in i.spans
-            )
+    score.true_facts, score.false_alarms, score.true_facts_verified = true_fact_outcomes(
+        seeded, report, fact_items
+    )
 
     score.conflicts = [check_conflict(d, report) for d in seeded.of_type(DefectType.CONFLICT)]
     return score

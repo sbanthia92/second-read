@@ -115,6 +115,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "Carlisle United drew 13,814 for their semi-final against Boreham Wood",
       "note": "[needs-source] True: Carlisle United 1-2 Boreham Wood (after extra time), Brunton Park, 3 May 2026, attendance 13,814. Source: https://en.wikipedia.org/wiki/2026_National_League_play-off_final"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "York City finished top with 108 points",
+      "source_url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_National_League",
+      "note": "Same fact as c2."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "Rochdale had dropped out of the Football League in 2023 after 102 years",
+      "source_url": "https://en.wikipedia.org/wiki/Rochdale_A.F.C",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "Emmanuel Dieseruvwe headed the equaliser in the seventh minute of stoppage time",
+      "source_url": "https://en.wikipedia.org/wiki/2026_National_League_play-off_final",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "Carlisle United drew 13,814 for their semi-final against Boreham Wood",
+      "source_url": "https://en.wikipedia.org/wiki/2026_National_League_play-off_final",
+      "note": "Same fact as c5."
     }
   ]
 }

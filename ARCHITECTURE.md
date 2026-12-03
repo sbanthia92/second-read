@@ -389,6 +389,16 @@ also seeds multi-part claims and claims whose top search results are secondary
 sources, where research loops should matter most. Cost: runs spend real money,
 so it runs by hand, not on every push.
 
+**False alarms are scored in code, against marked true facts.**
+For a fact-checker, calling a true fact wrong is worse than missing an error,
+and any pipeline can raise recall by flagging more. So the hard documents carry
+`true_fact` controls (each with the source it was checked against), and the
+harness counts a fact finding on one as a false alarm without asking the judge.
+The judge's precision on unmarked text is reported separately, and its decisions
+are recorded so its agreement with hand labels (Cohen's kappa) can be checked.
+Recall and the false-alarm rate carry Wilson 95% intervals. Cost: the controls
+are a sample (43 facts), and a human has to label judge decisions.
+
 **A live smoke run on demand, capped in dollars.**
 Labelling a PR `eval` runs three hard documents once each through the full
 pipeline and the single-prompt baseline, judged, and posts the numbers next to

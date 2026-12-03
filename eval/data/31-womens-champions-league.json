@@ -109,6 +109,41 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "they were playing in their twelfth final, more than any other club",
       "note": "[needs-source] [multi-part] The true half of the sentence that also carries d3 (a record-extending twelfth final for OL Lyonnes). Source: https://en.wikipedia.org/wiki/2026_UEFA_Women%27s_Champions_League_final"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "Barcelona beat OL Lyonnes 4-0 at the Ullevaal Stadion in Oslo on 23 May 2026",
+      "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Women%27s_Champions_League_final",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "Barcelona put twelve goals past Real Madrid over the two legs of the quarter-final",
+      "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Women%27s_Champions_League_final",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "They had needed a 5-3 aggregate win over Bayern Munich to get there",
+      "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Women%27s_Champions_League_final",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "a single goal from Stina Blackstenius in the 74th minute",
+      "source_url": "https://en.wikipedia.org/wiki/2025_UEFA_Women%27s_Champions_League_final",
+      "note": "Same fact as c6."
+    },
+    {
+      "id": "t5",
+      "type": "true_fact",
+      "quote": "they were playing in their twelfth final, more than any other club",
+      "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Women%27s_Champions_League_final",
+      "note": "Same fact as c7."
     }
   ]
 }

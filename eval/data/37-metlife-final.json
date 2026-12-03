@@ -116,6 +116,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "Spain had 65% of the ball and twenty shots",
       "note": "[needs-source] True: match statistics give Spain 65% possession and 20 shots (12 on target) to Argentina's 2. Source: https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "Argentina failed to register a single shot in regulation time, which had never happened in a World Cup final before.",
+      "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "Spain had beaten France 2-0 in the semi-final",
+      "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "they went into the final unbeaten in 37 matches",
+      "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "Spain had 65% of the ball and twenty shots",
+      "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+      "note": "Same fact as c6."
     }
   ]
 }

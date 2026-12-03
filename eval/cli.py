@@ -7,6 +7,7 @@ Commands:
 - ``run``: run pipelines over the dataset and print the results table.
 - ``rescore``: score the saved reports of a past run again, offline and free.
 - ``smoke-report``: the smoke-run comment (metrics vs a baseline) from a results file.
+- ``judge-sample`` / ``judge-agreement``: check the LLM judge against hand labels.
 
 Pipelines (``-p``, repeatable) are either built-in names or import specs:
 
@@ -32,6 +33,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, cast
 
+from eval.agreement import agreement, render_agreement, sample_judgements, write_csv
 from eval.baseline import BaselineReviewer
 from eval.dataset import DatasetError, DefectType, SeededDocument, load_dataset
 from eval.fake_pipeline import builtin_pipelines
@@ -118,8 +120,12 @@ def _progress(score: DocScore) -> None:
 
 def cmd_validate(args: argparse.Namespace) -> int:
     docs = load_dataset(args.data)
-    total = sum(len(d.defects) for d in docs)
-    print(f"ok: {len(docs)} documents, {total} seeded defects, all spans valid")
+    controls = sum(len(d.of_type(DefectType.TRUE_FACT)) for d in docs)
+    total = sum(len(d.defects) for d in docs) - controls
+    print(
+        f"ok: {len(docs)} documents, {total} seeded defects, {controls} true-fact controls, "
+        "all spans valid"
+    )
     return 0
 
 
@@ -269,6 +275,33 @@ def cmd_smoke_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_judge_sample(args: argparse.Namespace) -> int:
+    path = Path(args.results)
+    if not path.is_file():
+        raise CLIError(f"no such results file: {path}")
+    rows = sample_judgements(load_results(path), n=args.n, seed=args.seed)
+    if not rows:
+        raise CLIError("the run has no judge decisions (was it run with --judge?)")
+    write_csv(rows, Path(args.out))
+    print(
+        f"wrote {len(rows)} judge decisions to {args.out}; fill the human column with "
+        "yes or no, then run judge-agreement on it",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def cmd_judge_agreement(args: argparse.Namespace) -> int:
+    path = Path(args.labels)
+    if not path.is_file():
+        raise CLIError(f"no such file: {path}")
+    results = agreement(path)
+    if results[-1].labelled == 0:
+        raise CLIError("no rows have both a judge and a human label")
+    print(render_agreement(results), end="")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m eval", description="Second Read eval")
     parser.add_argument("--data", type=Path, default=None, help="dataset directory")
@@ -320,6 +353,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     smoke.add_argument("--source", default="main", help="where the baseline came from")
     smoke.set_defaults(func=cmd_smoke_report)
+    sample = sub.add_parser(
+        "judge-sample", help="write judge decisions to a CSV for hand labelling"
+    )
+    sample.add_argument("results", type=Path, help="a judged results/<stamp>.json file")
+    sample.add_argument("--n", type=int, default=30, help="decisions to sample (default 30)")
+    sample.add_argument("--seed", type=int, default=0)
+    sample.add_argument("--out", type=Path, required=True, help="CSV to write")
+    sample.set_defaults(func=cmd_judge_sample)
+    agree = sub.add_parser(
+        "judge-agreement", help="Cohen's kappa between the judge and hand labels"
+    )
+    agree.add_argument("labels", type=Path, help="a CSV from judge-sample, human column filled")
+    agree.set_defaults(func=cmd_judge_agreement)
     return parser
 
 

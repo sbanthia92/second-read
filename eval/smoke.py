@@ -46,7 +46,7 @@ def smoke_summary(results: EvalResults) -> dict[str, dict[str, Any]]:
             outcomes = [o for s in scores for o in s.defects if o.type is t]
             row[t.value] = [sum(o.caught for o in outcomes), len(outcomes)]
         row["false_alarms"] = [
-            sum(s.true_facts_flagged for s in scores),
+            sum(s.false_alarms for s in scores),
             sum(s.true_facts for s in scores),
         ]
         judged = sum(s.citations_judged for s in scores)

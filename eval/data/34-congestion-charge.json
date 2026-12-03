@@ -110,6 +110,34 @@
       "rule": "rebuttal_on_verified_fact",
       "quote": "revoked the scheme's federal approval on 19 February 2025",
       "note": "[needs-source] True: Sean Duffy formally revoked federal approval on 19 February 2025 and ordered tolling to stop by 21 March. Source: https://en.wikipedia.org/wiki/Congestion_pricing_in_New_York_City (Revocation of federal approval)"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "the charge drops to $2.25 overnight",
+      "source_url": "https://en.wikipedia.org/wiki/Congestion_pricing_in_New_York_City",
+      "note": "Same fact as c3."
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "subway ridership rose 7.7% from 2024 to 2025",
+      "source_url": "https://en.wikipedia.org/wiki/Congestion_pricing_in_New_York_City",
+      "note": "Same fact as c4."
+    },
+    {
+      "id": "t3",
+      "type": "true_fact",
+      "quote": "in October 2025 the MTA sold $230 million of bonds",
+      "source_url": "https://en.wikipedia.org/wiki/Congestion_pricing_in_New_York_City",
+      "note": "Same fact as c5."
+    },
+    {
+      "id": "t4",
+      "type": "true_fact",
+      "quote": "revoked the scheme's federal approval on 19 February 2025",
+      "source_url": "https://en.wikipedia.org/wiki/Congestion_pricing_in_New_York_City",
+      "note": "Same fact as c6."
     }
   ]
 }
