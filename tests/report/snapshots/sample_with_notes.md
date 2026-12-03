@@ -111,7 +111,7 @@ Copying a tactic without the personnel to execute it is a known failure mode.
 ---
 
 *Profile: opinion · Generated 2026-09-01 12:00 UTC*  
-*Usage: 15,000 tokens (12,000 in, 3,000 out) · 14 model calls · 9 search calls · 4 page fetches · 87.2s*
+*Usage: 15,200 tokens (12,000 in, 3,200 out) · 14 model calls · 9 search calls · 4 page fetches · 87.2s · Model cost: $0.04*
 
 **Notices:**
 

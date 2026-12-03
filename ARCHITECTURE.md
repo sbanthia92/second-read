@@ -326,9 +326,27 @@ located are dropped rather than given an invented span. Cost: some valid edits
 are lost when a quote does not match.
 
 **Whole review costs real money, and the budgets are the guard.**
-A review is about 150,000 to 180,000 tokens and roughly $0.60 to $1.20. Job and
-per-claim caps keep a long or hostile document from running up a bill. Cost:
-deep research is limited to the most important claims.
+A review of a 745-word article measured 144,000 tokens, 43 model calls and 26
+searches, and $0.66 in model tokens (December 2026 prices). Job and per-claim
+caps keep a long or hostile document from running up a bill. Cost: deep
+research is limited to the most important claims.
+
+**Cost is counted per call, in dollars.**
+Each model call records its model, tier, prompt tag and agent (the tag's
+prefix) with uncached input, output, cache-read and cache-write tokens, in
+`Usage.lines`. A price table in `secondread/contracts/pricing.py`, with the
+date it was checked, turns lines into dollars; thinking tokens are billed as
+output and the API already counts them there. A model missing from the table
+makes the cost unknown, never $0. The report footer shows the model cost,
+`secondread review --cost-breakdown` prints it by agent, tag and model, and the
+eval results show cost per document and the top prompt tags. Why: summing
+tokens across Haiku, Sonnet and Opus hid where the money went. Cost: the price
+table must be kept current by hand, and search cost is an estimate (one
+Tavily credit per search) because plans differ.
+
+Measured split of that review: fact-check $0.31 (assessing sources alone
+$0.23, 17 calls), devil's advocate on Opus $0.30, planning $0.04, extraction
+and copy edit $0.02. By model: Opus $0.34, Sonnet $0.30, Haiku $0.02.
 
 ### Product shape
 
@@ -412,8 +430,8 @@ that ChatGPT and claude.ai on the web can use Second Read.
 - **Sources.** Web pages only; PDFs are not read.
 - **Originality.** A heuristic; famous quotations recognised from memory are
   missed.
-- **Latency and cost.** About two minutes and 150,000 to 180,000 tokens for a
-  700-word article.
+- **Latency and cost.** About two minutes, roughly 145,000 tokens and $0.66 in
+  model tokens for a 700-word article, plus about 26 searches.
 
 `ROADMAP.md` ranks the work to address these.
 
@@ -428,6 +446,7 @@ The shared types every part of Second Read codes against.
 | `secondread/contracts/models.py` | Pydantic v2 data models |
 | `secondread/contracts/interfaces.py` | Protocols, `ReviewContext`, `BudgetMeter` |
 | `secondread/contracts/errors.py` | Exception hierarchy |
+| `secondread/contracts/pricing.py` | Model price table (with the date checked) and search price estimate |
 | `secondread/testing/fakes.py` | Fakes for every protocol, `make_context` |
 | `secondread/testing/samples.py` | Sample documents, ledger, reports |
 | `secondread/providers/{llm,search,fetch}/` | Provider adapters |
@@ -498,6 +517,9 @@ Document ──► extractor ──► ClaimLedger ──► plan ──► agen
   **`ExecutionPlan`**: agents to run, deep-research claim IDs, per-claim
   budgets (`budget_for(claim_id)`).
 - **`Usage`**: tokens, search/fetch/LLM calls, seconds; supports `+`.
+  `lines` (`UsageLine`) breaks model tokens down by agent, prompt tag, model
+  and tier, with cache reads and writes apart; `cost_usd` prices them from
+  `contracts/pricing.py` and is None when any model has no price.
 - **`AgentResult`**: `agent`, `findings`, `ledger_updates`, `usage`, `error`
   (set when the agent degraded instead of failing the job), `notes`
   (non-fatal notices, no document text).

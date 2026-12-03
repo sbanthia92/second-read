@@ -237,3 +237,36 @@ async def test_key_sent_but_never_exposed(caplog: pytest.LogCaptureFixture) -> N
 def test_empty_key_rejected() -> None:
     with pytest.raises(AuthError):
         AnthropicLLM("")
+
+
+async def test_usage_line_carries_model_tier_tag_and_agent() -> None:
+    llm = make(Replay("anthropic_text"))
+    resp = await llm.complete(MSGS, model_tier=ModelTier.CHEAP, tag="factcheck.judge")
+    (line,) = resp.usage.lines
+    assert line.model == "claude-haiku-4-5-20251001"
+    assert line.tier == "cheap"
+    assert line.tag == "factcheck.judge"
+    assert line.agent == "factcheck"
+    assert (line.input_tokens, line.cache_read_tokens, line.cache_write_tokens) == (42, 3, 0)
+    assert line.output_tokens == 17
+    # Totals still add up to the same fields as before.
+    assert resp.usage.input_tokens == line.all_input_tokens == 45
+    # Haiku 4.5: 42 x $1 + 3 x $0.10 + 17 x $5 per million tokens.
+    assert resp.usage.cost_usd == pytest.approx((42 * 1.0 + 3 * 0.10 + 17 * 5.0) / 1e6)
+
+
+async def test_thinking_and_cache_tokens_are_priced() -> None:
+    llm = make(Replay("anthropic_thinking_cached"))
+    resp = await llm.complete(MSGS, model_tier=ModelTier.STRONG, tag="devils_advocate.rebut")
+    (line,) = resp.usage.lines
+    # output_tokens already includes the 2,000 thinking tokens: billed as output.
+    assert line.output_tokens == 2400
+    assert (line.input_tokens, line.cache_read_tokens, line.cache_write_tokens) == (
+        1200,
+        5000,
+        3000,
+    )
+    assert resp.usage.input_tokens == 9200
+    # Opus 5.5: $4 in, $20 out, $0.20 cache read, $5 cache write per million.
+    expected = (1200 * 4 + 2400 * 20 + 5000 * 0.20 + 3000 * 5) / 1e6
+    assert resp.usage.cost_usd == pytest.approx(expected)

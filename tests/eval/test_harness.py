@@ -22,7 +22,7 @@ from eval.fake_pipeline import (
 from eval.harness import run_eval, run_one, save_results
 from eval.judge import TAG_CITATION, TAG_REAL, TAG_REBUTTAL, LLMJudge
 from eval.metrics import ConflictStatus
-from eval.results import Stat, summarize
+from eval.results import Stat, render_costs, summarize
 from secondread.contracts import (
     AddClaim,
     AgentName,
@@ -221,7 +221,8 @@ async def test_baseline_through_harness_with_fake_llm_and_judge() -> None:
             TAG_REAL: {"real": False},
             TAG_CITATION: {"supports": True},
             TAG_REBUTTAL: {"score": 3},
-        }
+        },
+        models={"mid": "claude-sonnet-5-5", "strong": "claude-opus-5-5"},
     )
     results = await run_eval(
         {"baseline": BaselineReviewer(llm)}, DATASET[:3], judge=LLMJudge(llm), repeats=1
@@ -234,6 +235,20 @@ async def test_baseline_through_harness_with_fake_llm_and_judge() -> None:
     assert s["llm_calls_per_doc"].mean == 1.0
     assert len(llm.calls_for(TAG_BASELINE)) == 3
     assert llm.calls_for(TAG_REBUTTAL) and llm.calls_for(TAG_REAL)
+    cost = s["cost_per_doc"].mean
+    assert cost is not None and cost > 0
+    costs = render_costs(results)
+    assert "Model cost per document:" in costs
+    assert costs.count("| baseline |") == 3
+    assert "top 1 prompt tags by spend: eval.baseline" in costs
+    assert "Model cost per doc ($)" in results.table()
+
+
+async def test_cost_per_doc_is_na_when_a_model_has_no_price() -> None:
+    llm = FakeLLM({TAG_BASELINE: {"verdict_line": "ok", "issues": []}})
+    results = await run_eval({"baseline": BaselineReviewer(llm)}, DATASET[:1])
+    assert results.summary()["baseline"]["cost_per_doc"].mean is None
+    assert ">= $0.000" in render_costs(results)
 
 
 async def test_failures_and_timeouts_are_scored_not_raised() -> None:

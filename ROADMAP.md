@@ -58,30 +58,29 @@ remote server under "Later: hosted version".
 
 ## Next: cost and speed
 
-10. **Cheaper reviews.** A review uses about 150,000–180,000 tokens. Try the
-    devil's advocate on Sonnet instead of Opus, prompt caching for repeated
-    instructions, and fewer deep-research claims on short documents, and check
-    each change against the evaluation set.
-11. **Cost in the report.** Show the estimated cost of the review on the
-    user's key in the report footer. The footer shows tokens used today.
-12. **Faster reviews.** About two minutes today. Run more research in
+10. **Cheaper reviews.** A 745-word review measured $0.66 in model tokens:
+    fact-check source assessment $0.23 and the devil's advocate on Opus $0.30
+    are the largest parts. Try the devil's advocate on Sonnet instead of Opus,
+    prompt caching for repeated instructions, and fewer deep-research claims
+    on short documents, and check each change against the evaluation set.
+11. **Faster reviews.** About two minutes today. Run more research in
     parallel and stream partial results as they arrive.
 
 ## Next: features
 
-13. **Style guide from the MCP tool.** The command line accepts
+12. **Style guide from the MCP tool.** The command line accepts
     `--style-guide`; the `review_document` tool does not yet.
-14. **More profiles.** Two more are planned: a report or analyst-note profile
+13. **More profiles.** Two more are planned: a report or analyst-note profile
     (number consistency, source checks) and an essay profile.
-15. **Save the report as HTML.** The HTML renderer exists for email; expose it
+14. **Save the report as HTML.** The HTML renderer exists for email; expose it
     as a command-line option.
-16. **More providers.** Adapters for OpenAI, Brave Search and Exa are in the
+15. **More providers.** Adapters for OpenAI, Brave Search and Exa are in the
     code but switched off. Enable each one after a real review has run
     through it end to end.
 
 ## Later: hosted version
 
-17. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
+16. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
     ChatGPT or Cursor, sign in with Google, add a key once, get the report by
     email. This makes Second Read usable from claude.ai and ChatGPT without
     installing anything. It needs hosting, a job queue, encrypted key storage
@@ -89,14 +88,17 @@ remote server under "Later: hosted version".
 
 ## Evaluation
 
-18. **A fuller evaluation.** Run all 40 seeded documents, three times each,
+17. **A fuller evaluation.** Run all 40 seeded documents, three times each,
     against the single-prompt baseline, and publish the results table in the
     README.
-19. **Evaluation on demand in CI.** A small subset run by hand before
+18. **Evaluation on demand in CI.** A small subset run by hand before
     releases, since every run costs money.
 
 ## Shipped
 
+- Cost in dollars: every model call records its model, tier, prompt and agent
+  with cache tokens; the report footer shows the model cost, `--cost-breakdown`
+  prints it by agent and prompt, and eval results show cost per document.
 - Published on PyPI (`second-read`), in the official MCP Registry and on
   Glama.
 - A second search, from a different angle, for claims the first pass left open

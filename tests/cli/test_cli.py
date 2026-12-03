@@ -455,3 +455,24 @@ def test_python_dash_m_entry_point(draft: Path) -> None:
     )
     assert missing.returncode == EXIT_INPUT
     assert "Traceback" not in missing.stderr
+
+
+def test_cost_breakdown_goes_to_stderr(draft: Path) -> None:
+    llm = FakeLLM(
+        {"orchestrator.classify": {"profile": "opinion"}},
+        models={"cheap": "claude-haiku-4-5", "mid": "claude-sonnet-5-5"},
+    )
+    code, out, err = cli(["review", str(draft), "--quiet", "--cost-breakdown"], Harness(llm=llm))
+    assert code == EXIT_OK, err
+    assert "Model cost: $" in out  # report footer
+    assert "Total model cost: $" in err
+    assert "orchestrator.classify" in err
+    assert "Total model cost" not in out
+
+
+def test_footer_says_cost_unknown_for_unpriced_models(draft: Path) -> None:
+    llm = FakeLLM({"orchestrator.classify": {"profile": "opinion"}})
+    code, out, _err = cli(["review", str(draft), "--quiet"], Harness(llm=llm))
+    assert code == EXIT_OK
+    assert "Model cost: unknown (no price for fake-" in out
+    assert "Model cost: $0.00" not in out

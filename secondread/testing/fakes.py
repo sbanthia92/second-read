@@ -41,6 +41,7 @@ from secondread.contracts.models import (
     Profile,
     ProgressEvent,
     Usage,
+    UsageLine,
 )
 from secondread.testing.samples import (
     DESIGN_DOC,
@@ -123,7 +124,8 @@ class FakeLLM:
     a reply that *is* a JSON list, wrap it: ``[[...]]``.
 
     Every call is recorded in ``calls``. Usage counts whitespace-split words
-    as tokens and one ``llm_calls`` per call.
+    as tokens and one ``llm_calls`` per call. The model reported per tier is
+    ``fake-<tier>`` (no price) unless ``models`` maps the tier to a real name.
     """
 
     def __init__(
@@ -131,9 +133,11 @@ class FakeLLM:
         script: dict[str, Scripted | Sequence[Scripted]] | None = None,
         *,
         default: Scripted | None = None,
+        models: dict[ModelTier | str, str] | None = None,
     ) -> None:
         self.script: dict[str, Any] = dict(script or {})
         self.default = default
+        self.models = {ModelTier(k): v for k, v in (models or {}).items()}
         self.calls: list[FakeLLMCall] = []
         self._cursor: dict[str, int] = {}
 
@@ -181,12 +185,16 @@ class FakeLLM:
         if isinstance(reply, Exception):
             raise reply
         text, parsed = _render(reply, schema)
-        usage = Usage(
-            input_tokens=sum(len(m.content.split()) for m in messages),
-            output_tokens=len(text.split()),
-            llm_calls=1,
+        usage = Usage.from_line(
+            UsageLine.for_call(
+                tag=tag,
+                model=self.models.get(ModelTier(model_tier), f"fake-{model_tier}"),
+                tier=ModelTier(model_tier).value,
+                input_tokens=sum(len(m.content.split()) for m in messages),
+                output_tokens=len(text.split()),
+            )
         )
-        return LLMResponse(text=text, parsed=parsed, model=f"fake-{model_tier}", usage=usage)
+        return LLMResponse(text=text, parsed=parsed, model=usage.lines[0].model, usage=usage)
 
 
 def _render(reply: Any, schema: type[BaseModel] | None) -> tuple[str, Any]:

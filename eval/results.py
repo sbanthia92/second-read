@@ -19,11 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from eval.dataset import RECALL_TYPES, DefectType
 from eval.diagnose import ALERTED_STAGES, MissStage
 from eval.metrics import ConflictStatus, DocScore
-from secondread.contracts import utcnow
+from secondread.contracts import Usage, utcnow
+from secondread.report.cost import top_tags
 
 RATIO = "ratio"
 SCORE = "score"
 COUNT = "count"
+DOLLARS = "dollars"
 
 METRICS: list[tuple[str, str, str]] = [
     *[(f"recall.{t.value}", f"Recall: {t.value}", RATIO) for t in RECALL_TYPES],
@@ -40,6 +42,7 @@ METRICS: list[tuple[str, str, str]] = [
     ("rebuttal_strength", "Rebuttal strength (1-5)", SCORE),
     ("conflict_accuracy", "Conflict-resolution accuracy", RATIO),
     ("conflicts_triggered", "Conflicts triggered", RATIO),
+    ("cost_per_doc", "Model cost per doc ($)", DOLLARS),
     ("tokens_per_doc", "Tokens per doc", COUNT),
     ("search_calls_per_doc", "Search calls per doc", COUNT),
     ("llm_calls_per_doc", "LLM calls per doc", COUNT),
@@ -104,6 +107,12 @@ def run_metrics(scores: list[DocScore]) -> dict[str, float | None]:
     out["conflicts_triggered"] = _ratio(resolved + violated, len(conflicts))
 
     n = len(scores)
+    costs = [s.usage.cost_usd for s in scores if s.error is None]
+    out["cost_per_doc"] = (
+        statistics.fmean(c for c in costs if c is not None)
+        if costs and all(c is not None for c in costs)
+        else None
+    )
     out["tokens_per_doc"] = _ratio(sum(s.usage.total_tokens for s in scores), n)
     out["search_calls_per_doc"] = _ratio(sum(s.usage.search_calls for s in scores), n)
     out["llm_calls_per_doc"] = _ratio(sum(s.usage.llm_calls for s in scores), n)
@@ -212,6 +221,40 @@ class EvalResults(BaseModel):
         return render_table(self)
 
 
+def render_costs(results: EvalResults, top: int = 5) -> str:
+    """Markdown: model cost per document per pipeline, then the top prompt tags by spend.
+
+    Empty when no run made a model call.
+    """
+    runs = [s for s in results.scores if s.error is None and s.usage.llm_calls]
+    if not runs:
+        return ""
+    lines = ["Model cost per document:", ""]
+    lines.append("| Pipeline | Document | Repeat | Cost | Tokens | Searches |")
+    lines.append("|---|---|---|---|---|---|")
+    for s in runs:
+        cost = s.usage.cost_usd
+        shown = f"${cost:.3f}" if cost is not None else f">= ${s.usage.known_cost_usd:.3f}"
+        lines.append(
+            f"| {s.pipeline} | {s.doc_id} | {s.repeat} | {shown} | "
+            f"{s.usage.total_tokens:,} | {s.usage.search_calls} |"
+        )
+    total = sum(s.usage.known_cost_usd for s in runs)
+    lines += ["", f"Total model cost: ${total:.2f}.", ""]
+    for pipeline in results.pipelines:
+        usage = Usage()
+        for s in runs:
+            if s.pipeline == pipeline:
+                usage = usage + s.usage
+        spenders = top_tags(usage, top)
+        if not spenders:
+            continue
+        spend = usage.known_cost_usd or 1.0
+        parts = ", ".join(f"{tag} ${cost:.3f} ({cost / spend:.0%})" for tag, cost in spenders)
+        lines.append(f"- {pipeline} top {len(spenders)} prompt tags by spend: {parts}.")
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def render_misses(results: EvalResults) -> str:
     """Markdown on why fact errors were missed: stage counts, then one line each.
 
@@ -246,7 +289,10 @@ def render_misses(results: EvalResults) -> str:
 def _fmt(stat: Stat, kind: str) -> str:
     if stat.mean is None:
         return "n/a"
-    if kind in (RATIO, SCORE):
+    if kind == DOLLARS:
+        text = f"${stat.mean:.3f}"
+        spread = f" ± {stat.stdev:.3f}" if stat.stdev is not None else ""
+    elif kind in (RATIO, SCORE):
         text = f"{stat.mean:.2f}"
         spread = f" ± {stat.stdev:.2f}" if stat.stdev is not None else ""
     else:

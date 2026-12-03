@@ -1,0 +1,34 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "msg_01FixtureTHNK",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "c2lnbmF0dXJlLWZpeHR1cmU="
+      },
+      {
+        "type": "text",
+        "text": "The strongest counter-argument is selection bias."
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 1200,
+      "output_tokens": 2400,
+      "cache_creation_input_tokens": 3000,
+      "cache_read_input_tokens": 5000,
+      "output_tokens_details": {
+        "thinking_tokens": 2000
+      }
+    }
+  }
+}

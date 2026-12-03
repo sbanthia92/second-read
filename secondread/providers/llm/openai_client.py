@@ -22,6 +22,7 @@ from secondread.contracts import (
     ModelTier,
     ProviderError,
     Usage,
+    UsageLine,
 )
 from secondread.providers.llm._common import (
     REPAIR_PROMPT,
@@ -125,7 +126,11 @@ class OpenAILLM:
             text = (choice.message.content or "") if choice else ""
             if choice is not None and not text and choice.message.refusal:
                 raise ProviderError("openai model refused the request", retryable=False)
-            return LLMResponse(text=text, model=resp.model or model, usage=_usage(resp))
+            return LLMResponse(
+                text=text,
+                model=resp.model or model,
+                usage=_usage(resp, tier=model_tier, tag=tag, model=model),
+            )
 
         kwargs["response_format"] = {
             "type": "json_schema",
@@ -141,7 +146,7 @@ class OpenAILLM:
         reason = "no output"
         for _ in range(self.schema_retries + 1):
             resp = await self._create(messages=convo, **kwargs)
-            total = total + _usage(resp)
+            total = total + _usage(resp, tier=model_tier, tag=tag, model=model)
             choice = resp.choices[0] if resp.choices else None
             if choice is None:
                 reason = "no choices returned"
@@ -177,15 +182,17 @@ class OpenAILLM:
         await self._client.close()
 
 
-def _usage(resp: ChatCompletion) -> Usage:
+def _usage(resp: ChatCompletion, *, tier: ModelTier, tag: str, model: str) -> Usage:
+    """Usage for one response. OpenAI models are not in the price table."""
     u = resp.usage
-    if u is None:
-        return Usage(llm_calls=1)
-    return Usage(
-        input_tokens=u.prompt_tokens or 0,
-        output_tokens=u.completion_tokens or 0,
-        llm_calls=1,
+    line = UsageLine.for_call(
+        tag=tag,
+        model=resp.model or model,
+        tier=ModelTier(tier).value,
+        input_tokens=(u.prompt_tokens or 0) if u else 0,
+        output_tokens=(u.completion_tokens or 0) if u else 0,
     )
+    return Usage.from_line(line)
 
 
 def _error_code(exc: openai.APIStatusError) -> str:

@@ -128,12 +128,19 @@ class _Job:
 
 
 def _max_usage(a: Usage, b: Usage) -> Usage:
+    """Field-wise max of two tallies of the same job.
+
+    The per-call breakdown comes from whichever tally saw more model calls
+    (normally the meter, which every call charges), so it matches the totals.
+    """
+    lines = a.lines if a.llm_calls > b.llm_calls else b.lines
     return Usage(
         input_tokens=max(a.input_tokens, b.input_tokens),
         output_tokens=max(a.output_tokens, b.output_tokens),
         search_calls=max(a.search_calls, b.search_calls),
         fetch_calls=max(a.fetch_calls, b.fetch_calls),
         llm_calls=max(a.llm_calls, b.llm_calls),
+        lines=lines,
     )
 
 

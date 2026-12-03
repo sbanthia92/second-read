@@ -145,6 +145,8 @@ def render_view_text(view: ReportView) -> str:
     )
     if u.seconds is not None:
         usage += f", {u.seconds}s"
+    if u.cost:
+        usage += f", model cost {u.cost}"
     lines.append(usage + ".")
     if view.notes:
         lines.append("Notices:")
