@@ -1,0 +1,52 @@
+{
+  "source": "main @ dc5f631 (local run, 2026-12-03)",
+  "pipelines": {
+    "baseline": {
+      "docs": 3,
+      "wrong_fact": [
+        8,
+        14
+      ],
+      "unsupported": [
+        3,
+        3
+      ],
+      "weak_argument": [
+        2,
+        3
+      ],
+      "false_alarms": [
+        0,
+        13
+      ],
+      "citation_support": null,
+      "cost_per_doc": 0.06717066666666667,
+      "seconds_per_doc": 25.666111749984946
+    },
+    "full": {
+      "docs": 3,
+      "wrong_fact": [
+        12,
+        14
+      ],
+      "unsupported": [
+        2,
+        3
+      ],
+      "weak_argument": [
+        3,
+        3
+      ],
+      "false_alarms": [
+        2,
+        13
+      ],
+      "citation_support": [
+        112,
+        146
+      ],
+      "cost_per_doc": 0.9733206666666666,
+      "seconds_per_doc": 118.65483920866002
+    }
+  }
+}
