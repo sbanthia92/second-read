@@ -237,6 +237,9 @@ class EvalResults(BaseModel):
     """Dollars spent (model, estimated search, judge) when a spend cap was set."""
     max_cost_usd: float | None = None
     """The spend cap, if one was set."""
+    judge_repeats: int | None = None
+    """When set, only repeats below this number were judged; judged metrics
+    (precision, citation validity, rebuttal strength) come from those alone."""
 
     def missed(self) -> dict[str, list[str]]:
         """Pipeline → ``doc:defect (type)`` for every seeded defect a run missed."""
@@ -302,6 +305,15 @@ class EvalResults(BaseModel):
     def table(self) -> str:
         """Markdown results table: one row per metric, one column per pipeline."""
         return render_table(self)
+
+
+def _judge_caption(results: EvalResults) -> str:
+    if not results.judged:
+        return "off"
+    if results.judge_repeats is not None and results.judge_repeats < results.repeats:
+        n = results.judge_repeats
+        return f"on for the first {n} repeat(s) only (judged metrics come from those)"
+    return "on"
 
 
 def render_costs(results: EvalResults, top: int = 5) -> str:
@@ -400,7 +412,7 @@ def render_table(results: EvalResults) -> str:
     sep = "|" + "|".join("-" * (w + 2) for w in widths) + "|"
     caption = (
         f"{len(results.doc_ids)} documents x {results.repeats} repeat(s); "
-        f"judge {'on' if results.judged else 'off'}; mean ± stdev across repeats."
+        f"judge {_judge_caption(results)}; mean ± stdev across repeats."
     )
     if results.aborted:
         done = len(results.scores)

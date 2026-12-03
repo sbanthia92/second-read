@@ -836,3 +836,27 @@ December 2026, smoke set: two runs agreed on 109 of 121 matched verdicts (90%),
 with 4-12 claims per pair extracted by only one run. On fixed claims: judge
 46/46, replayed research 44/46, live search 44/46 (the same two claims). The
 main cause is extraction.
+
+## Judging some repeats, adding repeats later
+
+Catch rates and false alarms are scored in code; only precision, citation
+validity and rebuttal strength need the judge, which is about 40% of a judged
+run's cost. So a multi-run evaluation can judge one repeat and score the rest
+in code:
+
+```sh
+# Repeat 0, judged. Read it before going on.
+uv run python -m eval run -p baseline -p full=eval.live:full --llm eval.live:make_llm \
+    --judge --docs 31,32,33,34,35,36,37,38,39,40 --max-cost 25 --concurrency 3 \
+    --out eval/results/publish
+# Repeats 1 and 2, not judged, added to it.
+uv run python -m eval run -p baseline -p full=eval.live:full --llm eval.live:make_llm \
+    --repeats 2 --first-repeat 1 --docs 31,32,33,34,35,36,37,38,39,40 --max-cost 20 \
+    --concurrency 3 --out eval/results/publish
+# One result set: Wilson intervals over all repeats, judged metrics from repeat 0.
+uv run python -m eval merge eval/results/publish/<first>.json eval/results/publish/<second>.json \
+    --out eval/results/publish
+```
+
+`--judge-repeats N` does the same in one invocation (judge repeats below N
+only). The table's caption says when judged metrics come from fewer repeats.
