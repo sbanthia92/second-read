@@ -334,3 +334,77 @@ def shared_terms(claim: str, text: str) -> int:
     wanted = _terms(claim)
     found = wanted & _terms(text)
     return len(found) + sum(1 for t in found if any(ch.isdigit() for ch in t))
+
+
+_SCORE = re.compile(r"^\d+-\d+$")
+
+
+def _shape(number: str) -> str:
+    """A number's kind: a score ("2-1") or a plain number by digit count."""
+    if _SCORE.match(number):
+        return "score"
+    digits = "".join(ch for ch in number if ch.isdigit())
+    return f"n{len(digits)}"
+
+
+def disputed_numbers(claim_text: str, contradicting: list[Evidence]) -> set[str]:
+    """Numbers in the claim that a contradicting excerpt gives differently.
+
+    A claim number is disputed when no contradicting excerpt repeats it but
+    one states another number of the same kind (a score for a score, a
+    five-digit figure for a five-digit figure): "431" against an excerpt
+    giving 411 that repeats the date and the 102.
+    """
+    claim_numbers = _numbers(claim_text)
+    if not claim_numbers or not contradicting:
+        return set()
+    stated: set[str] = set()
+    for ev in contradicting:
+        stated |= _numbers(ev.excerpt)
+    other_shapes = {_shape(n) for n in stated - claim_numbers}
+    return {n for n in claim_numbers - stated if _shape(n) in other_shapes}
+
+
+def contested_numbers(
+    claim_text: str, supporting: list[Evidence], contradicting: list[Evidence]
+) -> bool | None:
+    """Whether a numeric disputed detail is backed by any supporting excerpt.
+
+    None when the dispute is not about a number (the model's reading stands).
+    Otherwise True only if a supporting excerpt states one of the disputed
+    numbers: an excerpt that confirms the date or the score does not contest
+    a disputed attendance or vote count.
+    """
+    disputed = disputed_numbers(claim_text, contradicting)
+    if not disputed:
+        return None
+    return any(disputed & _numbers(ev.excerpt) for ev in supporting)
+
+
+_NAME = re.compile(r"\b[A-Z][a-zA-Z'\u2019-]+")
+
+
+def _details(text: str) -> set[str]:
+    """Numbers and capitalised words: the specifics a correction can introduce."""
+    names = {m.group(0).casefold() for m in _NAME.finditer(text)}
+    return _numbers(text) | names
+
+
+def correction_backed(correction: str, claim_text: str, evidence: list[Evidence]) -> bool:
+    """True if every new specific in ``correction`` appears in one cited excerpt.
+
+    New specifics are numbers and capitalised names that ``claim_text`` (the
+    claim and the passage around it) does not contain. A correction that
+    introduces none (a rewording) is backed. One whose new value no cited
+    excerpt states was not read from the evidence.
+    """
+    sentence_start = {w.split()[0].casefold() for w in [correction] if w.split()}
+    new = _details(correction) - _details(claim_text) - sentence_start
+    if not new:
+        return True
+    for ev in evidence:
+        text = ev.excerpt + " " + ev.title
+        found = _details(text) | {w.casefold() for w in _WORD.findall(text)}
+        if new <= found:
+            return True
+    return False

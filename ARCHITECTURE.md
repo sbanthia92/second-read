@@ -252,6 +252,25 @@ validated against retrieved text so a citation cannot be invented. Cost: the
 tool cannot flag what it cannot find a source for, and a retrieved excerpt can
 still be on-topic but not supportive (see "Citations that always support the finding" in `ROADMAP.md`).
 
+**Disputed numbers, changing figures and corrections are checked in code.**
+Three rules sit on top of the judge's proposal. (1) For a claim whose dispute is
+about a number, code decides whether it is contested: a claim number is
+disputed when a contradicting excerpt gives a different number of the same
+kind (a score for a score, a five-digit figure for a five-digit figure), and it
+is contested only if a supporting excerpt states the claim's own value. Sources
+that confirm the date or the score no longer stop one reputable source from
+settling a wrong vote count or attendance. (2) The judge marks a disputed
+figure that changes over time (a forecast, probability, standing or running
+total) as time-sensitive; such a claim is "could not verify", not "wrong",
+because the source may predate the draft. (3) A suggested correction is kept
+only if a cited excerpt states its new numbers and names; otherwise the
+finding says what is wrong without suggesting a value. Why: a 400-word news
+article with 8 planted errors (December 2026) showed all three failures, plus
+two errors in a heading and a venue that were never extracted; the extractor
+now treats headings that state a fact, and where events happened, as claims.
+Cost: a correction the judge got right but no excerpt states verbatim is lost,
+and whether a figure is time-sensitive is the model's call.
+
 **A source counts only if its quote is found.**
 The assessment names a verbatim quote for each source it calls supporting or
 contradicting. Code accepts it if it is on the page (case and whitespace

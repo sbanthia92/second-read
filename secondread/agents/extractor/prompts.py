@@ -80,11 +80,15 @@ or event.
   A sentence that argues a point but also states checkable facts ("Spain won \
 Euro 2008 and the 2010 World Cup by passing teams to death") is "factual": the \
 facts in it must be checked. Classify a sentence as "supporting" only when it \
-states no checkable fact.
+states no checkable fact. Where something happened (a venue, ground, city or \
+country) is a checkable fact too, even in a sentence that is mostly \
+description ("another humiliating defeat at Old Trafford").
 - "importance": a number from 0.0 (trivial) to 1.0 (the argument hinges on it).
 
-Extract each claim once. Skip headings, questions and pure style. Prefer the \
-shortest quote that states the whole claim."""
+Extract each claim once. A heading or title that states a checkable fact (a \
+number, year, date, name or event) is a claim: quote it as written. Skip \
+headings that state no fact, questions and pure style. Prefer the shortest \
+quote that states the whole claim."""
 
 
 def build_messages(
