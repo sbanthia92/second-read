@@ -96,7 +96,8 @@ remote server under "Later: hosted version".
 
 - Fact-check fixes from a planted-error review: one reputable source settles a
   disputed number even when other sources confirm other parts; headings that
-  state a fact and venues are extracted; a changing figure contradicted by a
+  contain a number and sentences naming a venue are always extracted (a code
+  scan, since the prompt alone did not do it); a changing figure contradicted by a
   possibly older source is "could not verify"; corrections must be stated by a
   cited excerpt. Not yet measured on the evaluation set.
 - False alarms measured: 43 true-fact controls in documents 31-40, a

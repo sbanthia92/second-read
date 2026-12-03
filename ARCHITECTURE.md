@@ -266,8 +266,12 @@ because the source may predate the draft. (3) A suggested correction is kept
 only if a cited excerpt states its new numbers and names; otherwise the
 finding says what is wrong without suggesting a value. Why: a 400-word news
 article with 8 planted errors (December 2026) showed all three failures, plus
-two errors in a heading and a venue that were never extracted; the extractor
-now treats headings that state a fact, and where events happened, as claims.
+two errors in a heading and a venue that were never extracted. Asking the
+extractor model for those in its prompt was not enough, so a code scan
+(`extractor/scan.py`) adds any standalone heading with a number ("EQUALS 1980
+DISASTER") and any sentence that places something "at" a named place ("a
+defeat at Old Trafford") as a factual claim when no extracted claim covers it
+(at most six per document).
 Cost: a correction the judge got right but no excerpt states verbatim is lost,
 and whether a figure is time-sensitive is the model's call.
 

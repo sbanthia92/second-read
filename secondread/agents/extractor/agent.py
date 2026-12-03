@@ -23,6 +23,7 @@ from secondread.agents.extractor.prompts import (
     ExtractionOutput,
     build_messages,
 )
+from secondread.agents.extractor.scan import heading_spans, overlaps, venue_spans
 from secondread.agents.extractor.spans import TextLocator
 from secondread.contracts.errors import BudgetExceeded, ProviderError
 from secondread.contracts.interfaces import LLMResponse, ModelTier, ReviewContext
@@ -48,6 +49,11 @@ DEFAULT_MAX_CHUNK_CHARS = 12_000
 
 DEFAULT_MAX_CLAIMS = 60
 """Cap on claims kept per document (most important first)."""
+MAX_SCANNED_CLAIMS = 6
+"""Cap on headings and venue sentences added by the code scan."""
+SCANNED_HEADING_IMPORTANCE = 0.5
+SCANNED_VENUE_IMPORTANCE = 0.45
+
 
 MIN_CLAIM_CHARS = 3
 """Located spans shorter than this (after stripping) are discarded as noise."""
@@ -208,8 +214,36 @@ class ExtractorAgent:
                     outcome.duplicates += 1
                 used.add(cand.span)
                 candidates.append(cand)
+        candidates.extend(self._scanned(doc.text, candidates))
         outcome.claims = self._finalize(doc, candidates, outcome)
         return outcome
+
+    def _scanned(self, text: str, candidates: list[_Candidate]) -> list[_Candidate]:
+        """Headings with a number and sentences naming a venue that no claim covers.
+
+        The model skips these even when asked; they are added as factual
+        claims so they are always checked (at most ``MAX_SCANNED_CLAIMS``).
+        """
+        taken = [c.span for c in candidates]
+        found: list[_Candidate] = []
+        scans = [(s, SCANNED_HEADING_IMPORTANCE) for s in heading_spans(text)]
+        scans += [(s, SCANNED_VENUE_IMPORTANCE) for s in venue_spans(text)]
+        for span, importance in scans:
+            if len(found) >= MAX_SCANNED_CLAIMS:
+                break
+            if any(overlaps(span, other) for other in taken):
+                continue
+            taken.append(span)
+            found.append(
+                _Candidate(
+                    span=span,
+                    type=ClaimType.FACTUAL,
+                    importance=importance,
+                    order=len(candidates) + len(found),
+                    standalone="",
+                )
+            )
+        return found
 
     # -- steps -------------------------------------------------------------
 
