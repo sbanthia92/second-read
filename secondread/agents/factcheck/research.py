@@ -27,6 +27,7 @@ from secondread.agents.factcheck.schemas import (
     NextStep,
     QueryPlan,
     Stance,
+    SupportCheck,
 )
 from secondread.agents.factcheck.sources import (
     Source,
@@ -34,6 +35,7 @@ from secondread.agents.factcheck.sources import (
     has_checkable_detail,
     is_http_url,
     is_reputable,
+    located_quote,
     looks_like_injection,
     primary_hint,
     relevant,
@@ -41,7 +43,6 @@ from secondread.agents.factcheck.sources import (
     reputably_supported,
     settles,
     shared_terms,
-    verified_quote,
 )
 from secondread.contracts import (
     MAX_RESEARCH_ITERATIONS,
@@ -63,6 +64,7 @@ from secondread.contracts import (
     ReviewContext,
     SchemaError,
     SearchResult,
+    SecondReadError,
     SetVerdict,
     Severity,
     Usage,
@@ -104,6 +106,7 @@ _OUT_QUERIES = 300
 _OUT_RETRY = 200
 _OUT_ASSESS = 1_000
 _OUT_JUDGE = 900
+_OUT_SUPPORT_PER_SOURCE = 60
 MAX_OPEN_PARTS = 8
 
 _T = TypeVar("_T", bound=BaseModel)
@@ -165,9 +168,16 @@ class ClaimResearch:
     """
 
     def __init__(
-        self, ctx: ReviewContext, claim: Claim, budget: ClaimBudget, *, deep: bool
+        self,
+        ctx: ReviewContext,
+        claim: Claim,
+        budget: ClaimBudget,
+        *,
+        deep: bool,
+        check_support: bool = False,
     ) -> None:
         self.ctx = ctx
+        self.check_support = check_support
         self.claim = claim
         self.deep = deep
         cap = min(budget.max_iterations, MAX_RESEARCH_ITERATIONS)
@@ -198,14 +208,19 @@ class ClaimResearch:
         self.tokens_used += usage.total_tokens
 
     async def _llm(
-        self, messages: list[Message], schema: type[_T], tag: str, max_output: int
+        self,
+        messages: list[Message],
+        schema: type[_T],
+        tag: str,
+        max_output: int,
+        tier: ModelTier = ModelTier.MID,
     ) -> _T:
         estimate = estimate_tokens(messages, max_output)
         if self.tokens_used + estimate > self.max_tokens:
             raise BudgetExceeded("claim token budget exhausted")
         self.ctx.meter.require_tokens(estimate)
         response = await self.ctx.llm.complete(
-            messages, schema=schema, model_tier=ModelTier.MID, tag=tag, max_tokens=max_output
+            messages, schema=schema, model_tier=tier, tag=tag, max_tokens=max_output
         )
         self._charge(response.usage)
         if not isinstance(response.parsed, schema):
@@ -351,6 +366,7 @@ class ClaimResearch:
             _clip(part, 120) for part in assessment.unverified_parts if part.strip()
         ][:MAX_OPEN_PARTS]
         by_url = {s.url: s for s in batch}
+        unquoted = 0
         for judged in assessment.sources:
             source = by_url.get(judged.url)
             if source is None:  # the model may only judge what it was shown
@@ -360,16 +376,26 @@ class ClaimResearch:
             if judged.stance is Stance.IRRELEVANT:
                 source.evidence = None
                 continue
-            fallback = source.passages[0] if source.passages else source.text
+            excerpt = located_quote(judged.quote, source.text)
+            if excerpt is None:
+                # The quote backing the stance is not on the page. Citing some
+                # other passage could attach text that does not back the
+                # finding, so the source does not count.
+                source.stance = Stance.IRRELEVANT
+                source.evidence = None
+                unquoted += 1
+                continue
             source.evidence = Evidence(
                 url=source.url,
                 title=source.title,
-                excerpt=verified_quote(judged.quote, source.text, fallback),
+                excerpt=excerpt,
                 retrieved_at=source.retrieved_at,
                 is_primary=judged.is_primary and source.can_be_primary,
             )
         used = [s.url for s in batch if s.evidence is not None]
         summary = assessment.summary or f"{len(used)} of {len(batch)} source(s) relevant."
+        if unquoted:
+            summary += f" {unquoted} dropped: quote not found in the source."
         self._step(ResearchAction.ASSESS, query or "follow-up", summary, used)
         return assessment
 
@@ -609,6 +635,41 @@ class ClaimResearch:
 
     # -- verdict -----------------------------------------------------------
 
+    async def _check_support(self, supporting: list[Source], contradicting: list[Source]) -> int:
+        """Drop sources whose excerpt does not itself back its stance; return how many.
+
+        Runs after the judgment and before the evidence rules, so a verdict can
+        only rest on excerpts that state the fact (or its contradiction). If the
+        check cannot run (budget, provider error, bad reply) nothing is dropped;
+        a source the reply does not mention is kept.
+        """
+        sup = [s.evidence for s in supporting if s.evidence is not None]
+        con = [s.evidence for s in contradicting if s.evidence is not None]
+        try:
+            reply = await self._llm(
+                prompts.support_messages(self.claim, sup, con, self.context),
+                SupportCheck,
+                prompts.TAG_SUPPORT,
+                200 + _OUT_SUPPORT_PER_SOURCE * (len(sup) + len(con)),
+            )
+        except SecondReadError:
+            return 0
+        failed = {c.url for c in reply.checks if not c.backs}
+        dropped = 0
+        for source in [*supporting, *contradicting]:
+            if source.url in failed:
+                source.stance = Stance.IRRELEVANT
+                source.evidence = None
+                dropped += 1
+        if dropped:
+            self._step(
+                ResearchAction.ASSESS,
+                "citation check",
+                f"{dropped} source(s) dropped: the excerpt does not itself state the fact.",
+                [s.url for s in [*supporting, *contradicting] if s.evidence is not None],
+            )
+        return dropped
+
     async def _conclude(self, reason: str) -> ClaimOutcome:
         sources = list(self.sources.values())
         supporting = relevant(sources, Stance.SUPPORTS)
@@ -637,6 +698,15 @@ class ClaimResearch:
             except ProviderError as exc:  # decide from the evidence alone
                 judgment = None
                 self.outcome.error = f"judge failed: {type(exc).__name__}"
+
+        if (
+            self.check_support
+            and (supporting or contradicting)
+            and await self._check_support(supporting, contradicting)
+        ):
+            sources = list(self.sources.values())
+            supporting = relevant(sources, Stance.SUPPORTS)
+            contradicting = relevant(sources, Stance.CONTRADICTS)
 
         sup_settled = settles(sources, Stance.SUPPORTS)
         con_settled = settles(sources, Stance.CONTRADICTS)

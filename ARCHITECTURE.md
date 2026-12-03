@@ -178,7 +178,8 @@ code skips it if it only repeats an earlier one. It costs one model call and one
 search, only on those claims, and a failure there leaves the first pass's result
 standing. A claim that one source already contradicts does not get it, because it
 needs a second source, not a new angle. The evidence attached to a finding is limited to the sources the
-judge says it relied on.
+judge says it relied on, and a source counts only if the quote the model gave
+for it is on the page (see "A source counts only if its quote is found").
 
 ### Conflict rules
 
@@ -250,6 +251,39 @@ Why: the point of the tool is checkable claims, not model opinion. Excerpts are
 validated against retrieved text so a citation cannot be invented. Cost: the
 tool cannot flag what it cannot find a source for, and a retrieved excerpt can
 still be on-topic but not supportive (see "Citations that always support the finding" in `ROADMAP.md`).
+
+**A source counts only if its quote is found.**
+The assessment names a verbatim quote for each source it calls supporting or
+contradicting. Code accepts it if it is on the page (case and whitespace
+aside), if its "..." pieces all appear in order, or if one sentence of the page
+holds at least 80% of its words and every number in it (that sentence is then
+cited). Otherwise the source is dropped and the research step says so. Why:
+the old fallback cited the page's first matching passage, which might not back
+the finding. Cost: a source the model paraphrased loosely is lost. On the
+smoke set this dropped no source in two runs, so it changed no catches.
+
+**An excerpt support check exists but is off by default.**
+`SECONDREAD_CITATION_CHECK=on` adds one call per claim after the judgment
+(`factcheck.support`): does each excerpt, read with its source's title, state
+the claim's fact or contradict a specific part of it? Sources that fail are
+removed before the evidence rules run, so a verdict that loses its sources
+becomes "could not verify". Measured on the smoke set against main ($0.546
+model cost per document, wrong facts 13/14, false alarms 1/13, judged citation
+support 106/137 = 0.77):
+
+| Check | Model $/doc | Wrong facts | False alarms | Citation support | Kept |
+|---|---|---|---|---|---|
+| Haiku, strict ("the excerpt itself states the fact") | $0.566 | 10/14 | 0/13 | 101/136 (0.74) | no |
+| Sonnet, title counts as context, drop only clear misses | $0.559 | 13/14 | 1/13 | 112/156 (0.72) | no (off by default) |
+
+The strict version rejected one-sentence excerpts that did contradict the
+claim ("106'" against a claimed 109th minute) because they did not name the
+event, which left three wrong facts at "could not verify". The relaxed version
+kept every catch but did not raise judged citation support (the intervals,
+0.70-0.84 and 0.64-0.78, overlap), so it does not earn its cost (about $0.05
+per document) and stays off. Three documents and one run each: these numbers
+cannot show a change of a few points either way. The judge's own reliability
+on citations is not yet known (its agreement with hand labels is unrecorded).
 
 **"Could not verify" is separate from "unsupported".**
 Why: absence of evidence is not an error, and calling it one would make false

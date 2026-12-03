@@ -362,3 +362,15 @@ async def test_memory_first_setting() -> None:
         assert checker.memory_first is True
     finally:
         await aclose_registry(registry)
+
+
+async def test_citation_check_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).check_citations is False
+    registry = await _build({**env, "SECONDREAD_CITATION_CHECK": "on"})
+    try:
+        checker = registry.get(AgentName.FACTCHECK)
+        assert isinstance(checker, FactCheckAgent)
+        assert checker.check_citations is True
+    finally:
+        await aclose_registry(registry)

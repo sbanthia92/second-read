@@ -11,10 +11,10 @@ from secondread.agents.factcheck.sources import (
     Source,
     domain,
     find_in_page,
+    located_quote,
     looks_like_injection,
     primary_hint,
     settles,
-    verified_quote,
 )
 from secondread.contracts import (
     Claim,
@@ -54,11 +54,40 @@ def test_find_in_page_prefers_sentences_with_claim_terms_and_numbers():
     assert find_in_page("", "anything") == []
 
 
-def test_verified_quote_rejects_invented_text():
+def test_located_quote_verbatim_and_invented():
     page = "Liverpool: played 38,\n won 32, points 99."
-    assert verified_quote("played 38, won 32", page, "fallback") == "played 38, won 32"
-    assert verified_quote("points 100", page, "fallback") == "fallback"
-    assert verified_quote("", page, "fallback") == "fallback"
+    assert located_quote("played 38, won 32", page) == "played 38, won 32"
+    assert located_quote("points 100", page) is None
+    assert located_quote("", page) is None
+
+
+PAGE = (
+    "The club was founded in 1892. Liverpool finished the 2019-20 season with 99 points, "
+    "eighteen clear of Manchester City. Cookies help us improve the site."
+)
+
+
+def test_located_quote_never_falls_back_to_another_passage():
+    # The model's quote is not on the page: no other passage is cited instead.
+    assert located_quote("Liverpool finished the season with 102 points", PAGE) is None
+    assert located_quote("Manchester United won the league", PAGE) is None
+
+
+def test_located_quote_accepts_elisions_in_order():
+    quote = "Liverpool finished the 2019-20 season ... eighteen clear of Manchester City"
+    assert located_quote(quote, PAGE) == quote
+    backwards = "eighteen clear of Manchester City ... Liverpool finished the 2019-20 season"
+    # Out of order the elided pieces are not a quote; the real sentence is cited.
+    got = located_quote(backwards, PAGE)
+    assert got is not None and got.startswith("Liverpool finished the 2019-20 season with")
+
+
+def test_located_quote_repairs_light_paraphrase_to_the_real_sentence():
+    quote = "Liverpool finished the 2019-20 season on 99 points, eighteen clear of City"
+    got = located_quote(quote, PAGE)
+    assert got is not None and got.startswith("Liverpool finished the 2019-20 season with 99")
+    # A paraphrase whose number is not in the sentence is not repaired.
+    assert located_quote("Liverpool finished the 2019-20 season with 97 points", PAGE) is None
 
 
 def test_settles_needs_primary_or_two_independent_domains():

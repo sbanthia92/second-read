@@ -13,6 +13,10 @@ Prompt tags (``LLMClient.complete(tag=...)``), all at ``ModelTier.MID``:
   which claims are well-known facts the model is confident are true, so they
   get one research round instead of the deep loop (schema ``TriageReply``).
   It never sets a verdict.
+- ``factcheck.support``: after the judgment, whether each
+  excerpt that would be cited itself states the claim's fact (or contradicts
+  it) for the same subject (schema ``SupportCheck``). Code removes sources that
+  fail before the evidence rules run.
 - ``factcheck.debate``: one response to the devil's advocate's opposing
   evidence (schema ``DebateReply``).
 
@@ -35,6 +39,7 @@ TAG_ASSESS = "factcheck.assess"
 TAG_JUDGE = "factcheck.judge"
 TAG_DEBATE = "factcheck.debate"
 TAG_TRIAGE = "factcheck.triage"
+TAG_SUPPORT = "factcheck.support"
 
 _UNTRUSTED_RULES = """\
 Security rules:
@@ -145,6 +150,25 @@ evidence you relied on. List a URL only if its excerpt, as shown, itself \
 backs your verdict; leave out any whose excerpt is off-topic, about a \
 different event, or does not bear on the claim, even if it was labelled as \
 supporting or contradicting.
+
+{_UNTRUSTED_RULES}"""
+
+SUPPORT_SYSTEM = f"""\
+You check citations for a fact-checker. You are given one factual claim and \
+excerpts from sources, each labelled with the stance it was cited for. An \
+excerpt is usually one sentence; the source's title tells you what page and \
+event it comes from, and the claim's surrounding passage tells you what the \
+claim is about. For each excerpt answer "backs":
+- for "supports": true if the excerpt states the claim's fact, or the specific \
+part it bears on (the same number, date, name or event);
+- for "contradicts": true if the excerpt states something incompatible with a \
+specific part of the claim (a different number, date, name, place or order of \
+events).
+Answer false only when the excerpt clearly does not do that: it is about a \
+different event, season, person or organisation, it states nothing about the \
+specific detail (only mentions the topic, or is general background), or it \
+says the opposite of its label. Do not use your own knowledge of the facts. \
+Return one entry per excerpt, using its URL.
 
 {_UNTRUSTED_RULES}"""
 
@@ -333,4 +357,23 @@ def triage_messages(claims: list[Claim]) -> list[Message]:
     return [
         Message(role="system", content=TRIAGE_SYSTEM),
         Message(role="user", content=f"Claims:\n{blocks}"),
+    ]
+
+
+def support_messages(
+    claim: Claim,
+    supporting: list[Evidence],
+    contradicting: list[Evidence],
+    context: str = "",
+) -> list[Message]:
+    """Messages for ``factcheck.support``: the claim and each labelled excerpt."""
+    content = (
+        f"Claim:\n{document_block(claim, context)}\n\n"
+        f"Excerpts cited as supporting the claim:\n{_evidence_text(supporting, 'supports')}\n\n"
+        f"Excerpts cited as contradicting the claim:\n"
+        f"{_evidence_text(contradicting, 'contradicts')}"
+    )
+    return [
+        Message(role="system", content=SUPPORT_SYSTEM),
+        Message(role="user", content=content),
     ]
