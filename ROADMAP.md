@@ -31,12 +31,14 @@ remote server under "Later: hosted version".
    (`SECONDREAD_CITATION_CHECK`) did not raise the judged rate and is off. Still
    open: find out why a quarter of excerpts are judged unsupportive (the judge
    itself is not yet checked against hand labels), then fix that cause.
-4. **Steadier results between runs.** Two runs on the same draft can reach
-   different verdicts, because search results and model judgments vary.
-   Options: re-judge disputed claims a second time and keep only agreed
-   verdicts, or cache search results within a review. Before building, measure
-   how often two judge calls on the same evidence disagree, to see whether the
-   model or the search causes most of the variation.
+4. **Steadier results between runs.** Measured in December 2026: two runs
+   agree on about 90% of the verdicts they share, and 4-12 claims per pair are
+   extracted by only one run. On fixed claims the judge is steady (46 of 46)
+   and search adds almost nothing; rerunning research changed 2 of 46 verdicts.
+   So extraction is the main cause. Done: `SECONDREAD_EXTRACTION_CACHE` reuses
+   the claims of an earlier review of identical text (opt-in). Next: measure
+   its effect on two-run agreement, then make extraction steadier for edited
+   drafts too (for example, keep claims whose sentences did not change).
 5. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
    unsupported claims, where a single prompt caught all 4. Flag specific
    statistics and quotations that no source backs, even when nothing

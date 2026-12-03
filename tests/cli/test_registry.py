@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -372,5 +373,27 @@ async def test_citation_check_setting() -> None:
         checker = registry.get(AgentName.FACTCHECK)
         assert isinstance(checker, FactCheckAgent)
         assert checker.check_citations is True
+    finally:
+        await aclose_registry(registry)
+
+
+async def test_extraction_cache_setting(tmp_path: Path) -> None:
+    from secondread.agents.extractor.cache import CachingExtractor
+
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).extraction_cache is None
+    assert (
+        resolve_env_config({**env, "SECONDREAD_EXTRACTION_CACHE": "off"}).extraction_cache is None
+    )
+    registry = await _build({**env, "SECONDREAD_EXTRACTION_CACHE": str(tmp_path)})
+    try:
+        extractor = registry.get(AgentName.EXTRACTOR)
+        assert isinstance(extractor, CachingExtractor)
+        assert extractor.directory == tmp_path
+    finally:
+        await aclose_registry(registry)
+    registry = await _build(env)
+    try:
+        assert isinstance(registry.get(AgentName.EXTRACTOR), ExtractorAgent)
     finally:
         await aclose_registry(registry)

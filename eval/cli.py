@@ -9,6 +9,9 @@ Commands:
   or with ``--judge`` re-judge them (the judge's calls cost; reviews are reused).
 - ``smoke-report``: the smoke-run comment (metrics vs a baseline) from a results file.
 - ``judge-sample`` / ``judge-agreement``: check the LLM judge against hand labels.
+- ``variance``: split run-to-run variation into model and search causes on a
+  saved run's claims (costs money; live providers from ``.env``).
+- ``agreement``: verdict agreement between two saved runs (free).
 
 Pipelines (``-p``, repeatable) are either built-in names or import specs:
 
@@ -156,6 +159,60 @@ def _print_results(results: EvalResults) -> None:
     misses = render_misses(results)
     if misses:
         print("\n" + misses)
+
+
+def cmd_variance(args: argparse.Namespace) -> int:
+    from eval.live import load_env
+    from eval.variance import render_variance, run_variance
+    from secondread.registry import build_registry_from_env
+
+    reports = Path(args.reports)
+    if not reports.is_dir():
+        raise CLIError(f"no such directory: {reports}")
+    load_env()
+    registry = build_registry_from_env()
+    dataset = load_dataset(args.data, ids=parse_doc_ids(args.docs))
+
+    def progress(doc: Any, usage: Any) -> None:
+        print(
+            f"{doc.doc_id}: judge {doc.judge}, model {doc.model}, search {doc.search}; "
+            f"model cost so far ${usage.known_cost_usd:.2f}",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    result = asyncio.run(
+        run_variance(
+            dataset,
+            reports,
+            llm=registry.llm,
+            search=registry.search,
+            fetcher=registry.fetcher,
+            on_doc=progress,
+        )
+    )
+    if not result.docs:
+        raise CLIError(f"no saved full-pipeline reports for known documents in {reports}")
+    print(render_variance(result), end="")
+    return 0
+
+
+def cmd_agreement(args: argparse.Namespace) -> int:
+    from eval.variance import run_agreement
+
+    for path in (args.first, args.second):
+        if not Path(path).is_dir():
+            raise CLIError(f"no such directory: {path}")
+    agree, matched, unmatched = run_agreement(
+        load_dataset(args.data), Path(args.first), Path(args.second)
+    )
+    if not matched:
+        raise CLIError("no claims matched between the two runs")
+    print(
+        f"Verdicts agree on {agree} of {matched} matched claims ({agree / matched:.0%}); "
+        f"{unmatched} claim(s) had no match in the other run."
+    )
+    return 0
 
 
 def cmd_rescore(args: argparse.Namespace) -> int:
@@ -359,6 +416,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rescore.add_argument("--out", type=Path, default=None, help="save the results here")
     rescore.set_defaults(func=cmd_rescore)
+    variance = sub.add_parser(
+        "variance", help="split run-to-run variation into model and search causes (costs)"
+    )
+    variance.add_argument("reports", type=Path, help="a results/<stamp>-reports directory")
+    variance.add_argument("--docs", default="", help="document ids or @FILE (default: all)")
+    variance.set_defaults(func=cmd_variance)
+    agree = sub.add_parser("agreement", help="verdict agreement between two saved runs (free)")
+    agree.add_argument("first", type=Path, help="a results/<stamp>-reports directory")
+    agree.add_argument("second", type=Path, help="another run's reports directory")
+    agree.set_defaults(func=cmd_agreement)
     smoke = sub.add_parser(
         "smoke-report", help="markdown summary of a smoke run, compared with a baseline"
     )

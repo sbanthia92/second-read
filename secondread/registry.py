@@ -13,6 +13,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_DEEP_BY_LENGTH`` | ``on`` / ``off``: scale deep research to document length |
 | ``SECONDREAD_MEMORY_FIRST`` | ``on`` / ``off``: no deep research for claims settled from memory |
 | ``SECONDREAD_CITATION_CHECK`` | ``on`` / ``off``: check each cited excerpt (default off) |
+| ``SECONDREAD_EXTRACTION_CACHE`` | directory: reuse claims for a re-review of the same text |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
@@ -39,6 +40,7 @@ from dataclasses import dataclass, field
 from secondread.agents.copyedit import CopyEditAgent
 from secondread.agents.devils_advocate import DevilsAdvocateAgent
 from secondread.agents.extractor import ExtractorAgent
+from secondread.agents.extractor.cache import CachingExtractor
 from secondread.agents.factcheck import FactCheckAgent
 from secondread.agents.originality import OriginalityAgent
 from secondread.agents.structure import StructureAgent
@@ -60,6 +62,7 @@ __all__ = [
     "CITATION_CHECK_ENV",
     "DEEP_BY_LENGTH_ENV",
     "DEVILS_ADVOCATE_TIER_ENV",
+    "EXTRACTION_CACHE_ENV",
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
     "MEMORY_FIRST_ENV",
@@ -107,6 +110,8 @@ _ADVOCATE_TIERS = (ModelTier.STRONG, ModelTier.MID)
 DEEP_BY_LENGTH_ENV = "SECONDREAD_DEEP_BY_LENGTH"
 DEEP_BY_LENGTH_DEFAULT = False
 
+EXTRACTION_CACHE_ENV = "SECONDREAD_EXTRACTION_CACHE"
+
 CITATION_CHECK_ENV = "SECONDREAD_CITATION_CHECK"
 CITATION_CHECK_DEFAULT = False
 
@@ -142,6 +147,7 @@ class EnvConfig:
     deep_by_length: bool = DEEP_BY_LENGTH_DEFAULT
     memory_first: bool = MEMORY_FIRST_DEFAULT
     check_citations: bool = CITATION_CHECK_DEFAULT
+    extraction_cache: str | None = None
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
@@ -217,6 +223,9 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     deep_by_length = _flag(source, DEEP_BY_LENGTH_ENV, DEEP_BY_LENGTH_DEFAULT, problems)
     memory_first = _flag(source, MEMORY_FIRST_ENV, MEMORY_FIRST_DEFAULT, problems)
     check_citations = _flag(source, CITATION_CHECK_ENV, CITATION_CHECK_DEFAULT, problems)
+    extraction_cache = _get(source, EXTRACTION_CACHE_ENV) or None
+    if extraction_cache is not None and extraction_cache.lower() in _OFF:
+        extraction_cache = None
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
     if assess_effort not in _EFFORTS:
         problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
@@ -242,6 +251,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         deep_by_length=deep_by_length,
         memory_first=memory_first,
         check_citations=check_citations,
+        extraction_cache=extraction_cache,
     )
 
 
@@ -250,10 +260,18 @@ def default_agents(
     advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT,
     memory_first: bool = MEMORY_FIRST_DEFAULT,
     check_citations: bool = CITATION_CHECK_DEFAULT,
+    extraction_cache: str | None = None,
 ) -> list[Agent]:
-    """The six real agents with their default settings."""
+    """The six real agents with their default settings.
+
+    ``extraction_cache`` (a directory) wraps the extractor in
+    ``CachingExtractor``, so a re-review of the same text reuses its claims.
+    """
+    extractor: Agent = ExtractorAgent()
+    if extraction_cache:
+        extractor = CachingExtractor(extractor, extraction_cache)
     return [
-        ExtractorAgent(),
+        extractor,
         FactCheckAgent(memory_first=memory_first, check_citations=check_citations),
         DevilsAdvocateAgent(model_tier=advocate_tier),
         CopyEditAgent(),
@@ -337,6 +355,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             advocate_tier=config.advocate_tier,
             memory_first=config.memory_first,
             check_citations=config.check_citations,
+            extraction_cache=config.extraction_cache,
         ),
         words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,
         llm_options={
