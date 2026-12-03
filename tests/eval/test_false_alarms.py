@@ -202,3 +202,31 @@ def test_results_saved_with_the_old_field_still_load() -> None:
 
     score = DocScore.model_validate({"pipeline": "full", "doc_id": "x", "true_facts_flagged": 2})
     assert score.false_alarms == 0
+
+
+async def test_rescore_with_a_judge_rejudges_saved_reports(tmp_path: Path) -> None:
+    from tests.eval.helpers import StubJudge
+
+    pipelines = builtin_pipelines(HARD)
+    await run_eval({"noisy": pipelines["noisy"]}, HARD[:1], reports_dir=tmp_path)
+    judge = StubJudge()
+    rescored = await rescore_reports(load_dataset(), tmp_path, judge=judge)
+    assert rescored.judged is True
+    assert judge.calls
+    assert any(s.judgements for s in rescored.scores)
+
+
+async def test_a_stalled_judge_call_gives_no_decision() -> None:
+    import asyncio
+
+    from eval.judge import LLMJudge
+    from secondread.contracts import Evidence
+
+    class Stalled:
+        async def complete(self, *args: object, **kwargs: object) -> object:
+            await asyncio.sleep(10)
+            raise AssertionError("not reached")
+
+    judge = LLMJudge(Stalled(), time_limit=0.01)  # type: ignore[arg-type]
+    evidence = Evidence(url="https://example.org/a", title="A", excerpt="text")
+    assert await judge.supports("a statement", evidence) is None

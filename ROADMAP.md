@@ -54,11 +54,12 @@ remote server under "Later: hosted version".
 
 9. **Cheaper reviews.** A 745-word review measured $0.66 in model tokens:
     fact-check source assessment $0.23 and the devil's advocate on Opus $0.30
-    are the largest parts. Prompt caching is in (13% less model cost on the
-    smoke set). Lower effort for assessing sources was tried and dropped (two
-    fewer wrong facts caught). Still to try: the devil's advocate on Sonnet instead of Opus, settling claims from memory before
-    research, and fewer deep-research claims on short documents, each checked
-    against the evaluation set.
+    were the largest parts. Prompt caching is in (13% less model cost on the
+    smoke set) and the devil's advocate now runs on Sonnet (a further 16%).
+    Lower effort for assessing sources was tried and dropped (two fewer wrong
+    facts caught). Still to try: settling claims from memory before research,
+    and fewer deep-research claims on short documents, each checked against
+    the evaluation set.
 10. **Faster reviews.** About two minutes today. Run more research in
     parallel and stream partial results as they arrive.
 

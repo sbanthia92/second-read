@@ -321,3 +321,17 @@ async def test_assess_effort_setting() -> None:
         }
     finally:
         await aclose_registry(registry)
+
+
+async def test_devils_advocate_tier_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).advocate_tier is ModelTier.MID
+    with pytest.raises(MissingSetup, match="SECONDREAD_DEVILS_ADVOCATE_TIER"):
+        resolve_env_config({**env, "SECONDREAD_DEVILS_ADVOCATE_TIER": "cheap"})
+    registry = await _build({**env, "SECONDREAD_DEVILS_ADVOCATE_TIER": "strong"})
+    try:
+        advocate = registry.get(AgentName.DEVILS_ADVOCATE)
+        assert isinstance(advocate, DevilsAdvocateAgent)
+        assert advocate.model_tier is ModelTier.STRONG
+    finally:
+        await aclose_registry(registry)

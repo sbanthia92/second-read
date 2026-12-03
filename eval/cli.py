@@ -5,7 +5,8 @@ Commands:
 - ``validate``: load the dataset and check every answer-key span.
 - ``list``: list the seeded documents and their defect counts.
 - ``run``: run pipelines over the dataset and print the results table.
-- ``rescore``: score the saved reports of a past run again, offline and free.
+- ``rescore``: score the saved reports of a past run again, offline and free,
+  or with ``--judge`` re-judge them (the judge's calls cost; reviews are reused).
 - ``smoke-report``: the smoke-run comment (metrics vs a baseline) from a results file.
 - ``judge-sample`` / ``judge-agreement``: check the LLM judge against hand labels.
 
@@ -49,7 +50,7 @@ from eval.smoke import (
     smoke_summary,
     write_json,
 )
-from eval.spend import DEFAULT_FIRST_ESTIMATE, MeteredLLM, SpendCap
+from eval.spend import DEFAULT_FIRST_ESTIMATE, MeteredLLM, SpendCap, run_cost
 from secondread.contracts import LLMClient, ReviewPipeline, utcnow
 
 
@@ -161,15 +162,26 @@ def cmd_rescore(args: argparse.Namespace) -> int:
     reports = Path(args.reports)
     if not reports.is_dir():
         raise CLIError(f"no such directory: {reports}")
-    results = asyncio.run(rescore_reports(load_dataset(args.data), reports))
+    llm = make_llm(args.llm)
+    if args.judge and llm is None:
+        raise CLIError("--judge needs --llm module:factory")
+    judge_llm = MeteredLLM(llm) if args.judge and llm is not None else None
+    judge = LLMJudge(judge_llm) if judge_llm is not None else None
+    results = asyncio.run(rescore_reports(load_dataset(args.data), reports, judge=judge))
     if not results.scores:
         raise CLIError(f"no saved reports for known documents in {reports}")
+    if judge_llm is not None:
+        results = results.model_copy(update={"spend_usd": run_cost(judge_llm.usage)})
     _print_results(results)
-    print(
-        "\nRescored offline from saved reports: no judge, so precision and citation "
-        "validity are n/a.",
-        file=sys.stderr,
-    )
+    if judge_llm is None:
+        print(
+            "\nRescored offline from saved reports: no judge, so precision and citation "
+            "validity are n/a.",
+            file=sys.stderr,
+        )
+    if args.out is not None:
+        json_path, md_path = save_results(results, args.out)
+        print(f"\nwrote {json_path} and {md_path}", file=sys.stderr)
     return 0
 
 
@@ -341,6 +353,11 @@ def build_parser() -> argparse.ArgumentParser:
         "rescore", help="score a past run's saved reports again, offline and free"
     )
     rescore.add_argument("reports", type=Path, help="a results/<stamp>-reports directory")
+    rescore.add_argument("--llm", default=None, help="module:factory returning an LLMClient")
+    rescore.add_argument(
+        "--judge", action="store_true", help="judge the saved reports again (needs --llm; costs)"
+    )
+    rescore.add_argument("--out", type=Path, default=None, help="save the results here")
     rescore.set_defaults(func=cmd_rescore)
     smoke = sub.add_parser(
         "smoke-report", help="markdown summary of a smoke run, compared with a baseline"

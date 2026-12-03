@@ -848,3 +848,12 @@ async def test_auto_profile_uses_opinion_variant(profile: Profile) -> None:
     )
     await DevilsAdvocateAgent().run(ctx)
     assert "AGAINST the author's thesis" in llm.calls[0].messages[0].content
+
+
+async def test_model_tier_is_configurable() -> None:
+    llm, search, fetcher = _fakes()
+    ctx = make_context(OPINION_DOC, ledger=sample_ledger(), llm=llm, search=search, fetcher=fetcher)
+    result = await DevilsAdvocateAgent(model_tier=ModelTier.MID).run(ctx)
+    assert result.error is None
+    assert llm.calls
+    assert {c.model_tier for c in llm.calls} == {ModelTier.MID}
