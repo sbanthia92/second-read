@@ -546,17 +546,26 @@ that ChatGPT and claude.ai on the web can use Second Read.
 
 ## Known limits
 
-- **Run-to-run variance.** Search results and model judgments vary, so two runs
-  on one draft can reach different verdicts.
+- **Run-to-run variance.** Two runs on one draft agree on about 90% of the
+  fact-check verdicts they share (109 of 121 matched claims across three pairs
+  of smoke-set runs, December 2026), and each pair also had 4-12 claims that
+  only one run extracted. Measured on fixed claims (`python -m eval variance`),
+  the verdict step itself is steady: the same judge input gave the same verdict
+  46 of 46 times; rerunning research on the same retrieved pages changed 2 of
+  46 verdicts, and live search changed the same 2 and no others. So the largest
+  source is which claims the extractor pulls out, then the model's research
+  steps; search adds almost nothing. `SECONDREAD_EXTRACTION_CACHE` (off by
+  default; it stores claims on disk) makes a re-review of identical text start
+  from the same claims. Its effect on two-run agreement has not been measured.
 - **Citation fit.** A retrieved excerpt can be relevant without supporting the
-  finding it is attached to.
+  finding it is attached to (0.72-0.77 judged supportive on the smoke set).
 - **Unsupported claims.** Specific statistics and quotations that no source
   backs are caught less often than contradicted ones.
 - **Sources.** Web pages only; PDFs are not read.
 - **Originality.** A heuristic; famous quotations recognised from memory are
   missed.
-- **Latency and cost.** About two minutes, roughly 145,000 tokens and $0.66 in
-  model tokens for a 700-word article, plus about 26 searches.
+- **Latency and cost.** About two minutes, roughly 170,000 tokens and $0.55 in
+  model tokens for a 500-700-word article, plus about 30 searches.
 
 `ROADMAP.md` ranks the work to address these.
 

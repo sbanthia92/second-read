@@ -163,6 +163,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_DEEP_BY_LENGTH` | `on` to cap deep research at one claim per 150 words (default `off`) |
 | `SECONDREAD_MEMORY_FIRST` | `on` to skip deep research for claims the model is confident are true (default `off`) |
 | `SECONDREAD_CITATION_CHECK` | `on` to re-check every cited excerpt with an extra model call (default `off`) |
+| `SECONDREAD_EXTRACTION_CACHE` | A directory: re-reviews of identical text reuse the same claims (default off; stores claims on disk) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |
@@ -181,8 +182,12 @@ receives no data.
     their terms.
   - Web pages named in search results are fetched directly from your machine.
     The fetcher refuses private and local network addresses.
-- **Storage and retention.** Nothing is stored after the review finishes. The
-  report is returned to your client and is not kept by Second Read. Logs go to
+- **Storage and retention.** Nothing is stored after the review finishes,
+  unless you set `SECONDREAD_EXTRACTION_CACHE`: then the claims extracted from
+  each document (sentences quoted from it) are kept in that directory, readable
+  only by you, so a re-review of the same text reuses them. Delete the
+  directory to remove them. The report is returned to your client and is not
+  kept by Second Read. Logs go to
   your terminal and never contain keys or document text.
 - **Sharing.** Nothing is shared with anyone else. The only third parties are
   the model and search providers above, which you choose by supplying their keys.

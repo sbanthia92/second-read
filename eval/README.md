@@ -817,3 +817,22 @@ Seeded as true (must hold):
 - "within a tolerance of 10% by default" (<https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/>)
 - "the default policy adds at most 4 pods or 100% of the current replicas every 15 seconds" (<https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/>)
 - "the CPU initialization period, which is 5 minutes by default" (<https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/>)
+
+## Run-to-run variance
+
+```sh
+uv run python -m eval agreement eval/results/<A>-reports eval/results/<B>-reports   # free
+uv run python -m eval variance eval/results/<stamp>-reports                          # costs ~$5
+```
+
+`agreement` matches the fact-checked claims of two saved runs by span overlap
+and reports how often their verdicts agree, plus how many claims only one run
+extracted. `variance` holds one saved run's claims fixed and runs the
+fact-checker again three ways: the same judge input sent twice, research with
+search and pages replayed from a first pass, and research with live search. It
+prints per-document progress, so keep the machine awake while it runs.
+
+December 2026, smoke set: two runs agreed on 109 of 121 matched verdicts (90%),
+with 4-12 claims per pair extracted by only one run. On fixed claims: judge
+46/46, replayed research 44/46, live search 44/46 (the same two claims). The
+main cause is extraction.
