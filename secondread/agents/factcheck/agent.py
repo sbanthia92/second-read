@@ -25,7 +25,7 @@ from secondread.agents.factcheck.research import (
     ClaimResearch,
     estimate_tokens,
 )
-from secondread.agents.factcheck.schemas import DebateReply
+from secondread.agents.factcheck.schemas import DebateReply, TriageReply
 from secondread.agents.factcheck.sources import Source, has_checkable_detail
 from secondread.contracts import (
     AgentName,
@@ -50,6 +50,7 @@ DEFAULT_MAX_CLAIMS = 20
 DEFAULT_DEEP_CLAIMS = 5
 DEFAULT_CONCURRENCY = 3
 _OUT_DEBATE = 600
+_OUT_TRIAGE_PER_CLAIM = 40
 
 
 def _describe(exc: BaseException) -> str:
@@ -67,10 +68,12 @@ class FactCheckAgent:
         max_claims: int = DEFAULT_MAX_CLAIMS,
         default_deep_claims: int = DEFAULT_DEEP_CLAIMS,
         concurrency: int = DEFAULT_CONCURRENCY,
+        memory_first: bool = False,
     ) -> None:
         self.max_claims = max_claims
         self.default_deep_claims = default_deep_claims
         self.concurrency = max(1, concurrency)
+        self.memory_first = memory_first
 
     @property
     def name(self) -> str:
@@ -106,6 +109,12 @@ class FactCheckAgent:
         skipped: list[Claim] = []
         for index, claim in enumerate(claims):
             (selected if index < self.max_claims or claim.id in deep_ids else skipped).append(claim)
+        triage_usage = Usage()
+        if self.memory_first and deep_ids:
+            settled, triage_usage = await self._triage(
+                ctx, [c for c in selected if c.id in deep_ids]
+            )
+            deep_ids -= settled
 
         semaphore = asyncio.Semaphore(self.concurrency)
         started = 0
@@ -160,7 +169,7 @@ class FactCheckAgent:
 
         updates: list[LedgerUpdate] = []
         findings = []
-        usage = Usage()
+        usage = triage_usage
         errors: list[str] = []
         for outcome in outcomes:
             updates.extend(outcome.updates)
@@ -184,6 +193,36 @@ class FactCheckAgent:
             )
         return AgentResult(
             agent=self.name, findings=findings, ledger_updates=updates, usage=usage, error=error
+        )
+
+    async def _triage(self, ctx: ReviewContext, claims: list[Claim]) -> tuple[set[str], Usage]:
+        """IDs of claims the model is confident are well-known true facts.
+
+        Those lose deep research (they still get one round). Any failure, or an
+        unknown ID in the reply, demotes nothing.
+        """
+        if not claims:
+            return set(), Usage()
+        messages = prompts.triage_messages(claims)
+        max_tokens = 200 + _OUT_TRIAGE_PER_CLAIM * len(claims)
+        try:
+            ctx.meter.require_tokens(estimate_tokens(messages, max_tokens))
+            response = await ctx.llm.complete(
+                messages,
+                schema=TriageReply,
+                model_tier=ModelTier.MID,
+                tag=prompts.TAG_TRIAGE,
+                max_tokens=max_tokens,
+            )
+        except SecondReadError:
+            return set(), Usage()
+        ctx.meter.charge(response.usage)
+        reply = response.parsed
+        if not isinstance(reply, TriageReply):
+            return set(), response.usage
+        known = {c.id for c in claims}
+        return {i.claim_id for i in reply.claims if i.settled and i.claim_id in known}, (
+            response.usage
         )
 
     # -- Rechecker ---------------------------------------------------------

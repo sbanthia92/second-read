@@ -122,3 +122,17 @@ class DebateReply(BaseModel):
     argument: str
     concedes: bool = False
     evidence_urls: list[str] = Field(default_factory=list)
+
+
+class TriageItem(BaseModel):
+    """One claim's triage: can it be settled from general knowledge?"""
+
+    claim_id: str
+    settled: bool = False
+    """True only for a well-known fact the model is confident is true as written."""
+
+
+class TriageReply(BaseModel):
+    """Reply to ``factcheck.triage``: which claims need deep research."""
+
+    claims: list[TriageItem] = Field(default_factory=list)

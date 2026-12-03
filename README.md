@@ -47,10 +47,11 @@ The Anthropic key is pay-as-you-go: reviews fail with a clear message if the
 account has no credit. Keep keys out of chats and out of version control; put
 them in the MCP client's `env` block or in a `.env` file as shown below.
 
-A review of a 700-word article takes about two minutes and uses roughly
-145,000 tokens on your model key plus about 26 searches. One measured review
-of a 745-word article cost $0.66 in model tokens at Anthropic's list prices
-(checked December 2026); search is billed separately on your Tavily plan.
+A review of a 500-700-word article takes about two minutes and uses roughly
+170,000 tokens on your model key plus about 30 searches. On the evaluation's
+smoke set (three ~500-word drafts, December 2026) a review cost about $0.55 in
+model tokens at Anthropic's list prices, down from $0.75 before prompt caching
+and a Sonnet devil's advocate; search is billed separately on your Tavily plan.
 Every report's footer shows that review's model cost.
 
 ## Install: Claude Code
@@ -160,6 +161,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_ASSESS_EFFORT` | Thinking effort for judging sources: `low`, `medium` (default) or `high` |
 | `SECONDREAD_DEVILS_ADVOCATE_TIER` | Model tier for the devil's advocate: `mid` (default, Sonnet) or `strong` (Opus) |
 | `SECONDREAD_DEEP_BY_LENGTH` | `on` to cap deep research at one claim per 150 words (default `off`) |
+| `SECONDREAD_MEMORY_FIRST` | `on` to skip deep research for claims the model is confident are true (default `off`) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |

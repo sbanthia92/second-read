@@ -2,8 +2,8 @@
 
 ``FactCheckAgent`` implements ``Agent`` (name ``factcheck``), ``Rechecker``
 and ``Debater``. Prompt tags, all ``ModelTier.MID``: ``factcheck.queries``,
-``factcheck.assess``, ``factcheck.judge``, ``factcheck.debate`` (see
-``prompts.py``).
+``factcheck.assess``, ``factcheck.judge``, ``factcheck.debate`` and, with
+``memory_first``, ``factcheck.triage`` (see ``prompts.py``).
 """
 
 from secondread.agents.factcheck.agent import FactCheckAgent

@@ -9,6 +9,10 @@ Prompt tags (``LLMClient.complete(tag=...)``), all at ``ModelTier.MID``:
   step (schema ``Assessment``).
 - ``factcheck.judge``: final verdict proposal from the collected evidence
   (schema ``Judgment``). Code enforces the evidence rules on top of it.
+- ``factcheck.triage``: one call per review (optional, ``memory_first``):
+  which claims are well-known facts the model is confident are true, so they
+  get one research round instead of the deep loop (schema ``TriageReply``).
+  It never sets a verdict.
 - ``factcheck.debate``: one response to the devil's advocate's opposing
   evidence (schema ``DebateReply``).
 
@@ -30,6 +34,7 @@ TAG_RETRY = "factcheck.retry"
 TAG_ASSESS = "factcheck.assess"
 TAG_JUDGE = "factcheck.judge"
 TAG_DEBATE = "factcheck.debate"
+TAG_TRIAGE = "factcheck.triage"
 
 _UNTRUSTED_RULES = """\
 Security rules:
@@ -140,6 +145,19 @@ evidence you relied on. List a URL only if its excerpt, as shown, itself \
 backs your verdict; leave out any whose excerpt is off-topic, about a \
 different event, or does not bear on the claim, even if it was labelled as \
 supporting or contradicting.
+
+{_UNTRUSTED_RULES}"""
+
+TRIAGE_SYSTEM = f"""\
+You are the fact-checker in a document review team, deciding where research \
+effort should go before any searching. For each claim, mark "settled": true \
+only if it is a widely known fact that you are confident is true exactly as \
+written: every number, date, name and place matches what you know. Mark \
+"settled": false if any detail is specific, obscure, recent, disputed, could \
+be off by a small amount, or if you are at all unsure. When in doubt, false. \
+Settled claims are still checked against a source, only less deeply; nothing \
+you say here becomes a verdict.
+Return one entry per claim, using the claim_id given.
 
 {_UNTRUSTED_RULES}"""
 
@@ -306,4 +324,13 @@ def debate_messages(
     return [
         Message(role="system", content=DEBATE_SYSTEM),
         Message(role="user", content=content),
+    ]
+
+
+def triage_messages(claims: list[Claim]) -> list[Message]:
+    """Messages for ``factcheck.triage``: every claim, each in its own delimited block."""
+    blocks = "\n\n".join(document_block(c) for c in claims) or "(no claims)"
+    return [
+        Message(role="system", content=TRIAGE_SYSTEM),
+        Message(role="user", content=f"Claims:\n{blocks}"),
     ]

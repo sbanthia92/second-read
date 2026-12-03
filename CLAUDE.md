@@ -44,8 +44,8 @@ All four checks must pass before committing. CI runs the same.
 
 - **Tests are offline.** Use the fakes in `secondread.testing.fakes`. Tests that
   call real providers are marked `@pytest.mark.live` and skipped by default.
-- **Live runs cost money.** A real review of a ~700-word draft is about $0.66
-  on the Anthropic key plus ~26 searches on Tavily (`--cost-breakdown` shows
+- **Live runs cost money.** A real review of a ~500-700-word draft is about $0.55
+  on the Anthropic key plus ~30 searches on Tavily (`--cost-breakdown` shows
   where it goes); eval runs cost much more. Ask before running either.
 - **Never log, print or commit API keys.** Keys come from the environment or a
   gitignored `.env`. Adapters keep keys out of `repr` and error messages.
