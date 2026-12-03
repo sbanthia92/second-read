@@ -83,6 +83,8 @@ MAX_COUNTER_EVIDENCE = 3
 SEARCH_K = 5
 MAX_NOTE_CHARS = 500
 SINGLE_SOURCE_MIN_CONFIDENCE = 0.75
+NO_CORRECTION = "Correct this to match the cited sources."
+"""Suggestion on a factual error when no correction could be taken from the evidence."""
 """Judge confidence needed to verify a claim on one reputable source."""
 SINGLE_SOURCE_MAX_CONFIDENCE = 0.7
 """Confidence recorded for a claim verified on one reputable source."""
@@ -911,7 +913,7 @@ class ClaimResearch:
                     span=self.claim.span,
                     message=_clip(f"Retrieved evidence contradicts this claim. {note}"),
                     evidence=evidence,
-                    suggestion=_clip(correction) if correction else None,
+                    suggestion=_clip(correction) if correction else NO_CORRECTION,
                     claim_ids=[self.claim.id],
                 )
             )

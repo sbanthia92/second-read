@@ -263,8 +263,11 @@ settling a wrong vote count or attendance. (2) The judge marks a disputed
 figure that changes over time (a forecast, probability, standing or running
 total) as time-sensitive; such a claim is "could not verify", not "wrong",
 because the source may predate the draft. (3) A suggested correction is kept
-only if a cited excerpt states its new numbers and names; otherwise the
-finding says what is wrong without suggesting a value. Why: a 400-word news
+only if a cited excerpt states every new number in it; otherwise the finding
+asks the author to correct the claim from the cited sources without
+suggesting a value. Names are not compared: an earlier version also required
+new names, and dropped a correct fix whose wording ("PostgreSQL's") did not
+match the excerpt. Why: a 400-word news
 article with 8 planted errors (December 2026) showed all three failures, plus
 two errors in a heading and a venue that were never extracted. Asking the
 extractor model for those in its prompt was not enough, so a code scan
