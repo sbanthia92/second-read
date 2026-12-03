@@ -157,6 +157,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `ANTHROPIC_API_KEY` | Anthropic model key |
 | `TAVILY_API_KEY` | Web search key |
 | `SECONDREAD_MODEL_CHEAP`, `_MID`, `_STRONG` | Override the model used for each tier |
+| `SECONDREAD_ASSESS_EFFORT` | Thinking effort for judging sources: `low`, `medium` (default) or `high` |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |

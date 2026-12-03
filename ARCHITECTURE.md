@@ -359,6 +359,7 @@ search), wrong facts 12/14, false alarms 2/13, citation support 112/146 (0.77).
 | Change | Setting | Model $/doc | Wrong facts | False alarms | Citation support | Kept |
 |---|---|---|---|---|---|---|
 | Prompt caching | `SECONDREAD_PROMPT_CACHE` | $0.653 (-13%) | 14/14 | 1/13 | 130/172 (0.76) | yes, on by default |
+| Low effort for assessing evidence | `SECONDREAD_ASSESS_EFFORT=low` | $0.601 (-8% vs caching) | 12/14 | 0/13 | 134/158 (0.85) | no |
 
 *Prompt caching.* The system prompt (instructions plus the tool schema, which
 renders before it) carries a cache breakpoint, so the many fact-check and
@@ -368,6 +369,15 @@ input tokens were cache reads and 15,000 cache writes, against 217,000
 uncached. Caching does not change what the model sees, so the quality
 differences above are run-to-run noise. Cost: a 25% surcharge on each cache
 write, paid back by the second call with the same prompt within five minutes.
+
+*Low effort for assessing evidence* (measured against main with caching:
+$0.653, 14/14, 1/13, 0.76). `factcheck.assess` and `devils_advocate.assess`
+ran at `low` instead of `medium`. Model cost fell 8%, but all of it came from
+the devil's advocate ($0.128 to $0.077 per document); the fact-checker's
+assessment cost did not move ($0.221 to $0.227), and wrong facts caught fell by
+two, past the one-fact limit. Dropped; the setting stays (default `medium`).
+Extraction already runs on Haiku without thinking, so there was no "no thinking
+for extraction" change to make.
 
 ### Product shape
 

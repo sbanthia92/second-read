@@ -16,6 +16,9 @@ breakpoint. Tools render before the system prompt, so the tool schema and the
 instructions (the same for every call with a given tag) are cached together,
 and later calls within five minutes read them at a tenth of the input price.
 Only document and retrieved text, which change per call, are billed in full.
+
+``tag_effort`` overrides the tier's effort for given prompt tags (for example
+``{"factcheck.assess": "low"}``).
 """
 
 from __future__ import annotations
@@ -100,6 +103,7 @@ class AnthropicLLM:
         effort: Mapping[ModelTier | str, str] | None = None,
         thinking_headroom: int = ANTHROPIC_THINKING_HEADROOM,
         cache_prompts: bool = False,
+        tag_effort: Mapping[str, str] | None = None,
         base_url: str | None = None,
         http_client: httpx2.AsyncClient | None = None,
     ) -> None:
@@ -113,6 +117,7 @@ class AnthropicLLM:
         self.effort = resolve_models(DEFAULT_ANTHROPIC_EFFORT, effort)
         self.thinking_headroom = thinking_headroom
         self.cache_prompts = cache_prompts
+        self.tag_effort = dict(tag_effort or {})
         self._client = anthropic.AsyncAnthropic(
             api_key=api_key,
             base_url=base_url,
@@ -154,7 +159,7 @@ class AnthropicLLM:
             "max_tokens": (max_tokens or self.default_max_tokens)
             + (self.thinking_headroom if thinks else 0),
         }
-        tier_effort = self.effort.get(ModelTier(model_tier))
+        tier_effort = self.tag_effort.get(tag) or self.effort.get(ModelTier(model_tier))
         if thinks and tier_effort:
             kwargs["output_config"] = {"effort": tier_effort}
         if schema is not None:
