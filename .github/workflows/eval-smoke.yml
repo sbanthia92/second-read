@@ -1,0 +1,90 @@
+# Live eval smoke run: 3 documents x 1 repeat, the full pipeline and the
+# single-prompt baseline, judged, capped at $10. Starts when a PR from a branch
+# in this repository is labelled `eval` (remove and re-add the label to run it
+# again), or by hand. Advisory only: it never fails the PR.
+name: Eval smoke
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: eval-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    # Forked PRs cannot read secrets, so they skip the run.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'eval' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RESULTS: eval-smoke-results
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Python
+        run: uv python install
+      - name: Install
+        run: uv sync --locked --managed-python
+
+      - name: Run the smoke set
+        id: run
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: >-
+          uv run python -m eval run
+          -p baseline -p full=eval.live:full
+          --llm eval.live:make_llm --judge
+          --docs @eval/smoke.txt
+          --max-cost 10
+          --concurrency 3 --timeout 900
+          --out "$RESULTS"
+
+      - name: Build the summary
+        if: always()
+        run: |
+          json=$(find "$RESULTS" -maxdepth 1 -name '*.json' 2>/dev/null | sort | tail -n 1)
+          if [ -n "$json" ]; then
+            uv run python -m eval smoke-report "$json" --run-url "$RUN_URL" > comment.md
+          else
+            printf '<!-- second-read-eval-smoke -->\n### Eval smoke run\n\nThe run produced no results ([logs](%s)).\n' "$RUN_URL" > comment.md
+          fi
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update the PR comment
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- second-read-eval-smoke -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@comment.md > /dev/null
+          fi
+
+      - name: Upload results and saved reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-smoke-results
+          path: eval-smoke-results/
+          if-no-files-found: ignore
+          retention-days: 30

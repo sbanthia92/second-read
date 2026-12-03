@@ -389,6 +389,16 @@ also seeds multi-part claims and claims whose top search results are secondary
 sources, where research loops should matter most. Cost: runs spend real money,
 so it runs by hand, not on every push.
 
+**A live smoke run on demand, capped in dollars.**
+Labelling a PR `eval` runs three hard documents once each through the full
+pipeline and the single-prompt baseline, judged, and posts the numbers next to
+the last run on `main`. The harness stops before a document would push spend
+past $10, and the workflow has a 30-minute timeout. Why: a prompt or agent
+change can lower quality without anyone noticing, and the full set (40 x 3) is
+far too expensive per push. Cost: three documents catch large regressions only;
+differences of one or two items are noise, so the run is advisory, not a
+required check.
+
 ## Planned: hosted service
 
 Not built. This is the design the roadmap item "Remote MCP server" refers to, so

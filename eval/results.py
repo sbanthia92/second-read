@@ -154,6 +154,12 @@ class EvalResults(BaseModel):
     scores: list[DocScore] = Field(default_factory=list)
     aborted: str | None = None
     """Why the run stopped early (e.g. the provider rejected the key), if it did."""
+    partial: bool = False
+    """True when runs were skipped because the next one would cross the spend cap."""
+    spend_usd: float | None = None
+    """Dollars spent (model, estimated search, judge) when a spend cap was set."""
+    max_cost_usd: float | None = None
+    """The spend cap, if one was set."""
 
     def missed(self) -> dict[str, list[str]]:
         """Pipeline → ``doc:defect (type)`` for every seeded defect a run missed."""
@@ -322,4 +328,11 @@ def render_table(results: EvalResults) -> str:
     if results.aborted:
         done = len(results.scores)
         caption += f" INCOMPLETE: stopped early after {done} run(s) ({results.aborted})."
+    if results.spend_usd is not None:
+        caption += f" Spent ${results.spend_usd:.2f}"
+        if results.max_cost_usd is not None:
+            caption += f" of a ${results.max_cost_usd:.2f} cap"
+        caption += "."
+    if results.partial:
+        caption += " PARTIAL: later runs were skipped to stay under the spend cap."
     return "\n".join([caption, "", line(header), sep, *(line(r) for r in rows)])

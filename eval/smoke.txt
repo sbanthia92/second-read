@@ -1,0 +1,5 @@
+# The live smoke set: three hard documents (answers need a source), both profiles.
+# Used by .github/workflows/eval-smoke.yml and `python -m eval run --docs @eval/smoke.txt`.
+35-postgres-18-upgrade  # opinion (tech), 5 planted wrong facts
+37-metlife-final  # opinion (football), 5 planted wrong facts
+39-logical-replication-reporting  # design_doc, 4 planted wrong facts
