@@ -381,30 +381,16 @@ def contested_numbers(
     return any(disputed & _numbers(ev.excerpt) for ev in supporting)
 
 
-_NAME = re.compile(r"\b[A-Z][a-zA-Z'\u2019-]+")
-
-
-def _details(text: str) -> set[str]:
-    """Numbers and capitalised words: the specifics a correction can introduce."""
-    names = {m.group(0).casefold() for m in _NAME.finditer(text)}
-    return _numbers(text) | names
-
-
 def correction_backed(correction: str, claim_text: str, evidence: list[Evidence]) -> bool:
-    """True if every new specific in ``correction`` appears in one cited excerpt.
+    """True if every new number in ``correction`` appears in one cited excerpt.
 
-    New specifics are numbers and capitalised names that ``claim_text`` (the
-    claim and the passage around it) does not contain. A correction that
-    introduces none (a rewording) is backed. One whose new value no cited
-    excerpt states was not read from the evidence.
+    New numbers are those ``claim_text`` (the claim and the passage around it)
+    does not contain. A correction that introduces none is backed. Only
+    numbers are checked: names and wording vary too much between a
+    correction and its source ("PostgreSQL's", "the docs") to compare
+    reliably, and a wrong number is the error a correction must not invent.
     """
-    sentence_start = {w.split()[0].casefold() for w in [correction] if w.split()}
-    new = _details(correction) - _details(claim_text) - sentence_start
+    new = _numbers(correction) - _numbers(claim_text)
     if not new:
         return True
-    for ev in evidence:
-        text = ev.excerpt + " " + ev.title
-        found = _details(text) | {w.casefold() for w in _WORD.findall(text)}
-        if new <= found:
-            return True
-    return False
+    return any(new <= _numbers(ev.excerpt + " " + ev.title) for ev in evidence)
