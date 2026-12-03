@@ -13,7 +13,10 @@ uv run python -m eval rescore eval/results/<stamp>-reports   # free: score saved
 
 `rescore` reads the reports a past run saved (`<stamp>-reports/`) and scores them
 again with the current rules, offline and for free. There is no judge, so
-precision and citation validity show `n/a`.
+precision and citation validity show `n/a`. Add `--llm eval.live:make_llm
+--judge --out eval/results/<dir>` to judge the saved reports again: the judge's
+calls cost money, the reviews are not rerun, and timings are not known. Each
+judge call gives up after five minutes and records no decision.
 
 `run` prints a markdown table (one row per metric, one column per pipeline,
 mean ± stdev across repeats) and writes `eval/results/<stamp>.json` and `.md`
