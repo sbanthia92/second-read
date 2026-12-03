@@ -211,7 +211,8 @@ def test_profile_agents_match_design():
     assert AgentName.ORIGINALITY in PROFILE_AGENTS[Profile.OPINION]
     assert AgentName.STRUCTURE not in PROFILE_AGENTS[Profile.OPINION]
     assert AgentName.STRUCTURE in PROFILE_AGENTS[Profile.DESIGN_DOC]
-    assert AgentName.ORIGINALITY not in PROFILE_AGENTS[Profile.DESIGN_DOC]
+    # Design docs run originality for the well-known-line check (no web search).
+    assert AgentName.ORIGINALITY in PROFILE_AGENTS[Profile.DESIGN_DOC]
     assert Profile.AUTO not in PROFILE_AGENTS
 
 

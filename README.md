@@ -11,7 +11,8 @@ report:
 - **The strongest counter-case.** A devil's advocate builds the best argument
   against your piece from sources it retrieves.
 - **Copy edits.** Grammar and clarity fixes that keep your voice.
-- **Originality notes.** Sentences that closely match text found online.
+- **Originality notes.** Sentences that closely match text found online, and
+  well-known lines used without credit.
 
 It runs as an [MCP](https://modelcontextprotocol.io) server with one tool,
 `review_document`, so you can ask for a review from Claude Code or Claude
@@ -253,7 +254,8 @@ Getting the most from it:
 - Open the cited source before acting on a "factual error". The report links
   the page and quotes the passage it relied on.
 - Search results change, so two runs on the same draft can differ slightly.
-- The originality check is a heuristic: it flags close matches found online.
+- The originality check is a heuristic: it flags close matches found online
+  and lines a model recognises as famous, which it can misattribute.
 - Sources are web pages; PDFs are not read.
 
 ## How it works
@@ -264,8 +266,9 @@ An orchestrator runs specialist agents and settles their disagreements:
    claims and checkable facts.
 2. In parallel: a **fact-checker** researches each fact in a bounded loop
    (search, fetch, read, assess; at most three rounds per claim); a **devil's
-   advocate** gathers counter-evidence; a **copy editor**; for articles, an
-   **originality checker**; and, for design docs, a **structure reviewer**.
+   advocate** gathers counter-evidence; a **copy editor**; an **originality
+   checker** (web search for articles, plus a model check for famous lines);
+   and, for design docs, a **structure reviewer**.
 3. A reaction round: a verified fact the devil's advocate disputes is
    re-checked, and the two argue once over the most important disagreements.
 4. Fixed rules settle what is left (for example, a grammar fix on a sentence

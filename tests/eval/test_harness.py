@@ -308,7 +308,7 @@ async def test_fake_agent_pipeline_degrades_on_raising_agent() -> None:
 def test_oracle_agents_follow_profile_and_assembly_rules() -> None:
     design = next(d for d in DATASET if d.profile is Profile.DESIGN_DOC)
     names = [a.name for a in oracle_agents(design)]
-    assert AgentName.ORIGINALITY not in names and AgentName.STRUCTURE in names
+    assert AgentName.ORIGINALITY in names and AgentName.STRUCTURE in names
     opinion = next(d for d in DATASET if d.profile is Profile.OPINION)
     names = [a.name for a in oracle_agents(opinion)]
     assert AgentName.STRUCTURE not in names and AgentName.ORIGINALITY in names

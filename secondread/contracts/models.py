@@ -542,6 +542,7 @@ PROFILE_AGENTS: dict[Profile, tuple[AgentName, ...]] = {
         AgentName.DEVILS_ADVOCATE,
         AgentName.STRUCTURE,
         AgentName.COPYEDIT,
+        AgentName.ORIGINALITY,
     ),
 }
 """Agents each concrete profile may run (from the design doc)."""

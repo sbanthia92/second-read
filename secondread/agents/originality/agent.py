@@ -15,15 +15,23 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
-from secondread.agents.originality.sentences import Sentence, sample_sentences
+from secondread.agents.originality.quotes import (
+    MAX_SENTENCES,
+    TAG_QUOTES,
+    QuoteReply,
+    build_messages,
+    findings_from,
+)
+from secondread.agents.originality.sentences import Sentence, sample_sentences, split_sentences
 from secondread.agents.originality.similarity import Match, same_url, similarity
-from secondread.contracts.errors import BudgetExceeded, FetchError, ProviderError
-from secondread.contracts.interfaces import ReviewContext, SearchResult
+from secondread.contracts.errors import BudgetExceeded, FetchError, ProviderError, SecondReadError
+from secondread.contracts.interfaces import ModelTier, ReviewContext, SearchResult
 from secondread.contracts.models import (
     AgentName,
     AgentResult,
     Evidence,
     Finding,
+    Profile,
     ProgressEvent,
     ProgressStep,
     Severity,
@@ -66,6 +74,7 @@ class _Run:
     own_skipped: int = 0
     fetch_failed: int = 0
     error: str | None = None
+    quote_error: str | None = None
 
 
 def build_query(sentence: Sentence) -> str:
@@ -96,6 +105,8 @@ class OriginalityAgent:
         results_per_query: int = DEFAULT_RESULTS_PER_QUERY,
         fetch_pages: bool = True,
         fetch_floor: float | None = None,
+        recognise_quotes: bool = False,
+        quote_tier: ModelTier = ModelTier.MID,
     ) -> None:
         if sample_size < 0 or results_per_query <= 0:
             raise ValueError("sample_size must be >= 0 and results_per_query > 0")
@@ -108,6 +119,8 @@ class OriginalityAgent:
         self.results_per_query = results_per_query
         self.fetch_pages = fetch_pages
         self.fetch_floor = fetch_floor
+        self.recognise_quotes = recognise_quotes
+        self.quote_tier = quote_tier
 
     @property
     def name(self) -> str:
@@ -125,8 +138,13 @@ class OriginalityAgent:
         return candidates[: min(wanted, ctx.meter.searches_left())], wanted
 
     async def run(self, ctx: ReviewContext) -> AgentResult:
-        """Sample, search and compare; return heuristic findings."""
-        sample, wanted = self.sample(ctx)
+        """Sample, search and compare; then recognise well-known lines (if on).
+
+        The web search runs for opinion pieces only; the quote check (when
+        ``recognise_quotes`` is set) runs for every profile.
+        """
+        web = ctx.profile is not Profile.DESIGN_DOC
+        sample, wanted = self.sample(ctx) if web else ([], 0)
         state = _Run()
         if wanted and not sample:
             state.error = "originality check skipped: search budget exhausted"
@@ -139,6 +157,8 @@ class OriginalityAgent:
             )
             if not await self._check(ctx, sentence, state):
                 break
+        if self.recognise_quotes:
+            await self._recognise(ctx, state)
         notes = self._notes(state, wanted)
         self._emit(ctx, f"Originality: {len(state.findings)} possible match(es)", 100.0)
         log.info(
@@ -257,6 +277,48 @@ class OriginalityAgent:
             heuristic=True,
         )
 
+    async def _recognise(self, ctx: ReviewContext, state: _Run) -> None:
+        """Ask the model for well-known lines; add the findings code accepts."""
+        sentences = split_sentences(ctx.document.text)[:MAX_SENTENCES]
+        if not sentences:
+            return
+        messages = build_messages([text for _, text in sentences])
+        try:
+            ctx.meter.require_tokens(sum(len(m.content) for m in messages) // 4 + 600)
+            response = await ctx.llm.complete(
+                messages,
+                schema=QuoteReply,
+                model_tier=self.quote_tier,
+                tag=TAG_QUOTES,
+                max_tokens=600,
+            )
+        except SecondReadError as exc:
+            state.quote_error = type(exc).__name__
+            return
+        ctx.meter.charge(response.usage)
+        state.usage = state.usage + response.usage
+        if not isinstance(response.parsed, QuoteReply):
+            return
+        for finding in findings_from(response.parsed, sentences, agent=self.name):
+            web_hit = next(
+                (
+                    f
+                    for f in state.findings
+                    if f.span is not None
+                    and finding.span is not None
+                    and f.span.overlaps(finding.span)
+                ),
+                None,
+            )
+            if web_hit is None:
+                state.findings.append(finding)
+                continue
+            source = finding.message.split("(", 1)[1].split(")", 1)[0]
+            index = state.findings.index(web_hit)
+            state.findings[index] = web_hit.model_copy(
+                update={"message": f"{web_hit.message} The model also recognises it as {source}."}
+            )
+
     def _notes(self, state: _Run, wanted: int) -> list[str]:
         notes: list[str] = []
         unchecked = wanted - state.checked
@@ -266,6 +328,8 @@ class OriginalityAgent:
             notes.append(f"{state.own_skipped} result(s) from the document's own URL ignored")
         if state.fetch_failed:
             notes.append(f"{state.fetch_failed} page(s) could not be fetched")
+        if state.quote_error:
+            notes.append("the well-known-line check could not run")
         return notes
 
     def _emit(self, ctx: ReviewContext, message: str, percent: float) -> None:
