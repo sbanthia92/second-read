@@ -87,9 +87,10 @@ remote server under "Later: hosted version".
 
 ## Evaluation
 
-16. **A fuller evaluation.** Run all 40 seeded documents, three times each,
-    against the single-prompt baseline, and publish the results table in the
-    README.
+16. **A fuller evaluation.** Documents 31-40 (the hard set), Second Read
+    against the single-prompt baseline, three runs: the first judged, the
+    other two scored in code only (about $37). Publish catch rates and false
+    alarms with 95% intervals in the README.
 
 ## Shipped
 

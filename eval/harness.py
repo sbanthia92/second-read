@@ -101,8 +101,16 @@ async def run_eval(
     checkpoint: Path | None = None,
     reports_dir: Path | None = None,
     spend: SpendCap | None = None,
+    judge_repeats: int | None = None,
+    first_repeat: int = 0,
 ) -> EvalResults:
     """Run every pipeline ``repeats`` times over ``dataset`` and collect scores.
+
+    ``judge_repeats`` limits the judge to the first that many repeats (by repeat
+    number); later repeats are scored in code only, which is all catch rates
+    and false alarms need. ``first_repeat`` numbers this invocation's repeats
+    from that value, so a later run can add repeats to an earlier one (see
+    ``merge_results``).
 
     ``concurrency`` bounds how many (pipeline, document, repeat) runs are in
     flight at once. ``auto_profile`` passes ``Profile.AUTO`` instead of the
@@ -115,6 +123,8 @@ async def run_eval(
     """
     if repeats < 1:
         raise ValueError("repeats must be at least 1")
+    if first_repeat < 0 or (judge_repeats is not None and judge_repeats < 0):
+        raise ValueError("first_repeat and judge_repeats cannot be negative")
     if not pipelines:
         raise ValueError("no pipelines to run")
     gate = asyncio.Semaphore(max(1, concurrency))
@@ -136,7 +146,7 @@ async def run_eval(
                     pipeline,
                     seeded,
                     repeat=r,
-                    judge=judge,
+                    judge=judge if judge_repeats is None or r < judge_repeats else None,
                     time_limit=time_limit,
                     auto_profile=auto_profile,
                     reports_dir=reports_dir,
@@ -158,21 +168,59 @@ async def run_eval(
     jobs = [
         task(name, pipeline, seeded, r)
         for name, pipeline in pipelines.items()
-        for r in range(repeats)
+        for r in range(first_repeat, first_repeat + repeats)
         for seeded in dataset
     ]
     scores = await asyncio.gather(*jobs)
     return EvalResults(
         pipelines=list(pipelines),
         doc_ids=[d.id for d in dataset],
-        repeats=repeats,
-        judged=judge is not None,
+        repeats=first_repeat + repeats,
+        judged=judge is not None and (judge_repeats is None or judge_repeats > first_repeat),
+        judge_repeats=judge_repeats if judge is not None else None,
         # A fatal error is the reason the run stopped, not a result worth scoring.
         scores=[s for s in scores if s is not None and not is_fatal(s.error)],
         aborted=aborted[0] if aborted else None,
         partial=spend is not None and spend.skipped > 0,
         spend_usd=spend.spent if spend is not None else None,
         max_cost_usd=spend.cap if spend is not None else None,
+    )
+
+
+def merge_results(parts: Sequence[EvalResults]) -> EvalResults:
+    """One result set from several invocations that ran different repeats.
+
+    Scores are pooled; the same (pipeline, document, repeat) twice is an error.
+    Spend adds up, and the result is partial or aborted if any part was.
+    """
+    if not parts:
+        raise ValueError("nothing to merge")
+    seen: set[tuple[str, str, int]] = set()
+    scores = []
+    for part in parts:
+        for s in part.scores:
+            key = (s.pipeline, s.doc_id, s.repeat)
+            if key in seen:
+                raise ValueError(f"repeat {s.repeat} of {s.pipeline} on {s.doc_id} is in two parts")
+            seen.add(key)
+            scores.append(s)
+    pipelines = list(dict.fromkeys(p for part in parts for p in part.pipelines))
+    doc_ids = list(dict.fromkeys(d for part in parts for d in part.doc_ids))
+    spends = [part.spend_usd for part in parts if part.spend_usd is not None]
+    judged_repeats = {s.repeat for s in scores if s.judged}
+    return EvalResults(
+        pipelines=pipelines,
+        doc_ids=doc_ids,
+        repeats=max(part.repeats for part in parts),
+        judged=bool(judged_repeats),
+        judge_repeats=(max(judged_repeats) + 1)
+        if judged_repeats and len(judged_repeats) < max(part.repeats for part in parts)
+        else None,
+        started_at=min(part.started_at for part in parts),
+        scores=scores,
+        aborted=next((part.aborted for part in parts if part.aborted), None),
+        partial=any(part.partial for part in parts),
+        spend_usd=sum(spends) if spends else None,
     )
 
 

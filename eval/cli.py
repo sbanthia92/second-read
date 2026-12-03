@@ -12,6 +12,7 @@ Commands:
 - ``variance``: split run-to-run variation into model and search causes on a
   saved run's claims (costs money; live providers from ``.env``).
 - ``agreement``: verdict agreement between two saved runs (free).
+- ``merge``: pool the results of runs that covered different repeats.
 
 Pipelines (``-p``, repeatable) are either built-in names or import specs:
 
@@ -41,7 +42,7 @@ from eval.agreement import agreement, render_agreement, sample_judgements, write
 from eval.baseline import BaselineReviewer
 from eval.dataset import DatasetError, DefectType, SeededDocument, load_dataset
 from eval.fake_pipeline import builtin_pipelines
-from eval.harness import RESULTS_DIR, rescore_reports, run_eval, save_results
+from eval.harness import RESULTS_DIR, merge_results, rescore_reports, run_eval, save_results
 from eval.judge import LLMJudge
 from eval.metrics import DocScore
 from eval.results import EvalResults, render_costs, render_misses
@@ -215,6 +216,24 @@ def cmd_agreement(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_merge(args: argparse.Namespace) -> int:
+    from eval.smoke import load_results
+
+    parts = []
+    for path in args.results:
+        if not Path(path).is_file():
+            raise CLIError(f"no such results file: {path}")
+        parts.append(load_results(Path(path)))
+    try:
+        merged = merge_results(parts)
+    except ValueError as exc:
+        raise CLIError(str(exc)) from None
+    _print_results(merged)
+    json_path, md_path = save_results(merged, args.out)
+    print(f"\nwrote {json_path} and {md_path}", file=sys.stderr)
+    return 0
+
+
 def cmd_rescore(args: argparse.Namespace) -> int:
     reports = Path(args.reports)
     if not reports.is_dir():
@@ -270,6 +289,12 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise CLIError("--judge needs --llm module:factory")
     if args.max_cost is not None and args.max_cost <= 0:
         raise CLIError("--max-cost must be a positive number of dollars")
+    if args.judge_repeats is not None and not args.judge:
+        raise CLIError("--judge-repeats needs --judge")
+    if args.judge_repeats is not None and args.judge_repeats < 1:
+        raise CLIError("--judge-repeats must be at least 1")
+    if args.first_repeat < 0:
+        raise CLIError("--first-repeat cannot be negative")
     pipelines = resolve_pipelines(args.pipeline or ["oracle"], dataset, llm)
     judge_llm = MeteredLLM(llm) if args.judge and llm is not None else None
     judge = LLMJudge(judge_llm) if judge_llm is not None else None
@@ -298,6 +323,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             checkpoint=checkpoint,
             reports_dir=reports_dir,
             spend=spend,
+            judge_repeats=args.judge_repeats,
+            first_repeat=args.first_repeat,
         )
     )
     _print_results(results)
@@ -402,6 +429,20 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="DOLLARS",
         help=f"assumed cost of a pipeline's first document (default {DEFAULT_FIRST_ESTIMATE})",
     )
+    run.add_argument(
+        "--judge-repeats",
+        type=int,
+        default=None,
+        metavar="N",
+        help="judge only repeats numbered below N (catch rates and false alarms need no judge)",
+    )
+    run.add_argument(
+        "--first-repeat",
+        type=int,
+        default=0,
+        metavar="N",
+        help="number this run's repeats from N, to add repeats to an earlier run (see merge)",
+    )
     run.add_argument("--out", type=Path, default=RESULTS_DIR, help="results directory")
     run.add_argument("--no-save", action="store_true", help="do not write result files")
     run.add_argument("-q", "--quiet", action="store_true", help="no per-document progress")
@@ -422,6 +463,10 @@ def build_parser() -> argparse.ArgumentParser:
     variance.add_argument("reports", type=Path, help="a results/<stamp>-reports directory")
     variance.add_argument("--docs", default="", help="document ids or @FILE (default: all)")
     variance.set_defaults(func=cmd_variance)
+    merge = sub.add_parser("merge", help="pool results files that ran different repeats")
+    merge.add_argument("results", nargs="+", type=Path, help="results/<stamp>.json files")
+    merge.add_argument("--out", type=Path, default=RESULTS_DIR, help="results directory")
+    merge.set_defaults(func=cmd_merge)
     agree = sub.add_parser("agreement", help="verdict agreement between two saved runs (free)")
     agree.add_argument("first", type=Path, help="a results/<stamp>-reports directory")
     agree.add_argument("second", type=Path, help="another run's reports directory")
