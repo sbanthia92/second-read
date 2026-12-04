@@ -467,7 +467,11 @@ async def test_supporting_claim_with_a_date_is_fact_checked():
     assert "c_opinion" not in got  # pure argument: left to the devil's advocate
 
 
-def test_extractor_prompt_types_argumentative_facts_as_factual():
+def test_extractor_prompt_keeps_arguments_with_facts_as_arguments():
+    # An arguing sentence stays "supporting" so the devil's advocate argues
+    # against it; the fact-checker still checks it when it has a checkable
+    # detail (see has_checkable_detail and the agent's claim selection).
     from secondread.agents.extractor.prompts import SYSTEM_PROMPT
 
-    assert 'Classify a sentence as "supporting" only when it' in SYSTEM_PROMPT
+    assert 'A sentence that argues for a point is "supporting"' in SYSTEM_PROMPT
+    assert "the facts in it are still checked" in SYSTEM_PROMPT

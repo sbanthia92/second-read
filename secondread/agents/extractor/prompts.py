@@ -77,11 +77,13 @@ facts the document does not state, and keep every number exactly as written.
   - "supporting": an argumentative claim that backs or elaborates the thesis.
   - "factual": a checkable fact: a number, date, name, attribution, quotation \
 or event.
-  A sentence that argues a point but also states checkable facts ("Spain won \
-Euro 2008 and the 2010 World Cup by passing teams to death") is "factual": the \
-facts in it must be checked. Classify a sentence as "supporting" only when it \
-states no checkable fact. Where something happened (a venue, ground, city or \
-country) is a checkable fact too, even in a sentence that is mostly \
+  A sentence that argues for a point is "supporting" (or the "thesis") even \
+when it also states checkable facts ("Spain won Euro 2008 and the 2010 World \
+Cup by passing teams to death"): the facts in it are still checked, and the \
+argument also gets a counter-case. Classify a sentence as "factual" when it \
+reports something without arguing for a conclusion. Where something happened \
+(a venue, ground, city or country) is a checkable fact too, even in a sentence \
+that is mostly \
 description ("another humiliating defeat at Old Trafford").
 - "importance": a number from 0.0 (trivial) to 1.0 (the argument hinges on it).
 
