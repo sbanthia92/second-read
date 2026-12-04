@@ -226,20 +226,22 @@ unsupported finding on one of the 43 marked true facts.
 | True facts confirmed with a source | 0% | 70% |
 | Weak arguments rebutted (of 10) | 5 | 9 |
 | Unsupported claims caught (of 10) | 9 | 7 |
-| Grammar errors caught | 97% | 63% |
-| Borrowed sentences caught | 100% | 57% |
+| Grammar errors caught | 93% | 97% |
+| Borrowed sentences caught | 100% | 86% |
 | Model cost per document | $0.07 | $0.54, plus about 32 searches |
 | Time per document | 27 s | 122 s |
 
 95% intervals: wrong facts caught 27-55% for the single prompt and 74-94% for
 Second Read, which do not overlap; false alarms 8-30% and 0-12%, which overlap
-slightly.
+slightly. The grammar and borrowed-sentence rows are from a later run of
+release 0.1.7, which moved copy edit to Opus and added the famous-line check.
 
 **Reading the result.** Second Read earns its cost on claims that need looking
 up: it caught about twice as many planted wrong facts, called far fewer true
 facts wrong, and every finding names its source so you can check it in one
-click. The single prompt is about ten times cheaper and four times faster, and
-it is better at polish: grammar and borrowed sentences.
+click. It also catches more grammar errors than the single prompt and is
+close on borrowed sentences (6 of 7 against 7 of 7). The single prompt is
+about ten times cheaper and four times faster.
 
 **Limits of this test.** One run of ten documents, so each wrong fact is worth
 about two points and run-to-run variation is not included (two runs agree on
@@ -272,7 +274,8 @@ An orchestrator runs specialist agents and settles their disagreements:
 3. A reaction round: a verified fact the devil's advocate disputes is
    re-checked, and the two argue once over the most important disagreements.
 4. Fixed rules settle what is left (for example, a grammar fix on a sentence
-   flagged as wrong is dropped), findings are ranked, and the report is written.
+   flagged as wrong is kept with a note to fix the fact first), findings are
+   ranked, and the report is written.
 
 `ARCHITECTURE.md` describes how the system is built, the decisions behind it and their trade-offs, the planned hosted service, and the shared types.
 
