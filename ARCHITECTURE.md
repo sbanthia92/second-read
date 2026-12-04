@@ -367,7 +367,8 @@ mid tier (Sonnet), as do the devil's advocate and the structure reviewer.
 Claim extraction and copy edit run on the strong tier (Opus): in the
 10-document evaluation two of six missed wrong facts were never extracted, and
 the copy editor on Haiku caught 63% of planted grammar errors against 97% for a
-single Opus prompt. Each adds about a cent per review. Planning and debate
+single Opus prompt. On Opus the copy editor caught 97% in the 0.1.7 run, and no
+planted wrong fact went unextracted. Each adds about a cent per review. Planning and debate
 rulings stay on Opus; profile classification stays on Haiku. The devil's
 advocate ran on the strong tier until a smoke-set measurement showed Sonnet
 matched it (below). Cost: three model settings to configure, and about $0.04
@@ -377,7 +378,7 @@ more per review than with extraction and copy edit on Haiku.
 Why: sampling, exact-phrase search and similarity scoring are deterministic,
 cheap and reproducible, but they missed well-known lines a model recognises
 from memory (Second Read caught 57% of planted borrowed sentences against 100%
-for a single prompt). One Sonnet call (`originality.quotes`) now lists
+for a single prompt; 86% after this change, in the 0.1.7 run). One Sonnet call (`originality.quotes`) now lists
 sentences that reproduce a well-known line, with author and work; code keeps
 only confident answers that name an author, skips sentences that already
 credit that author, quotes only the draft's own sentence, and labels the
