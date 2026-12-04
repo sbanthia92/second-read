@@ -75,8 +75,8 @@ one against the retrieved evidence and the guardrails before it counts.
 | `secondread/pipeline.py` | `run_review`: the single entry point both front ends call. |
 | `secondread/orchestrator/` | Classification, planning, parallel dispatch, reaction round, conflict rules, report assembly, progress, key-rejection watch. |
 | `secondread/agents/<name>/` | One package per agent: extractor, factcheck, devils_advocate, copyedit, structure, originality. |
-| `secondread/providers/` | Adapters: `llm/` (Anthropic, OpenAI), `search/` (Tavily, Brave, Exa), `fetch/` (HTTP with SSRF protection and text extraction). |
-| `secondread/registry.py` | Real wiring from environment variables. Offers Anthropic and Tavily only. |
+| `secondread/providers/` | Adapters: `llm/` (Anthropic, OpenAI), `search/` (Tavily, Anthropic web search, Brave, Exa), `fetch/` (HTTP with SSRF protection and text extraction). |
+| `secondread/registry.py` | Real wiring from environment variables. Offers Anthropic, with Tavily search or, without a Tavily key, Anthropic web search. |
 | `secondread/report/` | One format-neutral view model, three renderers (markdown, HTML email, plain text). |
 | `secondread/cli/`, `secondread/mcp_local/` | The two entry points. |
 | `secondread/testing/` | Fakes for every protocol and sample data; all tests use these. |
@@ -508,11 +508,21 @@ accept only remote MCP servers. The hosted design is below and on the roadmap.
 Why: exposing `extract_claims` or `find_counterevidence` would hand
 orchestration to the client. Cost: users cannot run one stage alone.
 
-**Anthropic and Tavily only.**
-Why: they are the pair a real review has run through end to end. OpenAI, Brave
-and Exa adapters exist behind the same protocols but are not offered by
-`registry.py` until a real review has run through each. Cost: fewer choices
-today.
+**Anthropic and Tavily, with Anthropic web search as the fallback.**
+Why: Anthropic and Tavily are the pair a real review has run through end to
+end. So that one key is enough to start, search falls back to Anthropic's web
+search tool when no Tavily key is set. Anthropic has no standalone search
+endpoint, so `AnthropicSearch` makes one small cheap-tier call per search with
+the tool capped at one use; it reads the URL, title and date from the result
+block and takes the snippet from the API's citations (up to 150 characters
+copied from the page), since the page content in the result is encrypted.
+Fact-check reads the pages it relies on itself, so it loses little; the
+originality web check, which scores snippets, finds less. Each search is
+billed per search plus that call's tokens, outside the report's model cost.
+The fallback has been checked with live searches but not with a full review or
+the evaluation. OpenAI, Brave and Exa adapters exist behind the same protocols
+but are not offered by `registry.py` until a real review has run through each.
+Cost: fewer choices today, and a weaker originality check without Tavily.
 
 **One report model, three renderers.**
 Why: `ReportView` decides section order, grouping, quoting and link safety

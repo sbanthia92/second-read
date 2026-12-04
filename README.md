@@ -32,17 +32,27 @@ A finding looks like this:
 
 - [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for you).
 - An [Anthropic](https://platform.claude.com) API key: `ANTHROPIC_API_KEY`.
-- A [Tavily](https://tavily.com) search key: `TAVILY_API_KEY`.
+- A [Tavily](https://tavily.com) search key: `TAVILY_API_KEY` (recommended).
+  Without it, Second Read searches with Anthropic's web search tool on your
+  Anthropic key.
 
 ### Getting your keys
 
-You need two keys. Each takes a couple of minutes: sign up, create a key, copy
-it.
+You need an Anthropic key, and a Tavily key is recommended. Each takes a
+couple of minutes: sign up, create a key, copy it.
 
 | Key | Where to get it |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Sign in at <https://platform.claude.com>, add credit under Billing, then create a key under **API keys** (<https://platform.claude.com/settings/keys>) |
-| `TAVILY_API_KEY` | Sign up at <https://app.tavily.com>; the key is shown on the dashboard |
+| `TAVILY_API_KEY` (recommended) | Sign up at <https://app.tavily.com>; the key is shown on the dashboard |
+
+**Without a Tavily key.** Search falls back to Anthropic's web search tool,
+billed per search on your Anthropic account plus a small model call each, and
+not included in the report's model cost. It is the fallback, not the
+recommended setup: it has not been measured in the evaluation, it returns only
+short excerpts (fact-check still reads the pages it relies on, but the
+originality web check finds less), and searches are slower. An organization
+admin can turn web search off in the Claude Console; the review then says so.
 
 The Anthropic key is pay-as-you-go: reviews fail with a clear message if the
 account has no credit. Keep keys out of chats and out of version control; put
@@ -157,7 +167,8 @@ file (the server reads `.env` from its working directory, or the file named by
 | Variable | Purpose |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Anthropic model key |
-| `TAVILY_API_KEY` | Web search key |
+| `TAVILY_API_KEY` | Web search key (recommended; without it, Anthropic web search is used) |
+| `SECONDREAD_SEARCH_PROVIDER` | `tavily` or `anthropic` to choose the search provider when both keys are set |
 | `SECONDREAD_MODEL_CHEAP`, `_MID`, `_STRONG` | Override the model used for each tier |
 | `SECONDREAD_ASSESS_EFFORT` | Thinking effort for judging sources: `low`, `medium` (default) or `high` |
 | `SECONDREAD_DEVILS_ADVOCATE_TIER` | Model tier for the devil's advocate: `mid` (default, Sonnet) or `strong` (Opus) |
@@ -179,8 +190,8 @@ receives no data.
 - **What leaves your machine, and where.**
   - Your document goes to Anthropic, under your key and their terms.
   - Search queries built from your document's claims, and up to eight sentences
-    quoted exactly for the originality check, go to Tavily, under your key and
-    their terms.
+    quoted exactly for the originality check, go to Tavily (or, without a
+    Tavily key, to Anthropic's web search), under your key and their terms.
   - Web pages named in search results are fetched directly from your machine.
     The fetcher refuses private and local network addresses.
 - **Storage and retention.** Nothing is stored after the review finishes,

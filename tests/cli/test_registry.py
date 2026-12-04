@@ -18,7 +18,7 @@ from secondread.mcp_local.wiring import load_registry_builder
 from secondread.orchestrator import AgentRegistry
 from secondread.providers.fetch import HttpFetcher
 from secondread.providers.llm import AnthropicLLM, OpenAILLM
-from secondread.providers.search import PROVIDERS, TavilySearch
+from secondread.providers.search import PROVIDERS, AnthropicSearch, TavilySearch
 from secondread.registry import (
     SEARCH_KEY_VARS,
     aclose_registry,
@@ -147,8 +147,10 @@ def test_missing_everything_names_all_variables() -> None:
 
 
 def test_unverified_search_providers_are_not_accepted() -> None:
-    message = _missing({"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "BRAVE_SEARCH_API_KEY": BRAVE_KEY})
-    assert "TAVILY_API_KEY" in message
+    config = resolve_env_config(
+        {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "BRAVE_SEARCH_API_KEY": BRAVE_KEY}
+    )
+    assert config.search_provider == "anthropic"  # Brave is ignored; the fallback is used
     message = _missing(
         {
             "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
@@ -156,7 +158,7 @@ def test_unverified_search_providers_are_not_accepted() -> None:
             "SECONDREAD_SEARCH_PROVIDER": "exa",
         }
     )
-    assert "SECONDREAD_SEARCH_PROVIDER must be one of: tavily" in message
+    assert "SECONDREAD_SEARCH_PROVIDER must be one of: tavily, anthropic" in message
 
 
 def test_missing_llm_key_only() -> None:
@@ -165,10 +167,22 @@ def test_missing_llm_key_only() -> None:
     assert "search" not in message
 
 
-def test_missing_search_key_only() -> None:
-    message = _missing({"ANTHROPIC_API_KEY": ANTHROPIC_KEY})
-    assert "set TAVILY_API_KEY" in message
-    assert "LLM" not in message
+async def test_without_a_search_key_search_falls_back_to_anthropic() -> None:
+    config = resolve_env_config({"ANTHROPIC_API_KEY": ANTHROPIC_KEY})
+    assert (config.search_provider, config.search_api_key) == ("anthropic", ANTHROPIC_KEY)
+    registry = build_registry_from_env({"ANTHROPIC_API_KEY": ANTHROPIC_KEY})
+    try:
+        assert isinstance(registry.search, AnthropicSearch)
+        _assert_no_keys(repr(registry.search))
+    finally:
+        await aclose_registry(registry)
+
+
+def test_tavily_is_preferred_when_both_keys_are_set() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).search_provider == "tavily"
+    forced = resolve_env_config({**env, "SECONDREAD_SEARCH_PROVIDER": "anthropic"})
+    assert forced.search_provider == "anthropic"
 
 
 def test_unverified_llm_provider_cannot_be_requested() -> None:
@@ -216,7 +230,7 @@ def test_reads_os_environ_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_search_key_vars_match_provider_table() -> None:
     table = {name: var for name, (var, _cls) in PROVIDERS.items()}
     assert SEARCH_KEY_VARS.items() <= table.items()
-    assert list(SEARCH_KEY_VARS) == ["tavily"]
+    assert list(SEARCH_KEY_VARS) == ["tavily", "anthropic"]
 
 
 def test_default_agents_are_six_distinct() -> None:

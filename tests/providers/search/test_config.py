@@ -17,6 +17,7 @@ def test_env_var_names():
         "brave": "BRAVE_SEARCH_API_KEY",
         "tavily": "TAVILY_API_KEY",
         "exa": "EXA_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
     }
 
 

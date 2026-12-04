@@ -90,6 +90,10 @@ remote server under "Later: hosted version".
 
 ## Shipped
 
+- Search without a Tavily key: when `TAVILY_API_KEY` is not set, search falls
+  back to Anthropic's web search tool on the model key. Tavily stays the
+  recommended setup. Checked with live searches, not yet with a full review or
+  the evaluation.
 - Famous quotations: one Sonnet call recognises well-known lines used without
   credit (opinion pieces and design docs), labelled as recognised by the model.
   Claim extraction and copy edit moved to Opus; copy edits on sentences with a

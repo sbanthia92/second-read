@@ -6,7 +6,8 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | Variable | Meaning |
 | --- | --- |
 | ``ANTHROPIC_API_KEY`` | LLM key (required) |
-| ``TAVILY_API_KEY`` | search key (required) |
+| ``TAVILY_API_KEY`` | search key (recommended; without it, Anthropic web search) |
+| ``SECONDREAD_SEARCH_PROVIDER`` | ``tavily`` or ``anthropic``: force a search provider |
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
 | ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
 | ``SECONDREAD_DEVILS_ADVOCATE_TIER`` | model tier for the devil's advocate (mid default, strong) |
@@ -16,7 +17,8 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_EXTRACTION_CACHE`` | directory: reuse claims for a re-review of the same text |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
-The model provider is Anthropic and search uses Tavily. Adapters for OpenAI
+The model provider is Anthropic. Search uses Tavily when ``TAVILY_API_KEY``
+is set, else Anthropic's web search tool on the model key. Adapters for OpenAI
 (``secondread.providers.llm``) and for other search providers
 (``secondread.providers.search``) exist but are not offered here until they
 have been verified against the live services; ``build_registry`` still accepts
@@ -91,8 +93,12 @@ Only providers verified against the live service are offered."""
 
 SEARCH_KEY_VARS: dict[str, str] = {
     "tavily": "TAVILY_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
 }
-"""Supported search provider -> env var holding its key.
+"""Supported search provider -> env var holding its key, in order of preference.
+
+Tavily is recommended. Without ``TAVILY_API_KEY``, search falls back to
+Anthropic's web search tool on the model key (``AnthropicSearch``).
 
 A subset of ``secondread.providers.search.config.PROVIDERS`` (checked in
 tests): only providers verified against the live service are offered.
