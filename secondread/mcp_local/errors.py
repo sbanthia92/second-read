@@ -22,7 +22,7 @@ from secondread.contracts import (
 MAX_DETAIL_CHARS = 300
 
 SETUP_HINT = (
-    "set ANTHROPIC_API_KEY and TAVILY_API_KEY in the environment "
+    "set ANTHROPIC_API_KEY (and TAVILY_API_KEY, recommended for search) in the environment "
     "of the Second Read MCP server "
     "(the `env` block of your MCP client config), then restart the server. "
     "To try the server without keys, set SECONDREAD_FAKE=1."

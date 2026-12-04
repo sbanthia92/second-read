@@ -26,8 +26,8 @@
         },
         {
           "name": "TAVILY_API_KEY",
-          "description": "Tavily API key, used for web search",
-          "isRequired": true,
+          "description": "Tavily API key for web search (recommended); without it, search uses Anthropic's web search on the Anthropic key",
+          "isRequired": false,
           "isSecret": true
         }
       ]

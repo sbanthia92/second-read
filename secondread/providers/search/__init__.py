@@ -8,6 +8,8 @@ Three providers with simple JSON HTTP APIs and a free or cheap entry tier:
   cleaned content snippets.
 - ``ExaSearch``: Exa, embedding-based search; good at finding pages that
   discuss a claim rather than pages matching its keywords.
+- ``AnthropicSearch``: Anthropic's web search tool, run through a small model
+  call with the model key; the fallback when no search key is set.
 
 Keys come in at construction (see ``config.PROVIDERS`` for env var names:
 ``BRAVE_SEARCH_API_KEY``, ``TAVILY_API_KEY``, ``EXA_API_KEY``). They are held
@@ -20,6 +22,7 @@ each provider's pricing page and write the numbers next to the output of
 ``scripts/compare_search.py``.
 """
 
+from secondread.providers.search.anthropic_search import AnthropicSearch
 from secondread.providers.search.base import HttpSearchClient, Secret
 from secondread.providers.search.brave import BraveSearch
 from secondread.providers.search.config import (
@@ -33,6 +36,7 @@ from secondread.providers.search.tavily import TavilySearch
 
 __all__ = [
     "PROVIDERS",
+    "AnthropicSearch",
     "BraveSearch",
     "ExaSearch",
     "HttpSearchClient",
