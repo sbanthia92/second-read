@@ -64,11 +64,20 @@ def verdict_line(findings: list[Finding], *, partial: bool = False) -> str:
 
     A partial review (an agent failed, timed out or left claims unchecked) is
     never called "ready": missing checks are not a clean bill of health.
+    Neither is a review with claims the fact-checker could not confirm: a
+    draft's new facts often have no coverage yet, so "could not verify" is the
+    normal case for a pre-publication review and must not read as verified.
     """
     errors = sum(1 for f in findings if f.severity is Severity.FACTUAL_ERROR)
     unsupported = sum(1 for f in findings if f.severity is Severity.UNSUPPORTED)
     rebuttals = sum(1 for f in findings if f.severity is Severity.STRONG_REBUTTAL)
     structure = sum(1 for f in findings if f.severity is Severity.STRUCTURE)
+    unverified = sum(1 for f in findings if is_unverified(f))
+    other = []
+    if rebuttals:
+        other.append(_plural(rebuttals, "strong counter-argument"))
+    if structure:
+        other.append(_plural(structure, "structure issue"))
     if errors or unsupported:
         parts = []
         if errors:
@@ -76,22 +85,20 @@ def verdict_line(findings: list[Finding], *, partial: bool = False) -> str:
         if unsupported:
             parts.append(_plural(unsupported, "unsupported claim"))
         line = f"Not ready: {' and '.join(parts)} to fix."
-    elif rebuttals or structure:
-        parts = []
-        if rebuttals:
-            parts.append(_plural(rebuttals, "strong counter-argument"))
-        if structure:
-            parts.append(_plural(structure, "structure issue"))
-        line = f"Nearly ready: no factual problems found; address {' and '.join(parts)}."
+        if unverified:
+            line += f" {_plural(unverified, 'claim')} could not be verified."
+    elif unverified:
+        line = f"Needs fact-checking: {_plural(unverified, 'claim')} could not be verified."
+        if other:
+            line += f" Also address {' and '.join(other)}."
+    elif other:
+        line = f"Nearly ready: no factual problems found; address {' and '.join(other)}."
     elif partial:
         return "Incomplete review: some checks did not run, so readiness is unknown. See notes."
     elif findings:
         line = "Ready: only minor suggestions."
     else:
         line = "Ready: no issues found."
-    unverified = sum(1 for f in findings if is_unverified(f))
-    if unverified:
-        line += f" {_plural(unverified, 'claim')} could not be verified."
     if partial:
         line += " Partial review: see notes."
     return line
