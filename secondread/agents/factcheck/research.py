@@ -196,6 +196,9 @@ class ClaimResearch:
         self.sources: dict[str, Source] = {}
         self.fetch_error = ""
         """Why the most recent fetch failed (a short, safe message), or empty."""
+        self.fetches = 0
+        self.fetch_failures: list[str] = []
+        """The reason of each failed fetch, in order (short, safe messages)."""
         self.queries_tried: list[str] = []
         self.second_attempt_used = False
         self.open_parts: list[str] | None = None
@@ -244,10 +247,12 @@ class ClaimResearch:
         self.ctx.meter.require_time()
         self._charge(Usage(fetch_calls=1))
         self.fetch_error = ""
+        self.fetches += 1
         try:
             return await self.ctx.fetcher.fetch(url)
         except FetchError as exc:
             self.fetch_error = _clip(str(exc), MAX_FETCH_REASON_CHARS)
+            self.fetch_failures.append(self.fetch_error)
             return None
 
     def _step(

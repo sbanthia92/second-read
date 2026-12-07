@@ -773,6 +773,49 @@ async def test_failed_fetch_records_why_and_the_stop_reason():
     assert verdicts(result)["c_points"].verdict is Verdict.UNSUPPORTED
 
 
+def _two_claims_one_query() -> tuple[ClaimLedger, FakeLLM, FakeSearch]:
+    """Two claims whose research each fetches the same two result pages."""
+    ledger = ledger_of((POINTS, 0.6, "c_points"), (GOALS, 0.6, "c_goals"))
+    llm = FakeLLM(
+        {
+            "factcheck.queries": {"queries": ["liverpool 2019-20"]},
+            "factcheck.retry": NO_NEW_QUERY,
+            "factcheck.assess": assess(src(PL_URL, "irrelevant")),
+            "factcheck.judge": judge("unsupported", 0.3),
+        }
+    )
+    search = FakeSearch(
+        {"liverpool": [hit(PL_URL, snippet="Liverpool table."), hit(NEWS_URL, rank=2)]}
+    )
+    return ledger, llm, search
+
+
+async def test_most_fetches_failing_flags_the_fact_check_degraded():
+    ledger, llm, search = _two_claims_one_query()
+    blocked = FetchError("host resolves to a non-public address")
+    fetcher = FakeFetcher({PL_URL: blocked, NEWS_URL: blocked})
+    ctx = make_context(ledger=ledger, llm=llm, search=search, fetcher=fetcher)
+
+    result = await FactCheckAgent().run(ctx)
+
+    assert result.error == (
+        "fact-check degraded: 4 of 4 page fetches failed (mostly: host resolves to a "
+        "non-public address), so verdicts rest on search snippets only"
+    )
+    assert_applies(result, ledger)
+
+
+async def test_some_fetch_failures_do_not_flag_the_fact_check():
+    ledger, llm, search = _two_claims_one_query()
+    fetcher = FakeFetcher({PL_URL: PL_TEXT, NEWS_URL: FetchError("HTTP 403")})
+    ctx = make_context(ledger=ledger, llm=llm, search=search, fetcher=fetcher)
+
+    result = await FactCheckAgent().run(ctx)
+
+    assert len(fetcher.fetched) == 4  # half failed: not "most"
+    assert result.error is None
+
+
 async def test_claims_beyond_top_n_are_unchecked():
     ctx = make_context(
         ledger=sample_ledger(),

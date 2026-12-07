@@ -11,13 +11,15 @@ Deep research (the full 3-iteration loop) goes to the plan's
 when there is no plan. Other claims get a single search. Claims beyond the
 cap, or that find the budget exhausted, are marked ``unchecked``. Provider
 failures degrade the affected claims to ``unchecked`` and set
-``AgentResult.error``; the job never fails because of the fact-checker.
+``AgentResult.error``, as does a run where most page fetches failed; the job
+never fails because of the fact-checker.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+from collections import Counter
 
 from secondread.agents.factcheck import prompts
 from secondread.agents.factcheck.research import (
@@ -49,6 +51,10 @@ from secondread.contracts import (
 DEFAULT_MAX_CLAIMS = 20
 DEFAULT_DEEP_CLAIMS = 5
 DEFAULT_CONCURRENCY = 3
+FETCH_FAILURE_SHARE = 0.5
+"""Above this share of failed page fetches, the fact-check is flagged degraded."""
+MIN_FETCHES_TO_FLAG = 3
+"""Fewer fetch attempts than this are too few to call fetching broken."""
 _OUT_DEBATE = 600
 _OUT_TRIAGE_PER_CLAIM = 40
 
@@ -57,6 +63,25 @@ def _describe(exc: BaseException) -> str:
     """Short, safe error text (provider messages never contain keys or document text)."""
     message = " ".join(str(exc).split())[:200]
     return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+
+
+def _fetch_problem(researches: list[ClaimResearch]) -> str:
+    """A notice when most page fetches failed, or empty.
+
+    Failed fetches fall back to search snippets, which rarely hold the detail
+    a claim hinges on and never count as primary sources. When most fetches
+    fail, verdicts rest on snippets alone and "could not verify" mostly means
+    "could not read", so the review must say so instead of looking clean.
+    """
+    attempts = sum(r.fetches for r in researches)
+    reasons = [reason for r in researches for reason in r.fetch_failures]
+    if attempts < MIN_FETCHES_TO_FLAG or len(reasons) <= attempts * FETCH_FAILURE_SHARE:
+        return ""
+    common, _ = Counter(reasons).most_common(1)[0]
+    return (
+        f"{len(reasons)} of {attempts} page fetches failed (mostly: {common}), so verdicts "
+        "rest on search snippets only"
+    )
 
 
 class FactCheckAgent:
@@ -193,12 +218,15 @@ class FactCheckAgent:
                     note=f"Not checked: only the top {self.max_claims} factual claims are checked.",
                 )
             )
-        error = None
+        # The fetch notice goes first: report notes are clipped, and it is
+        # the one that explains a wall of "could not verify".
+        problems = [p for p in [_fetch_problem(researches)] if p]
         if errors:
-            error = (
-                f"fact-check degraded: {len(errors)} of {len(selected)} claim(s) could not be "
-                f"fully checked ({errors[0]})"
+            problems.append(
+                f"{len(errors)} of {len(selected)} claim(s) could not be fully checked "
+                f"({errors[0]})"
             )
+        error = f"fact-check degraded: {'; '.join(problems)}" if problems else None
         return AgentResult(
             agent=self.name, findings=findings, ledger_updates=updates, usage=usage, error=error
         )

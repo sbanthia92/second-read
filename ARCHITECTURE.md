@@ -124,7 +124,9 @@ marked `unchecked`; the job does not fail.
 `Report` is structured data, rendered to markdown (the tool result), HTML (for
 email) and plain text. Sections, in order:
 
-1. **Verdict line:** one sentence on readiness, with counts by severity.
+1. **Verdict line:** one sentence on readiness, with counts by severity. Any
+   claim the fact-checker could not confirm turns it into "Needs fact-checking":
+   never "Ready" or "no factual problems found".
 2. **Must fix:** factual errors and unsupported claims, each with the quoted
    span, the problem and its sources. **Could not verify** sits beneath it at
    lower severity.
@@ -316,7 +318,11 @@ on citations is not yet known (its agreement with hand labels is unrecorded).
 **"Could not verify" is separate from "unsupported".**
 Why: absence of evidence is not an error, and calling it one would make false
 alarms the main output. Cost: one more section in the report, and some real
-errors land in the lower-severity bucket.
+errors land in the lower-severity bucket. To keep that bucket from reading as
+a pass, unverified claims still block a "Ready" verdict (a pre-publication
+draft's new facts often have no coverage yet, so this is the normal case), and
+when most fact-check page fetches fail the fact-check is flagged degraded,
+because verdicts then rest on search snippets alone.
 
 **Part-by-part verification.**
 Why: confirming "the club chartered a plane" says nothing about "the next day".
