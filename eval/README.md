@@ -25,6 +25,24 @@ mean ± stdev across repeats) and writes `eval/results/<stamp>.json` and `.md`
 `run_review` shape. `--llm module:attr` is a zero-argument factory returning an
 `LLMClient`; it powers the baseline and, with `--judge`, the LLM judge.
 
+## Daily canary
+
+`.github/workflows/canary.yml` runs one real review a day. It rotates through
+the documents listed in `eval/canary.txt` by day of the year (the ten short
+ones, `01`-`10`: 134-205 words, two or three planted errors each, counting
+`wrong_fact` and `unsupported`), and fails if any planted error is missed,
+using the matching rules below. False alarms on `true_fact` controls are
+reported but do not fail the run.
+
+```
+uv run python -m eval canary --pipeline oracle           # offline, free
+uv run python -m eval canary --out report.md             # today's document, real review
+uv run python -m eval canary --doc 04-var --out r.md     # one document, real review
+```
+
+Exit codes: 0 all caught, 1 a planted error missed, 2 setup error, 3 the
+review failed or timed out.
+
 ## Dataset format
 
 Each seeded document is two files in `eval/data/`: `<id>.md` (the text,

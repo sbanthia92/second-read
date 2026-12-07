@@ -398,6 +398,24 @@ def cmd_judge_agreement(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_canary(args: argparse.Namespace) -> int:
+    from eval import canary
+
+    code, summary = canary.run(
+        pipeline=args.pipeline,
+        directory=args.data,
+        ids=canary.read_ids(args.list),
+        doc_id=args.doc,
+        out=args.out,
+        timeout=args.timeout,
+    )
+    print(summary, end="")
+    if args.summary is not None:
+        with args.summary.open("a", encoding="utf-8") as fh:
+            fh.write(summary)
+    return code
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m eval", description="Second Read eval")
     parser.add_argument("--data", type=Path, default=None, help="dataset directory")
@@ -495,6 +513,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     agree.add_argument("labels", type=Path, help="a CSV from judge-sample, human column filled")
     agree.set_defaults(func=cmd_judge_agreement)
+    canary = sub.add_parser(
+        "canary", help="review one seeded article and check its planted errors are caught"
+    )
+    canary.add_argument(
+        "--pipeline", default="eval.live:full", help="mod:attr or built-in name (default: real)"
+    )
+    canary.add_argument(
+        "--list",
+        type=Path,
+        default=Path(__file__).parent / "canary.txt",
+        help="document ids to rotate through (default eval/canary.txt)",
+    )
+    canary.add_argument("--doc", default=None, help="document id (default: rotate by day)")
+    canary.add_argument("--out", type=Path, default=None, help="write the report markdown here")
+    canary.add_argument(
+        "--summary", type=Path, default=None, help="append the summary here (e.g. step summary)"
+    )
+    canary.add_argument("--timeout", type=float, default=900.0, help="seconds (default 900)")
+    canary.set_defaults(func=cmd_canary)
     return parser
 
 

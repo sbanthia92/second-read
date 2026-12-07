@@ -1,0 +1,52 @@
+# Daily end-to-end canary on a fresh runner: check out, install, run one real
+# review of a seeded article from eval/canary.txt (rotating by day of the year
+# through the ten short documents, 134-205 words, two or three planted errors
+# each), then the runner is thrown away. Fails when any planted error is missed
+# or the review does not finish, so GitHub emails the failure. Costs one short
+# review a day on ANTHROPIC_API_KEY and TAVILY_API_KEY.
+name: Canary
+
+on:
+  schedule:
+    # 14:35 UTC = 6:35 AM Pacific in winter (7:35 AM in summer).
+    - cron: "35 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Python
+        run: uv python install
+      - name: Install
+        run: uv sync --locked --managed-python
+
+      - name: Review the canary article
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: >-
+          uv run python -m eval canary
+          --out canary-report.md
+          --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-report
+          path: canary-report.md
+          if-no-files-found: ignore
+          retention-days: 14

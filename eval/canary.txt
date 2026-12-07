@@ -1,0 +1,14 @@
+# Documents the daily canary rotates through (one per day, by day of the year).
+# The ten short documents: 134-205 words, two or three planted errors each
+# (wrong facts plus unsupported claims). The canary fails if any planted error
+# is missed. Used by .github/workflows/canary.yml and `python -m eval canary`.
+01-leicester-money
+02-possession
+03-invincibles
+04-var
+05-four-day-week
+06-sqlite-production
+07-postgres-queue
+08-uuid-keys
+09-cdn-cache
+10-best-league
