@@ -1,0 +1,52 @@
+# Nightly canary: integration test 1 (a true one-line claim is verified with a
+# source) against the real providers, on main. Opens an issue on failure, or
+# comments on the open one. About one short review a night.
+name: Integration canary
+
+on:
+  schedule:
+    # 09:17 UTC, outside US working hours.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: |
+          uv python install
+          uv sync --locked --managed-python
+      - name: Test 1 against the real providers
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          SECONDREAD_MODEL_STRONG: claude-sonnet-5-5
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TAVILY_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY and TAVILY_API_KEY repository secrets are required"
+            exit 1
+          fi
+          uv run pytest -m integration \
+            "tests/integration/test_review.py::test_01_true_claim_is_verified_with_a_source" -rs
+
+  report:
+    needs: canary
+    if: failure()
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Integration canary failed"
+    permissions:
+      issues: write

@@ -1,0 +1,47 @@
+# Reusable: open an issue when a scheduled job fails, or comment on the open
+# one with the same title, so repeated failures do not pile up duplicates.
+# Call it from any scheduled workflow (the integration canary here; the daily
+# seeded-document canary in PR #47 can call it the same way):
+#
+#   report:
+#     needs: <job>
+#     if: failure()
+#     uses: ./.github/workflows/report-failure.yml
+#     with:
+#       title: "Canary failed"
+#     permissions:
+#       issues: write
+name: Report a scheduled failure
+
+on:
+  workflow_call:
+    inputs:
+      title:
+        description: Issue title; an open issue with this exact title gets a comment instead.
+        required: true
+        type: string
+
+permissions:
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TITLE: ${{ inputs.title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The scheduled run failed: $RUN_URL"
+          number=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .title == env.TITLE)][0].number // empty")
+          if [ -n "$number" ]; then
+            gh api "repos/$REPO/issues/$number/comments" -f body="$body" > /dev/null
+            echo "Commented on #$number"
+          else
+            gh api "repos/$REPO/issues" -f title="$TITLE" -f body="$body" > /dev/null
+            echo "Opened a new issue"
+          fi
