@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Callable
 
@@ -267,3 +268,114 @@ def test_retry_policy_validation_and_delay():
     policy = RetryPolicy(base_delay=1, max_delay=3)
     assert [policy.delay(i) for i in range(4)] == [1, 2, 3, 3]
     assert policy.delay(0, retry_after=0.25) == 0.25
+
+
+# --- SECONDREAD_SEARCH_PROXY: opt-in proxy for the HTTP search clients --------
+
+HTTP_CLIENTS: list[type[HttpSearchClient]] = [TavilySearch, BraveSearch, ExaSearch]
+ENV_PROXY = "http://env-proxy.invalid:3128"
+
+
+def _set_env_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy"):
+        monkeypatch.setenv(var, ENV_PROXY)
+
+
+@pytest.mark.parametrize("cls", HTTP_CLIENTS)
+async def test_no_proxy_by_default_even_with_proxy_env_vars(
+    cls: type[HttpSearchClient], monkeypatch: pytest.MonkeyPatch
+):
+    _set_env_proxies(monkeypatch)
+    captured: dict[str, object] = {}
+    real = httpx.AsyncClient
+
+    def spy(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        captured.update(kwargs)
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx, "AsyncClient", spy)
+    client = cls(KEY)
+    try:
+        assert client.uses_proxy is False
+        assert captured["trust_env"] is False
+        assert captured["proxy"] is None
+        assert client._client._mounts == {}
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.parametrize("cls", HTTP_CLIENTS)
+async def test_configured_proxy_is_used_and_trust_env_stays_off(
+    cls: type[HttpSearchClient], monkeypatch: pytest.MonkeyPatch
+):
+    captured: dict[str, object] = {}
+    real = httpx.AsyncClient
+
+    def spy(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        captured.update(kwargs)
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx, "AsyncClient", spy)
+    client = cls(KEY, proxy="http://user:pw@proxy.example:8080")
+    try:
+        assert client.uses_proxy is True
+        assert captured["proxy"] == "http://user:pw@proxy.example:8080"
+        assert captured["trust_env"] is False
+        assert "pw" not in repr(client)
+    finally:
+        await client.aclose()
+
+
+class _FakeProxy:
+    """A local HTTP proxy that answers every request with one JSON body."""
+
+    def __init__(self, body: object) -> None:
+        self.body = json.dumps(body).encode()
+        self.request_lines: list[str] = []
+        self.server: asyncio.Server | None = None
+
+    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        lines = head.decode("latin-1").split("\r\n")
+        self.request_lines.append(lines[0])
+        length = 0
+        for line in lines[1:]:
+            if line.lower().startswith("content-length:"):
+                length = int(line.split(":", 1)[1])
+        if length:
+            await reader.readexactly(length)
+        writer.write(
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+            + f"Content-Length: {len(self.body)}\r\nConnection: close\r\n\r\n".encode()
+            + self.body
+        )
+        await writer.drain()
+        writer.close()
+
+    async def __aenter__(self) -> str:
+        self.server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
+        port = self.server.sockets[0].getsockname()[1]
+        return f"http://127.0.0.1:{port}"
+
+    async def __aexit__(self, *exc: object) -> None:
+        assert self.server is not None
+        self.server.close()
+        await self.server.wait_closed()
+
+
+@pytest.mark.parametrize(
+    ("cls", "body"),
+    [(TavilySearch, TAVILY_BODY), (BraveSearch, BRAVE_BODY), (ExaSearch, EXA_BODY)],
+)
+async def test_requests_go_through_the_configured_proxy(cls: type[HttpSearchClient], body: object):
+    proxy = _FakeProxy(body)
+    async with proxy as proxy_url:
+        # Plain-HTTP target so the proxy sees the absolute-form request line.
+        client = cls(KEY, proxy=proxy_url, base_url="http://search-api.invalid/search")
+        try:
+            results = await client.search("q", k=2)
+        finally:
+            await client.aclose()
+    assert results
+    assert len(proxy.request_lines) == 1
+    assert "http://search-api.invalid/search" in proxy.request_lines[0]
