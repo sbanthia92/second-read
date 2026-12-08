@@ -302,6 +302,35 @@ and skipped by default (`uv run pytest -m live`). The evaluation harness and
 its 40 seeded documents are in `eval/` (see `eval/README.md`); running it
 against real providers spends money on your keys.
 
+### Integration tests
+
+`tests/integration` runs real reviews of one- and two-line fixtures with real
+keys, to catch what offline tests cannot: a review that no longer runs end to
+end. Each test checks one thing and asserts on structure (verdict, source,
+section), never on wording. They are skipped by default and skip themselves
+when a key they need is missing.
+
+```sh
+# keys from the environment or ./.env
+uv run pytest -m integration tests/integration -rs
+# one test
+uv run pytest -m integration "tests/integration/test_review.py::test_01_true_claim_is_verified_with_a_source"
+```
+
+A run spends money: 13 short reviews (tests that look at the same review
+share one run). The first full run in CI cost about $0.37 in model calls plus
+28 Tavily searches and took 3 minutes. The suite runs the strong tier on
+`claude-sonnet-5-5` instead of Opus unless `SECONDREAD_MODEL_STRONG` is set.
+At the end it prints the model cost and search count per review; set
+`SECONDREAD_IT_COST_FILE=path.json` to save them. Do not run it with
+`--showlocals` (`-l`): pytest would print local variables, keys included.
+
+In CI the `integration` job in `ci.yml` runs after the offline checks pass,
+on pull requests from branches in this repository that change code, using the
+`ANTHROPIC_API_KEY` and `TAVILY_API_KEY` repository secrets. A newer push
+cancels the older run. `integration-canary.yml` runs test 1 nightly and opens
+an issue (or comments on the open one) when it fails.
+
 ## Status
 
 The local MCP server and command-line tool work. A hosted version (sign in,
