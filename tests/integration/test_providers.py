@@ -69,7 +69,8 @@ async def test_08a_rejected_search_key_is_a_clear_error() -> None:
         **{TAVILY_KEY: fx.BAD_TAVILY_KEY, SEARCH_PROVIDER_ENV: "tavily"},
     )
     with pytest.raises(AuthError) as caught:
-        await review(fx.TRUE_CLAIM, Profile.OPINION, env, label="bad search key")
+        # cache=False: test 1's good review has the same cache key.
+        await review(fx.TRUE_CLAIM, Profile.OPINION, env, label="bad search key", cache=False)
     message = str(caught.value)
     assert "tavily" in message.lower()
     assert fx.BAD_TAVILY_KEY not in message

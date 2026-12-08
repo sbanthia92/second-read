@@ -197,16 +197,17 @@ _CACHE: dict[tuple[str, str, str, str], tuple[Document, Report]] = {}
 
 
 async def review(
-    text: str, profile: Profile, env: Mapping[str, str], *, label: str
+    text: str, profile: Profile, env: Mapping[str, str], *, label: str, cache: bool = True
 ) -> tuple[Document, Report]:
     """Run one real review of ``text``, cached for the run.
 
     Tests that check different things about the same review (fixture, profile,
-    search provider and strong model) share one paid run.
+    search provider and strong model) share one paid run. The cache key holds
+    no key values, so a test that changes a key must pass ``cache=False``.
     """
     config = resolve_env_config(env)
     key = (text, profile.value, config.search_provider, env.get(STRONG_MODEL_ENV, ""))
-    if key in _CACHE:
+    if cache and key in _CACHE:
         return _CACHE[key]
     registry: AgentRegistry = build_registry_from_env(env)
     doc = Document.from_text(text)
@@ -215,7 +216,8 @@ async def review(
     finally:
         await aclose_registry(registry)
     COST.record(label, report.usage)
-    _CACHE[key] = (doc, report)
+    if cache:
+        _CACHE[key] = (doc, report)
     return doc, report
 
 

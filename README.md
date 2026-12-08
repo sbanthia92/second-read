@@ -317,8 +317,9 @@ uv run pytest -m integration tests/integration -rs
 uv run pytest -m integration "tests/integration/test_review.py::test_01_true_claim_is_verified_with_a_source"
 ```
 
-A run spends money: about 13 short reviews (tests that look at the same
-review share one run). The suite runs the strong tier on
+A run spends money: 13 short reviews (tests that look at the same review
+share one run). The first full run in CI cost about $0.37 in model calls plus
+28 Tavily searches and took 3 minutes. The suite runs the strong tier on
 `claude-sonnet-5-5` instead of Opus unless `SECONDREAD_MODEL_STRONG` is set.
 At the end it prints the model cost and search count per review; set
 `SECONDREAD_IT_COST_FILE=path.json` to save them. Do not run it with
