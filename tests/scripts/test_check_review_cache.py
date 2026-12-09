@@ -21,6 +21,7 @@ from secondread.contracts import (
     Severity,
     Verdict,
 )
+from secondread.providers.cache import CachedVerdict, DiskCache, VerdictCache
 from secondread.registry import CLAIM_REUSE_ENV, EXTRACTION_CACHE_ENV, REVIEW_CACHE_ENV
 from secondread.testing.fakes import claim_for
 
@@ -84,8 +85,14 @@ def _run(label: str, usd: float) -> script.ReviewRun:
 
 
 def _fake(
-    first: Report, second: Report, usd: tuple[float, float] = (0.5, 0.1)
+    first: Report,
+    second: Report,
+    usd: tuple[float, float] = (0.5, 0.1),
+    *,
+    not_stored: frozenset[str] = frozenset(),
 ) -> tuple[list[str], object]:
+    """A fake ``review``. The first review stores a verdict for every claim the
+    report shows as checked and not "could not verify", except ``not_stored``."""
     calls: list[str] = []
 
     async def review(
@@ -94,6 +101,10 @@ def _fake(
         calls.append(label)
         assert env[REVIEW_CACHE_ENV].endswith("review")
         if label == "first review":
+            cache = VerdictCache(Path(env[REVIEW_CACHE_ENV]) / "verdicts")
+            for text, (verdict, cnv, _) in script._verdicts(first).items():
+                if verdict is not Verdict.UNCHECKED and not cnv and text not in not_stored:
+                    cache.put(DiskCache.key_of(text), CachedVerdict(claim=text, verdict=verdict))
             return first, _run(label, usd[0])
         return second, _run(label, usd[1])
 
@@ -130,9 +141,35 @@ async def test_passes_when_stored_verdicts_are_reused(monkeypatch: pytest.Monkey
     assert calls == ["first review", "second review"]
     assert (outcome.stored, outcome.reused, outcome.rechecked_unverified) == (2, 2, 1)
     statuses = {line.claim: line.status for line in outcome.claims}
-    assert statuses[CLAIMS[2]] == "re-checked (could not verify)"
+    assert statuses[CLAIMS[2]] == "re-checked (not stored: could not verify)"
     text = script.markdown(outcome)
     assert "**PASS**" in text and "Stored verdicts reused: 2 of 2" in text
+
+
+async def test_a_merged_could_not_verify_claim_is_not_expected_back(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # The report shows "unsupported" (the fact-checker's "could not verify" finding
+    # merged under the devil's advocate's), but nothing was stored for it.
+    first = _report(
+        {
+            CLAIMS[0]: (Verdict.VERIFIED, False, False),
+            CLAIMS[1]: (Verdict.UNSUPPORTED, False, False),
+        }
+    )
+    second = _report(
+        {
+            CLAIMS[0]: (Verdict.VERIFIED, False, True),
+            CLAIMS[1]: (Verdict.UNSUPPORTED, False, False),
+        }
+    )
+    _, review = _fake(first, second, not_stored=frozenset({CLAIMS[1]}))
+    monkeypatch.setattr(script, "review", review)
+    outcome = await script.check(KEYS)
+    assert outcome.passed, outcome.reason
+    assert (outcome.stored, outcome.reused, outcome.rechecked_unverified) == (1, 1, 1)
+    statuses = {line.claim: line.status for line in outcome.claims}
+    assert statuses[CLAIMS[1]] == "re-checked (not stored: could not verify)"
 
 
 async def test_fails_when_a_stored_verdict_is_not_reused(monkeypatch: pytest.MonkeyPatch):

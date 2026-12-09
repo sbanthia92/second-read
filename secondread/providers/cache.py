@@ -273,6 +273,8 @@ class CachedVerdict(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    claim: str = ""
+    """The claim's quoted text (for inspecting the cache; not part of the key)."""
     verdict: Verdict
     evidence: list[Evidence] = Field(default_factory=list)
     confidence: float | None = None
@@ -304,3 +306,14 @@ class VerdictCache:
     def put(self, key: str, verdict: CachedVerdict) -> bool:
         """Store ``verdict`` under ``key``."""
         return self.cache.put(key, verdict.model_dump(mode="json"))
+
+    def stored(self) -> list[CachedVerdict]:
+        """Every fresh, readable verdict in the cache (for checks and inspection)."""
+        out: list[CachedVerdict] = []
+        if not self.cache.directory.is_dir():
+            return out
+        for path in sorted(self.cache.directory.glob("*.json")):
+            verdict = self.get(path.stem)
+            if verdict is not None:
+                out.append(verdict)
+        return out

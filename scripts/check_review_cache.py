@@ -54,7 +54,7 @@ from secondread.contracts import (
 )
 from secondread.contracts.models import utcnow
 from secondread.pipeline import run_review
-from secondread.providers.cache import CachingFetcher, CachingSearchClient
+from secondread.providers.cache import CachingFetcher, CachingSearchClient, VerdictCache
 from secondread.registry import (
     CLAIM_REUSE_ENV,
     EXTRACTION_CACHE_ENV,
@@ -231,28 +231,37 @@ def _verdicts(report: Report) -> dict[str, tuple[Verdict, bool, bool]]:
     return out
 
 
-def compare(first: Report, second: Report, outcome: Outcome) -> None:
+def compare(first: Report, second: Report, outcome: Outcome, stored: set[str]) -> None:
+    """Classify each claim. ``stored`` is the text of every claim whose verdict the
+    first review stored, read from the cache itself: the report alone cannot tell,
+    because a "could not verify" finding merged with another agent's finding on the
+    same span is shown under that agent."""
     before, after = _verdicts(first), _verdicts(second)
-    for text in sorted(set(before) | set(after)):
+    for text in sorted(set(before) | set(after) | stored):
         b, a = before.get(text), after.get(text)
         first_label = "-" if b is None else b[0].value + (" (could not verify)" if b[1] else "")
         second_label = "-" if a is None else a[0].value + (" (could not verify)" if a[1] else "")
-        if b is None or a is None:
-            status = "only in one review"
-        elif b[1] or b[0] is Verdict.UNCHECKED:
-            status = "re-checked (could not verify)" if b[1] else "re-checked (unchecked)"
-            outcome.rechecked_unverified += int(b[1])
-        else:
+        if text in stored:
             outcome.stored += 1
-            if a[2] and a[0] is b[0]:
+            if a is None:
+                status = "stored, but not in the second review"
+                outcome.not_reused.append(text)
+            elif a[2] and (b is None or a[0] is b[0]):
                 status = "reused"
                 outcome.reused += 1
             elif a[2]:
                 status = "reused, verdict differs"
                 outcome.mismatched.append(text)
             else:
-                status = "re-checked (expected reuse)"
+                status = "re-checked (stored, expected reuse)"
                 outcome.not_reused.append(text)
+        elif b is None or a is None:
+            status = "only in one review"
+        elif b[0] is Verdict.UNCHECKED:
+            status = "re-checked (unchecked)"
+        else:
+            status = "re-checked (not stored: could not verify)"
+            outcome.rechecked_unverified += 1
         outcome.claims.append(
             ClaimLine(claim=text, first=first_label, second=second_label, status=status)
         )
@@ -264,6 +273,9 @@ async def check(base: Mapping[str, str]) -> Outcome:
     with tempfile.TemporaryDirectory(prefix="review-cache-") as tmp:
         env = review_env(base, Path(tmp))
         first, run1 = await review(document, profile, env, "first review")
+        stored = {
+            v.claim for v in VerdictCache(Path(tmp) / "review" / "verdicts").stored() if v.claim
+        }
         outcome.runs.append(run1)
         if run1.model_usd > MAX_FIRST_USD:
             outcome.reason = (
@@ -273,7 +285,7 @@ async def check(base: Mapping[str, str]) -> Outcome:
             return outcome
         second, run2 = await review(document, profile, env, "second review")
         outcome.runs.append(run2)
-    compare(first, second, outcome)
+    compare(first, second, outcome, stored)
 
     if outcome.total_usd > MAX_TOTAL_USD:
         outcome.reason = f"total model cost ${outcome.total_usd:.3f} over ${MAX_TOTAL_USD:.2f}"
@@ -304,7 +316,8 @@ def markdown(outcome: Outcome) -> str:
         f"**{'PASS' if outcome.passed else 'FAIL'}**: {outcome.reason}.",
         "",
         f"- Stored verdicts reused: {outcome.reused} of {outcome.stored}",
-        f"- Could-not-verify claims re-checked (never cached): {outcome.rechecked_unverified}",
+        f"- Claims re-checked because no verdict was stored (could not verify): "
+        f"{outcome.rechecked_unverified}",
         f"- Model cost: **${outcome.total_usd:.3f}** (cap ${MAX_TOTAL_USD:.2f})",
         "",
         "| Review | Model $ | LLM calls | Provider searches (cached) | Fetches (cached) "

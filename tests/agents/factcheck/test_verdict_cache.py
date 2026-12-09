@@ -124,6 +124,7 @@ async def test_a_cached_verdict_skips_research(tmp_path: Path):
     assert llm.calls == [] and search.queries == [] and fetcher.fetched == []
     assert ctx.meter.used.search_calls == 0
     assert ctx.meter.used.total_tokens == 0
+    assert [v.claim for v in cache.stored()] == [POINTS]
     # The research trail is replayed for the new claim and says it was reused.
     trail = steps(result, "c_again")
     assert trail[0].step.action is ResearchAction.SEARCH

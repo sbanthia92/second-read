@@ -230,3 +230,15 @@ def test_a_verdict_entry_of_the_wrong_shape_is_ignored(tmp_path: Path):
     cache = VerdictCache(tmp_path)
     cache.cache.put("k", {"verdict": "not-a-verdict"})
     assert cache.get("k") is None
+
+
+def test_stored_lists_fresh_readable_verdicts(tmp_path: Path):
+    cache = VerdictCache(tmp_path / "verdicts")
+    assert cache.stored() == []
+    cache.put("a", CachedVerdict(claim="The bridge opened in 1932.", verdict=Verdict.VERIFIED))
+    cache.put("b", CachedVerdict(claim="It is 503 metres long.", verdict=Verdict.WRONG))
+    (tmp_path / "verdicts" / "c.json").write_text("{not json", "utf-8")
+    assert sorted(v.claim for v in cache.stored()) == [
+        "It is 503 metres long.",
+        "The bridge opened in 1932.",
+    ]

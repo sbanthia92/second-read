@@ -155,7 +155,7 @@ def _replay(claim: Claim, cached: CachedVerdict) -> ClaimOutcome:
     return outcome
 
 
-def _storable(outcome: ClaimOutcome) -> CachedVerdict | None:
+def _storable(outcome: ClaimOutcome, claim: Claim) -> CachedVerdict | None:
     """``outcome`` as a cache entry, or None if it must not be reused."""
     if outcome.error or outcome.could_not_confirm:
         return None
@@ -166,6 +166,7 @@ def _storable(outcome: ClaimOutcome) -> CachedVerdict | None:
         return None
     final = verdicts[-1]
     return CachedVerdict(
+        claim=claim.text,
         verdict=final.verdict,
         evidence=final.evidence,
         confidence=final.confidence,
@@ -338,7 +339,7 @@ class FactCheckAgent:
 
         if self.verdict_cache is not None:
             for research in researches:
-                entry = _storable(research.outcome)
+                entry = _storable(research.outcome, research.claim)
                 stored_key = keys.get(research.claim.id)
                 if entry is not None and stored_key is not None:
                     self.verdict_cache.put(stored_key, entry)
