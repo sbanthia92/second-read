@@ -1,0 +1,33 @@
+{
+  "name": "second-read",
+  "displayName": "Second Read",
+  "version": "0.1.10",
+  "description": "Evidence-backed review of a draft: facts checked against the web with cited sources, the strongest counter-case, copy edits and originality notes. Runs locally on your own Anthropic key.",
+  "author": {
+    "name": "Shubham Banthia",
+    "url": "https://github.com/sbanthia92"
+  },
+  "homepage": "https://github.com/sbanthia92/second-read",
+  "repository": "https://github.com/sbanthia92/second-read",
+  "license": "MIT",
+  "keywords": ["fact-check", "review", "editing", "writing", "mcp", "research"],
+  "documentationUrl": "https://github.com/sbanthia92/second-read#readme",
+  "supportUrl": "https://github.com/sbanthia92/second-read/issues",
+  "privacyPolicyUrl": "https://github.com/sbanthia92/second-read#privacy",
+  "userConfig": {
+    "anthropic_api_key": {
+      "type": "string",
+      "title": "Anthropic API key",
+      "description": "Required. Used for every model call in a review (about $0.55 per 500-700-word draft). Create one at https://platform.claude.com/settings/keys after adding credit under Billing.",
+      "required": true,
+      "sensitive": true
+    },
+    "tavily_api_key": {
+      "type": "string",
+      "title": "Tavily API key (recommended)",
+      "description": "Optional but recommended: web search for fact-checking. Get one at https://app.tavily.com. Leave empty and search uses Anthropic's web search tool on your Anthropic key instead.",
+      "default": "",
+      "sensitive": true
+    }
+  }
+}

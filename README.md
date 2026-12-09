@@ -81,7 +81,21 @@ model tokens at Anthropic's list prices, down from $0.75 before prompt caching
 and a Sonnet devil's advocate; search is billed separately on your Tavily plan.
 Every report's footer shows that review's model cost.
 
-## Install: Claude Code
+## Install: Claude Code plugin
+
+The easiest route. You need [uv](https://docs.astral.sh/uv/). In Claude Code:
+
+```text
+/plugin marketplace add sbanthia92/second-read
+/plugin install second-read@second-read
+```
+
+Claude Code asks for your Anthropic key and, optionally, your Tavily key, and
+keeps both in your system's secure credential store. Then run
+`/second-read:review-draft` with pasted text, a file path or a public URL, or
+just ask Claude to fact-check your draft. See [`plugin/README.md`](plugin/README.md).
+
+## Install: Claude Code (manual)
 
 ```sh
 claude mcp add second-read \

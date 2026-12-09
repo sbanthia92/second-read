@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "second-read": {
+      "command": "uvx",
+      "args": ["second-read==0.1.10"],
+      "timeout": 900000,
+      "env": {
+        "ANTHROPIC_API_KEY": "${user_config.anthropic_api_key}",
+        "TAVILY_API_KEY": "${user_config.tavily_api_key}"
+      }
+    }
+  }
+}

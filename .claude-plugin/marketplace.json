@@ -1,0 +1,15 @@
+{
+  "name": "second-read",
+  "description": "Second Read: evidence-backed review of drafts, for Claude Code.",
+  "owner": {
+    "name": "Shubham Banthia",
+    "url": "https://github.com/sbanthia92"
+  },
+  "plugins": [
+    {
+      "name": "second-read",
+      "source": "./plugin",
+      "description": "Fact-check and review a draft with cited sources, a counter-case, copy edits and originality notes."
+    }
+  ]
+}
