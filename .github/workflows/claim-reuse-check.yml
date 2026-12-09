@@ -1,0 +1,48 @@
+# Real-key check for sentence-level claim reuse (issue #54): review a short
+# draft, edit two sentences, review again with the same claim store, and
+# confirm claims from reused unchanged sentences are identical. About $0.30-0.60
+# of model tokens plus up to 24 searches. Starts when a PR from a branch in this
+# repository is labelled `claim-reuse-check` (remove and re-add the label to run
+# it again), or by hand. Advisory: not a required check.
+name: Claim reuse check
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claim-reuse-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Forked PRs cannot read secrets, so they skip the run.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'claim-reuse-check' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: |
+          uv python install
+          uv sync --locked --managed-python
+      - name: Review, edit two sentences, review again
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TAVILY_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY and TAVILY_API_KEY repository secrets are required"
+            exit 1
+          fi
+          uv run python -m scripts.check_claim_reuse --json claim-reuse-check.json

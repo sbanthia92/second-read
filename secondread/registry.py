@@ -16,6 +16,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_MEMORY_FIRST`` | ``on`` / ``off``: no deep research for claims settled from memory |
 | ``SECONDREAD_CITATION_CHECK`` | ``on`` / ``off``: check each cited excerpt (default off) |
 | ``SECONDREAD_EXTRACTION_CACHE`` | directory: reuse claims for a re-review of the same text |
+| ``SECONDREAD_CLAIM_REUSE`` | ``off`` or a directory: reuse claims of unchanged sentences |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic. Search uses Tavily when ``TAVILY_API_KEY``
@@ -45,6 +46,7 @@ from secondread.agents.copyedit import CopyEditAgent
 from secondread.agents.devils_advocate import DevilsAdvocateAgent
 from secondread.agents.extractor import ExtractorAgent
 from secondread.agents.extractor.cache import CachingExtractor
+from secondread.agents.extractor.reuse import ClaimReuseStore
 from secondread.agents.factcheck import FactCheckAgent
 from secondread.agents.originality import OriginalityAgent
 from secondread.agents.structure import StructureAgent
@@ -65,6 +67,7 @@ __all__ = [
     "AGENT_TIERS",
     "ASSESS_EFFORT_ENV",
     "CITATION_CHECK_ENV",
+    "CLAIM_REUSE_ENV",
     "DEEP_BY_LENGTH_ENV",
     "DEVILS_ADVOCATE_TIER_ENV",
     "EXTRACTION_CACHE_ENV",
@@ -138,6 +141,23 @@ DEEP_BY_LENGTH_DEFAULT = False
 
 EXTRACTION_CACHE_ENV = "SECONDREAD_EXTRACTION_CACHE"
 
+CLAIM_REUSE_ENV = "SECONDREAD_CLAIM_REUSE"
+CLAIM_REUSE_SUBDIR = ("secondread", "claims")
+"""Default store: ``$XDG_CACHE_HOME/secondread/claims``, else ``~/.cache/secondread/claims``."""
+
+
+def default_claim_reuse_dir(env: Mapping[str, str]) -> str | None:
+    """The default sentence-level claim store for ``env``, or None if it names no
+    cache or home directory (then reuse stays off)."""
+    base = (env.get("XDG_CACHE_HOME") or "").strip()
+    if not base:
+        home = (env.get("HOME") or env.get("USERPROFILE") or "").strip()
+        if not home:
+            return None
+        base = os.path.join(home, ".cache")
+    return os.path.join(base, *CLAIM_REUSE_SUBDIR)
+
+
 CITATION_CHECK_ENV = "SECONDREAD_CITATION_CHECK"
 CITATION_CHECK_DEFAULT = False
 
@@ -174,6 +194,7 @@ class EnvConfig:
     memory_first: bool = MEMORY_FIRST_DEFAULT
     check_citations: bool = CITATION_CHECK_DEFAULT
     extraction_cache: str | None = None
+    claim_reuse: str | None = None
     search_proxy: str | None = field(default=None, repr=False)
 
 
@@ -271,6 +292,11 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     extraction_cache = _get(source, EXTRACTION_CACHE_ENV) or None
     if extraction_cache is not None and extraction_cache.lower() in _OFF:
         extraction_cache = None
+    claim_reuse: str | None = _get(source, CLAIM_REUSE_ENV)
+    if claim_reuse and claim_reuse.lower() in _OFF:
+        claim_reuse = None
+    elif not claim_reuse or claim_reuse.lower() in _ON:
+        claim_reuse = default_claim_reuse_dir(source)
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
     if assess_effort not in _EFFORTS:
         problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
@@ -297,6 +323,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         memory_first=memory_first,
         check_citations=check_citations,
         extraction_cache=extraction_cache,
+        claim_reuse=claim_reuse,
         search_proxy=search_proxy,
     )
 
@@ -307,13 +334,18 @@ def default_agents(
     memory_first: bool = MEMORY_FIRST_DEFAULT,
     check_citations: bool = CITATION_CHECK_DEFAULT,
     extraction_cache: str | None = None,
+    claim_reuse: str | None = None,
 ) -> list[Agent]:
     """The six real agents with their default settings.
 
     ``extraction_cache`` (a directory) wraps the extractor in
     ``CachingExtractor``, so a re-review of the same text reuses its claims.
+    ``claim_reuse`` (a directory) lets the extractor reuse the claims of
+    unchanged sentences (``ClaimReuseStore``). Both are off here;
+    ``build_registry_from_env`` turns claim reuse on by default.
     """
-    extractor: Agent = ExtractorAgent(model_tier=AGENT_TIERS["extractor"])
+    store = ClaimReuseStore(claim_reuse) if claim_reuse else None
+    extractor: Agent = ExtractorAgent(model_tier=AGENT_TIERS["extractor"], reuse=store)
     if extraction_cache:
         extractor = CachingExtractor(extractor, extraction_cache)
     return [
@@ -405,6 +437,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             memory_first=config.memory_first,
             check_citations=config.check_citations,
             extraction_cache=config.extraction_cache,
+            claim_reuse=config.claim_reuse,
         ),
         words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,
         search_proxy=config.search_proxy,

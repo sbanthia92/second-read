@@ -23,6 +23,7 @@ from secondread.agents.extractor.prompts import (
     ExtractionOutput,
     build_messages,
 )
+from secondread.agents.extractor.reuse import ClaimReuseStore, ReusePlan
 from secondread.agents.extractor.scan import heading_spans, overlaps, venue_spans
 from secondread.agents.extractor.spans import TextLocator
 from secondread.contracts.errors import BudgetExceeded, ProviderError
@@ -102,6 +103,8 @@ class ExtractionOutcome:
     demoted_theses: int = 0
     discarded: int = 0
     truncated: int = 0
+    reused: int = 0
+    """Claims reused from unchanged sentences of an earlier review."""
     usage: Usage = field(default_factory=Usage)
     error: str | None = None
 
@@ -121,6 +124,8 @@ class ExtractionOutcome:
             notes.append(f"{self.discarded} fragment(s) too short to be claims discarded")
         if self.truncated:
             notes.append(f"{self.truncated} low-importance claim(s) omitted over the cap")
+        if self.reused:
+            notes.append(f"{self.reused} claim(s) reused from unchanged sentences")
         return notes
 
 
@@ -132,6 +137,11 @@ class ExtractorAgent:
     one thesis is kept (the most important); at most ``max_claims`` claims.
     Never raises for provider or budget failures: returns partial claims with
     ``AgentResult.error`` set.
+
+    With ``reuse`` (a ``ClaimReuseStore``), claims from sentences unchanged
+    since an earlier review are reused and only the other sentences are sent
+    for extraction, with their chunk as context; a successful extraction is
+    stored for next time.
     """
 
     def __init__(
@@ -140,12 +150,14 @@ class ExtractorAgent:
         max_chunk_chars: int = DEFAULT_MAX_CHUNK_CHARS,
         max_claims: int = DEFAULT_MAX_CLAIMS,
         model_tier: ModelTier = ModelTier.CHEAP,
+        reuse: ClaimReuseStore | None = None,
     ) -> None:
         if max_chunk_chars <= 0 or max_claims <= 0:
             raise ValueError("max_chunk_chars and max_claims must be positive")
         self.max_chunk_chars = max_chunk_chars
         self.max_claims = max_claims
         self.model_tier = model_tier
+        self.reuse = reuse
 
     @property
     def name(self) -> str:
@@ -179,10 +191,14 @@ class ExtractorAgent:
         """Run extraction over every chunk and post-process the claims."""
         doc = ctx.document
         outcome = ExtractionOutcome()
+        plan = self.reuse.plan(doc.text) if self.reuse is not None else None
         chunks = [c for c in split_into_chunks(doc.text, self.max_chunk_chars) if c.text.strip()]
         candidates: list[_Candidate] = []
         used: set[Span] = set()
         for i, chunk in enumerate(chunks, start=1):
+            targets = _targets(plan, chunk)
+            if targets == []:
+                continue  # every sentence of this chunk is reused
             if len(chunks) > 1:
                 self._emit(
                     ctx,
@@ -190,7 +206,7 @@ class ExtractorAgent:
                     100.0 * (i - 1) / len(chunks),
                 )
             try:
-                response = await self._call(ctx, chunk, i, len(chunks))
+                response = await self._call(ctx, chunk, i, len(chunks), targets)
             except BudgetExceeded as exc:
                 outcome.error = f"budget exhausted: {exc}"
                 break
@@ -210,12 +226,35 @@ class ExtractorAgent:
                 if cand is None:
                     outcome.unlocated += 1
                     continue
+                if targets is not None and plan is not None and not plan.fresh_only(cand.span):
+                    continue  # outside the sentences asked for: those are reused
                 if cand.span in used:
                     outcome.duplicates += 1
                 used.add(cand.span)
                 candidates.append(cand)
-        candidates.extend(self._scanned(doc.text, candidates))
+        if plan is not None:
+            for reused in plan.reused:
+                candidates.append(
+                    _Candidate(
+                        span=reused.span,
+                        type=reused.type,
+                        importance=reused.importance,
+                        order=len(candidates),
+                        standalone=reused.standalone,
+                    )
+                )
+                used.add(reused.span)
+            outcome.reused = len(plan.reused)
+        scanned = self._scanned(doc.text, candidates)
+        candidates.extend(scanned)
         outcome.claims = self._finalize(doc, candidates, outcome)
+        if plan is not None and self.reuse is not None and outcome.error is None:
+            # Code-found headings and venues are found again every time; store
+            # only what the model extracted (fresh or reused).
+            found_by_code = {c.span for c in scanned}
+            self.reuse.save(
+                doc.text, plan.sentences, [c for c in outcome.claims if c.span not in found_by_code]
+            )
         return outcome
 
     def _scanned(self, text: str, candidates: list[_Candidate]) -> list[_Candidate]:
@@ -247,10 +286,17 @@ class ExtractorAgent:
 
     # -- steps -------------------------------------------------------------
 
-    async def _call(self, ctx: ReviewContext, chunk: Chunk, part: int, parts: int) -> LLMResponse:
+    async def _call(
+        self,
+        ctx: ReviewContext,
+        chunk: Chunk,
+        part: int,
+        parts: int,
+        targets: list[str] | None = None,
+    ) -> LLMResponse:
         ctx.meter.require_tokens(estimate_tokens(chunk.text))
         response = await ctx.llm.complete(
-            build_messages(chunk.text, part=part, parts=parts, focus=ctx.focus),
+            build_messages(chunk.text, part=part, parts=parts, focus=ctx.focus, targets=targets),
             schema=ExtractionOutput,
             model_tier=self.model_tier,
             tag=TAG_EXTRACT,
@@ -344,6 +390,18 @@ class ExtractorAgent:
             )
         except Exception:  # progress must never break extraction
             log.warning("extractor: progress callback raised", exc_info=True)
+
+
+def _targets(plan: ReusePlan | None, chunk: Chunk) -> list[str] | None:
+    """Sentences of ``chunk`` to extract from: None for all of them, [] for none."""
+    if plan is None or plan.everything_fresh:
+        return None
+    window = Span(start=chunk.start, end=chunk.end)
+    mine = [s for s in plan.sentences if s.span.overlaps(window)]
+    fresh = [s for s in plan.fresh if s.span.overlaps(window)]
+    if len(fresh) == len(mine):
+        return None
+    return [chunk.text[s.span.start - chunk.start : s.span.end - chunk.start] for s in fresh]
 
 
 def _better(a: _Candidate, b: _Candidate) -> bool:
