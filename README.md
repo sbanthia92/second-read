@@ -215,8 +215,10 @@ receives no data.
   folder readable only by you. When you review an edited draft, sentences you
   did not change reuse their claims, and only changed sentences go to the model
   for extraction. Searches and verdicts always run fresh. A claim that depends
-  on an earlier sentence (say, "it" naming a company) is reused only if its
-  whole paragraph is unchanged. Set `SECONDREAD_CLAIM_REUSE=off` to store
+  on an earlier sentence (say, "it" naming a company) is reused only if the
+  sentences before it in its paragraph, back to the one it depends on, are
+  all unchanged; edit or rename the subject, or insert a sentence in between,
+  and it is extracted again. Set `SECONDREAD_CLAIM_REUSE=off` to store
   nothing, and delete the folder to remove what is kept. If you set
   `SECONDREAD_EXTRACTION_CACHE`, the claims of each whole document are kept in
   that directory too, so a re-review of identical text reuses them. The report

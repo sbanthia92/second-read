@@ -198,6 +198,63 @@ async def test_pronoun_sentence_re_extracted_when_its_subject_changes(store):
     assert by_text(second)[P1_S2].standalone == "Globex now employs 5,000 people."
 
 
+RONALDO = "Ronaldo joined the club in 2021."
+GOALS = "He scores 20 goals a season."
+ASSISTS = "He adds about ten assists."
+SQUAD = f"{RONALDO} {GOALS} {ASSISTS}\n"
+RONALDO_CLAIMS = {
+    RONALDO: RONALDO,
+    GOALS: "Ronaldo scores 20 goals a season.",  # borrows "Ronaldo"
+    ASSISTS: "Ronaldo adds about ten assists.",
+}
+
+
+async def test_pronoun_sentence_reused_when_a_later_sentence_is_edited(store):
+    await extract(SQUAD, store, RONALDO_CLAIMS)
+    new_assists = "He adds about twelve assists."
+    text = SQUAD.replace(ASSISTS, new_assists)
+    second, llm, _ = await extract(
+        text, store, {**RONALDO_CLAIMS, new_assists: "Ronaldo adds about twelve assists."}
+    )
+    # The paragraph changed, but "He scores..." still follows the unchanged
+    # sentence that names Ronaldo, so only the edited sentence is extracted.
+    assert targets_of(llm) == [new_assists]
+    assert by_text(second)[GOALS].standalone == RONALDO_CLAIMS[GOALS]
+
+
+async def test_pronoun_sentence_re_extracted_when_its_subject_is_renamed(store):
+    await extract(SQUAD, store, RONALDO_CLAIMS)
+    messi = "Messi joined the club in 2021."
+    text = SQUAD.replace(RONALDO, messi)
+    sentences = {
+        messi: messi,
+        GOALS: "Messi scores 20 goals a season.",
+        ASSISTS: "Messi adds about ten assists.",
+    }
+    second, llm, _ = await extract(text, store, sentences)
+    assert targets_of(llm) is None  # every sentence of the paragraph is extracted afresh
+    assert by_text(second)[GOALS].standalone == "Messi scores 20 goals a season."
+
+
+async def test_pronoun_sentence_re_extracted_when_a_sentence_is_inserted_before_it(store):
+    await extract(SQUAD, store, RONALDO_CLAIMS)
+    inserted = "Benzema joined the same summer."
+    text = SQUAD.replace(f"{RONALDO} ", f"{RONALDO} {inserted} ")
+    _, llm, _ = await extract(text, store, {**RONALDO_CLAIMS, inserted: inserted})
+    # A new sentence now sits between the subject and "He scores...": the
+    # pronoun may now point elsewhere, so both pronoun sentences re-extract.
+    assert targets_of(llm) == [inserted, GOALS, ASSISTS]
+
+
+async def test_pronoun_sentence_re_extracted_when_a_sentence_before_it_is_deleted(store):
+    await extract(SQUAD, store, RONALDO_CLAIMS)
+    text = SQUAD.replace(f"{GOALS} ", "")
+    _, llm, _ = await extract(text, store, RONALDO_CLAIMS)
+    # "He adds..." borrowed "Ronaldo"; the deletion breaks the run of unchanged
+    # sentences before it, so it is re-extracted (cautious by design).
+    assert targets_of(llm) == [ASSISTS]
+
+
 async def test_sentence_without_claims_is_reused_only_in_an_unchanged_paragraph(store):
     sentences = {k: v for k, v in STANDALONE.items() if k != P2_S2}
     await extract(DRAFT, store, sentences)

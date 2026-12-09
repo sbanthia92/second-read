@@ -13,9 +13,15 @@ it was quoted from, so the next review re-extracts only what changed:
   either its paragraph is unchanged, or every stored claim is
   **self-contained**: its standalone restatement adds no name or number that
   the sentence itself lacks. A claim whose restatement resolved a pronoun or
-  reference from another sentence ("they" -> "Spain") is **contextual**, and is
-  reused only while its whole paragraph is unchanged. A sentence stored with no
-  claims is reused only while its paragraph is unchanged.
+  reference from another sentence ("they" -> "Spain") is **contextual**. It
+  is reused while its whole paragraph is unchanged, or else when every name
+  and number it borrowed still appears in the unchanged sentences just before
+  it in the paragraph: the run of earlier sentences that are the same, in the
+  same order, as when it was stored, with no edited, new or deleted sentence
+  in between. Rename the subject, or insert a sentence between the subject and
+  the pronoun, and it is re-extracted; edit a sentence after it, and it is
+  reused. A sentence stored with no claims is reused only while its paragraph
+  is unchanged.
 - Every other sentence is re-extracted, with the full draft as context.
 
 Only claims are reused: search, fetching and verdicts always run fresh.
@@ -131,17 +137,31 @@ def segment(text: str) -> list[Sentence]:
     return sentences
 
 
+def _terms(text: str) -> set[str]:
+    return {t.casefold() for t in _TERM_RE.findall(text)}
+
+
+def borrowed_terms(standalone: str, sentence_text: str) -> set[str]:
+    """The names and numbers (capitalized words, words with a digit) in
+    ``standalone`` that the sentence itself lacks, casefolded."""
+    own = _terms(sentence_text)
+    return {
+        term.casefold()
+        for term in _TERM_RE.findall(standalone)
+        if (term[0].isupper() or any(ch.isdigit() for ch in term)) and term.casefold() not in own
+    }
+
+
 def is_contextual(standalone: str, sentence_text: str) -> bool:
     """True if ``standalone`` names something (a capitalized word or a number) the
     sentence itself does not: the restatement drew on another sentence."""
-    if not standalone:
-        return False
-    own = {t.casefold() for t in _TERM_RE.findall(sentence_text)}
-    for term in _TERM_RE.findall(standalone):
-        significant = term[0].isupper() or any(ch.isdigit() for ch in term)
-        if significant and term.casefold() not in own:
-            return True
-    return False
+    return bool(borrowed_terms(standalone, sentence_text))
+
+
+def _earlier_in_paragraph(sentences: Sequence[Sentence], index: int) -> list[Sentence]:
+    """The sentences before ``sentences[index]`` in its paragraph, in order."""
+    here = sentences[index]
+    return [s for s in sentences[:index] if s.paragraph == here.paragraph]
 
 
 # ---------------------------------------------------------------------------
@@ -169,6 +189,8 @@ class SentenceEntry(BaseModel):
 
     version: str = REUSE_VERSION
     paragraph: str
+    before: list[str] = Field(default_factory=list)
+    """Keys of the sentences before this one in its paragraph, in order."""
     claims: list[StoredClaim] = Field(default_factory=list)
     saved_at: str = ""
 
@@ -203,11 +225,50 @@ class ReusePlan:
         return bool(touched) and all(s.span in fresh for s in touched)
 
 
-def _reusable(entry: SentenceEntry, sentence: Sentence, text: str) -> list[ReusedClaim] | None:
-    """The entry's claims placed in ``text``, or None if they may not be reused."""
-    same_paragraph = entry.paragraph == sentence.paragraph_key
-    if not same_paragraph and (not entry.claims or any(c.contextual for c in entry.claims)):
-        return None
+def _unchanged_run(entry: SentenceEntry, earlier: Sequence[Sentence]) -> list[Sentence]:
+    """The sentences just before this one that match, in order, the ones stored
+    before it: from the nearest back to the first edited, new or deleted one."""
+    run: list[Sentence] = []
+    stored = entry.before
+    for offset in range(1, min(len(earlier), len(stored)) + 1):
+        if earlier[-offset].key != stored[-offset]:
+            break
+        run.append(earlier[-offset])
+    return run
+
+
+def _sources_hold(
+    entry: SentenceEntry, sentence: Sentence, earlier: Sequence[Sentence], text: str
+) -> bool:
+    """True if every name or number the contextual claims borrowed still appears
+    in the unchanged run of sentences just before ``sentence``."""
+    sentence_text = sentence.span.text_of(text)
+    needed: set[str] = set()
+    for c in entry.claims:
+        if c.contextual:
+            needed |= borrowed_terms(c.standalone, sentence_text)
+    if not needed:
+        return True
+    available: set[str] = set()
+    for s in _unchanged_run(entry, earlier):
+        available |= _terms(s.span.text_of(text))
+    return needed <= available
+
+
+def _reusable(
+    entry: SentenceEntry, sentence: Sentence, text: str, earlier: Sequence[Sentence] = ()
+) -> list[ReusedClaim] | None:
+    """The entry's claims placed in ``text``, or None if they may not be reused.
+
+    ``earlier`` is the sentences before ``sentence`` in its paragraph now.
+    """
+    if entry.paragraph != sentence.paragraph_key:
+        if not entry.claims:
+            return None
+        if any(c.contextual for c in entry.claims) and not _sources_hold(
+            entry, sentence, earlier, text
+        ):
+            return None
     length = sentence.span.end - sentence.span.start
     placed: list[ReusedClaim] = []
     for c in entry.claims:
@@ -244,9 +305,13 @@ class ClaimReuseStore:
     def plan(self, text: str) -> ReusePlan:
         """Which claims of ``text`` can be reused and which sentences need extraction."""
         plan = ReusePlan(sentences=segment(text))
-        for sentence in plan.sentences:
+        for i, sentence in enumerate(plan.sentences):
             entry = self._load(sentence.key)
-            placed = _reusable(entry, sentence, text) if entry is not None else None
+            placed = (
+                _reusable(entry, sentence, text, _earlier_in_paragraph(plan.sentences, i))
+                if entry is not None
+                else None
+            )
             if placed is None:
                 plan.fresh.append(sentence)
             else:
@@ -280,11 +345,12 @@ class ClaimReuseStore:
             )
         written = 0
         stamp = utcnow().isoformat()
-        for sentence in sentences:
+        for i, sentence in enumerate(sentences):
             if sentence.span in spanning:
                 continue
             entry = SentenceEntry(
                 paragraph=sentence.paragraph_key,
+                before=[s.key for s in _earlier_in_paragraph(sentences, i)],
                 claims=by_sentence[sentence.span],
                 saved_at=stamp,
             )

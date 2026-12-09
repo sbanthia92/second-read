@@ -4,8 +4,8 @@ Reviews a short two-paragraph draft, edits two sentences, reviews it again with
 the same claim store, and checks that every unchanged sentence whose claims were
 reused comes back with identical claims (text, standalone, type, importance).
 Unchanged sentences that were re-extracted because a claim depended on an
-edited paragraph are listed, not failed. Searches and verdicts run fresh both
-times.
+earlier sentence with an edit in between are listed, not failed. Searches
+and verdicts run fresh both times.
 
 Usage::
 
@@ -31,7 +31,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from secondread.agents.extractor.reuse import ClaimReuseStore, segment
+from secondread.agents.extractor.reuse import ClaimReuseStore, borrowed_terms, segment
 from secondread.cli.envfile import load_env_file, merge_env
 from secondread.contracts import Budget, Document, Profile, ProgressEvent, Report
 from secondread.pipeline import run_review
@@ -86,12 +86,23 @@ class ReviewCost:
 
 
 @dataclass
+class SentenceLine:
+    sentence: str
+    status: str
+    claims: int
+    borrowed: list[str] = field(default_factory=list)
+    """Names and numbers the first review's standalones took from elsewhere."""
+
+
+@dataclass
 class Outcome:
     costs: list[ReviewCost] = field(default_factory=list)
     reused_sentences: int = 0
     identical: int = 0
     differing: list[str] = field(default_factory=list)
     re_extracted_unchanged: int = 0
+    sentences: list[SentenceLine] = field(default_factory=list)
+    """Each unchanged sentence: reused or re-extracted, and what its claims borrowed."""
     passed: bool = False
     reason: str = ""
 
@@ -193,6 +204,17 @@ async def check(base: Mapping[str, str]) -> Outcome:
     after = claims_by_sentence(edited, second)
     unchanged = [s for s in after if s in before]
     for sentence in unchanged:
+        borrowed: set[str] = set()
+        for sig in before[sentence]:
+            borrowed |= borrowed_terms(sig[3], sentence)
+        outcome.sentences.append(
+            SentenceLine(
+                sentence=sentence,
+                status="reused" if sentence in reused_keys else "re-extracted",
+                claims=len(before[sentence]),
+                borrowed=sorted(borrowed),
+            )
+        )
         if sentence not in reused_keys:
             outcome.re_extracted_unchanged += 1
             continue
@@ -221,7 +243,7 @@ def markdown(outcome: Outcome) -> str:
         f"**{'PASS' if outcome.passed else 'FAIL'}**: {outcome.reason}.",
         "",
         f"- Unchanged sentences reused: {outcome.reused_sentences} ({outcome.identical} identical)",
-        f"- Unchanged sentences re-extracted (claim depended on an edited paragraph): "
+        f"- Unchanged sentences re-extracted (depended on an earlier sentence, edit in between): "
         f"{outcome.re_extracted_unchanged}",
         f"- Model cost: **${outcome.total_usd:.3f}** "
         f"(searches: {sum(c.search_calls for c in outcome.costs)})",
@@ -234,6 +256,17 @@ def markdown(outcome: Outcome) -> str:
             f"| {c.label} | {c.model_usd:.3f}{'' if c.priced else '+'} | {c.llm_calls} "
             f"| {c.search_calls} | {c.fetch_calls} | {c.extractor_message} |"
         )
+    if outcome.sentences:
+        rows += [
+            "",
+            "| Unchanged sentence | Status | Claims | Borrowed terms |",
+            "| --- | --- | --- | --- |",
+        ]
+        for line in outcome.sentences:
+            rows.append(
+                f"| {line.sentence} | {line.status} | {line.claims} "
+                f"| {', '.join(line.borrowed) or '-'} |"
+            )
     if outcome.differing:
         rows += ["", "Differing sentences:"]
         rows += [f"- {s}" for s in outcome.differing]

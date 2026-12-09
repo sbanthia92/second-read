@@ -509,14 +509,20 @@ with different claims. Each claim is stored under the hash of its sentence, with
 the hash of its paragraph, in a local folder readable only by the user. On the
 next review a sentence reuses its claims when its text is unchanged, unless one
 of its claims is contextual (its standalone names a capitalized or numeric term
-the sentence lacks, as when "it" was resolved to a company): those are reused
-only when the whole paragraph is unchanged. Sentences with nothing to reuse are
+the sentence lacks, as when "it" was resolved to a company). Those are reused
+when the whole paragraph is unchanged, or when every borrowed term still
+appears in the run of sentences just before it that are unchanged and in the
+same order as when it was stored (each entry keeps the keys of the sentences
+before it). An edit after the sentence keeps its claims; renaming the subject,
+or inserting or deleting a sentence between subject and pronoun, re-extracts
+it. Sentences with nothing to reuse are
 re-extracted with the full draft as context and a marked list of the sentences
 to extract from. Only claims are reused: searches and verdicts always run fresh.
 Cost: claims that span two sentences, sentences that had none, and code-scanned
 headings are not reused on a sentence alone (they are re-extracted, or rescanned);
-the contextual test is a heuristic, and a reference resolved from another
-paragraph is not caught; reuse ignores the review profile and focus, which the
+the contextual test is a heuristic: a reference resolved from another
+paragraph is not caught, and a claim that borrowed nothing nameable (a lowercase
+"the plan") counts as self-contained; reuse ignores the review profile and focus, which the
 extraction prompt does not use; and the stored claims (quoted sentences) stay on
 disk until the folder is deleted.
 

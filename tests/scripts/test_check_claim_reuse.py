@@ -70,10 +70,17 @@ async def test_check_passes_when_reused_claims_are_identical(monkeypatch: pytest
     monkeypatch.setattr(script, "review", fake_review)
     outcome = await script.check({"ANTHROPIC_API_KEY": "x", "TAVILY_API_KEY": "y"})
     assert outcome.passed, outcome.reason
-    # Six sentences are unchanged. The two whose claims resolved "it" sit in an
-    # edited paragraph, so they are re-extracted; the other four are reused.
-    assert (outcome.reused_sentences, outcome.identical) == (4, 4)
-    assert outcome.re_extracted_unchanged == 2
+    # Six sentences are unchanged. "It is about 50 kilometres long" borrowed
+    # "Channel Tunnel" from the unchanged sentence just before it, so it is
+    # reused. "Building it cost..." has the edited sentence in between, so it is
+    # re-extracted. The other four are self-contained and reused.
+    assert (outcome.reused_sentences, outcome.identical) == (5, 5)
+    assert outcome.re_extracted_unchanged == 1
+    lines = {line.sentence.split()[0]: line for line in outcome.sentences}
+    assert lines["It"].status == "reused" and lines["It"].borrowed == ["channel", "tunnel"]
+    assert lines["Building"].status == "re-extracted"
+    assert lines["Building"].borrowed == ["channel", "tunnel"]
+    assert "| re-extracted |" in script.markdown(outcome)
     assert outcome.total_usd == pytest.approx(0.02)
     assert "PASS" in script.markdown(outcome)
 
@@ -83,7 +90,7 @@ async def test_check_fails_when_a_reused_claim_changes(monkeypatch: pytest.Monke
     monkeypatch.setattr(sys.modules[__name__], "DRIFT", True)
     outcome = await script.check({})
     assert not outcome.passed
-    assert len(outcome.differing) == 4
+    assert len(outcome.differing) == 5
     assert "FAIL" in script.markdown(outcome)
 
 
