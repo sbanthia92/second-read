@@ -2,6 +2,22 @@
 
 <!-- mcp-name: io.github.sbanthia92/second-read -->
 
+[![PyPI version](https://img.shields.io/pypi/v/second-read)](https://pypi.org/project/second-read/)
+[![Python version](https://img.shields.io/pypi/pyversions/second-read)](https://pypi.org/project/second-read/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/sbanthia92/second-read/blob/main/LICENSE)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.sbanthia92%2Fsecond--read-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read)
+
+![A demo-mode review running in a terminal (scripted, no keys, no model calls)](https://raw.githubusercontent.com/sbanthia92/second-read/main/docs/demo.gif)
+
+**See a full report:** [sample report](https://github.com/sbanthia92/second-read/blob/main/docs/sample-report.md)
+on one of the evaluation's test articles, unedited.
+
+**Try it without keys** (demo mode: placeholder findings, no model calls):
+
+```sh
+claude mcp add second-read-demo -e SECONDREAD_FAKE=1 -- uvx second-read
+```
+
 Second Read reviews a draft the way a careful editor would, and shows its
 sources. You give it an article, a blog post or a design doc. It returns one
 report:
