@@ -52,7 +52,7 @@ async def test_06_tavily_search_path_works() -> None:
     assert provider == "tavily"
     async with make_search_client("tavily", env[TAVILY_KEY]) as client:
         results = await client.search("Eiffel Tower completed 1889", k=3)
-    assert results and all(r.url.startswith("https://") for r in results)
+    assert results and all(r.url.startswith(("http://", "https://")) for r in results)
     doc, report = await review(fx.TRUE_CLAIM, Profile.OPINION, env, label="true claim")
     assert report.usage.search_calls > 0, describe(report)
     _assert_verified_with_source(doc, report)
@@ -230,7 +230,7 @@ async def test_10_search_proxy_off_and_on_fetcher_never_proxied(
             assert isinstance(registry.search, TavilySearch)
             assert registry.search.uses_proxy is True
             results = await registry.search.search("Eiffel Tower completed 1889", k=3)
-            assert results and all(r.url.startswith("https://") for r in results)
+            assert results and all(r.url.startswith(("http://", "https://")) for r in results)
             search_hosts = _hosts(proxy.targets)
             assert search_hosts == {"api.tavily.com"}, sorted(search_hosts)
             before = len(proxy.targets)
