@@ -1,0 +1,55 @@
+# Review-level variance for issue #20: review one smoke-set draft three times
+# with the product defaults and compare the claims, their research depth and
+# verdicts across runs. Measurement only. Runs on PRs from this repository
+# that change the script or this workflow, or by hand. Model cost capped at $3.
+name: Review variance measurement
+
+on:
+  pull_request:
+    paths:
+      - scripts/measure_review_variance.py
+      - .github/workflows/review-variance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-variance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: |
+          uv python install
+          uv sync --locked --managed-python
+      - name: Measure
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TAVILY_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY and TAVILY_API_KEY repository secrets are required"
+            exit 1
+          fi
+          uv run python -m scripts.measure_review_variance --out review-variance --max-cost 3
+          cat review-variance/review-variance.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-variance
+          path: review-variance/
+          if-no-files-found: ignore
+          retention-days: 30
