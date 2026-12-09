@@ -4,6 +4,15 @@ on:
   push:
   pull_request:
 
+# A new push to a PR cancels that PR's older runs, so superseded integration
+# runs stop spending. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -24,3 +33,67 @@ jobs:
         run: uv run mypy
       - name: Offline tests
         run: uv run pytest
+
+  # Real reviews of one-line fixtures with real keys (tests/integration).
+  # Runs only after the offline checks pass, only on PRs from branches in this
+  # repository (forks cannot read secrets), and only when the PR changes code.
+  # When it skips, the job still succeeds, so it can be a required check.
+  integration:
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COST_FILE: integration-cost.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Does this PR change code?
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE...$HEAD" \
+              | grep -qE '^(secondread/|tests/integration/|pyproject\.toml$|uv\.lock$|\.github/workflows/ci\.yml$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "No code changes: integration suite skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.changes.outputs.code == 'true'
+        with:
+          enable-cache: true
+      - name: Install
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          uv python install
+          uv sync --locked --managed-python
+      - name: Integration tests
+        if: steps.changes.outputs.code == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          # Cheaper strong tier for one-line fixtures (the product default is Opus).
+          SECONDREAD_MODEL_STRONG: claude-sonnet-5-5
+          SECONDREAD_IT_COST_FILE: ${{ env.COST_FILE }}
+        # Fail rather than pass when a secret is missing: a fully skipped
+        # suite must not count as green on a PR.
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TAVILY_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY and TAVILY_API_KEY repository secrets are required"
+            exit 1
+          fi
+          uv run pytest -m integration tests/integration -rs
+      - name: Upload the cost log
+        if: always() && steps.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-cost
+          path: ${{ env.COST_FILE }}
+          if-no-files-found: ignore
+          retention-days: 30
