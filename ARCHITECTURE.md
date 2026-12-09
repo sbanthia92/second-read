@@ -501,6 +501,31 @@ target is not met: the fact-checker's source assessment ($0.25 per document)
 and verdicts ($0.10) are now most of the bill, and the two changes that cut
 research depth lost catches.
 
+**Sentence-level claim reuse on re-review** (`extractor/reuse.py`, on by
+default; `SECONDREAD_CLAIM_REUSE=off` turns it off).
+Why: a writer reviews, edits a few sentences and reviews again; re-extracting
+the whole draft costs strong-tier tokens and lets unchanged sentences come back
+with different claims. Each claim is stored under the hash of its sentence, with
+the hash of its paragraph, in a local folder readable only by the user. On the
+next review a sentence reuses its claims when its text is unchanged, unless one
+of its claims is contextual (its standalone names a capitalized or numeric term
+the sentence lacks, as when "it" was resolved to a company). Those are reused
+when the whole paragraph is unchanged, or when every borrowed term still
+appears in the run of sentences just before it that are unchanged and in the
+same order as when it was stored (each entry keeps the keys of the sentences
+before it). An edit after the sentence keeps its claims; renaming the subject,
+or inserting or deleting a sentence between subject and pronoun, re-extracts
+it. Sentences with nothing to reuse are
+re-extracted with the full draft as context and a marked list of the sentences
+to extract from. Only claims are reused: searches and verdicts always run fresh.
+Cost: claims that span two sentences, sentences that had none, and code-scanned
+headings are not reused on a sentence alone (they are re-extracted, or rescanned);
+the contextual test is a heuristic: a reference resolved from another
+paragraph is not caught, and a claim that borrowed nothing nameable (a lowercase
+"the plan") counts as self-contained; reuse ignores the review profile and focus, which the
+extraction prompt does not use; and the stored claims (quoted sentences) stay on
+disk until the folder is deleted.
+
 ### Product shape
 
 **Local and bring-your-own-key, not hosted.**
@@ -613,8 +638,10 @@ that ChatGPT and claude.ai on the web can use Second Read.
   46 verdicts, and live search changed the same 2 and no others. So the largest
   source is which claims the extractor pulls out, then the model's research
   steps; search adds almost nothing. `SECONDREAD_EXTRACTION_CACHE` (off by
-  default; it stores claims on disk) makes a re-review of identical text start
-  from the same claims. Its effect on two-run agreement has not been measured.
+  default in the product, on in eval runs unless `--fresh-extraction`) makes a
+  re-review of identical text start from the same claims, and sentence-level
+  claim reuse does the same for unchanged sentences of an edited draft. Their
+  effect on two-run agreement has not been measured.
 - **Citation fit.** A retrieved excerpt can be relevant without supporting the
   finding it is attached to (0.72-0.77 judged supportive on the smoke set).
 - **Unsupported claims.** Specific statistics and quotations that no source

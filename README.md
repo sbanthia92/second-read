@@ -177,6 +177,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_MEMORY_FIRST` | `on` to skip deep research for claims the model is confident are true (default `off`) |
 | `SECONDREAD_CITATION_CHECK` | `on` to re-check every cited excerpt with an extra model call (default `off`) |
 | `SECONDREAD_EXTRACTION_CACHE` | A directory: re-reviews of identical text reuse the same claims (default off; stores claims on disk) |
+| `SECONDREAD_CLAIM_REUSE` | `off` to extract every sentence afresh on a re-review, or a directory for the stored claims (default on, in `~/.cache/secondread/claims`; see below) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |
@@ -208,13 +209,21 @@ receives no data.
     Tavily key, to Anthropic's web search), under your key and their terms.
   - Web pages named in search results are fetched directly from your machine.
     The fetcher refuses private and local network addresses.
-- **Storage and retention.** Nothing is stored after the review finishes,
-  unless you set `SECONDREAD_EXTRACTION_CACHE`: then the claims extracted from
-  each document (sentences quoted from it) are kept in that directory, readable
-  only by you, so a re-review of the same text reuses them. Delete the
-  directory to remove them. The report is returned to your client and is not
-  kept by Second Read. Logs go to
-  your terminal and never contain keys or document text.
+- **Storage and retention.** By default the claims extracted from each
+  sentence (with the sentence's quoted words) are kept on your machine in
+  `~/.cache/secondread/claims` (or `$XDG_CACHE_HOME/secondread/claims`), in a
+  folder readable only by you. When you review an edited draft, sentences you
+  did not change reuse their claims, and only changed sentences go to the model
+  for extraction. Searches and verdicts always run fresh. A claim that depends
+  on an earlier sentence (say, "it" naming a company) is reused only if the
+  sentences before it in its paragraph, back to the one it depends on, are
+  all unchanged; edit or rename the subject, or insert a sentence in between,
+  and it is extracted again. Set `SECONDREAD_CLAIM_REUSE=off` to store
+  nothing, and delete the folder to remove what is kept. If you set
+  `SECONDREAD_EXTRACTION_CACHE`, the claims of each whole document are kept in
+  that directory too, so a re-review of identical text reuses them. The report
+  is returned to your client and is not kept by Second Read. Logs go to your
+  terminal and never contain keys or document text.
 - **Sharing.** Nothing is shared with anyone else. The only third parties are
   the model and search providers above, which you choose by supplying their keys.
 - **Keys.** Read from your environment or a `.env` file you control, and never

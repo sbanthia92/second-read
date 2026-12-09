@@ -240,6 +240,14 @@ call, and the judge), the runs in flight, and an estimate for this document
 (the pipeline's mean so far, or `--first-estimate`, default $1.50). If that
 would cross the cap, the document is skipped and the run is marked partial.
 
+Eval runs through `eval.live` reuse extracted claims: unless
+`SECONDREAD_EXTRACTION_CACHE` is already set, claims are cached per document in
+`eval/results/extraction-cache`, so repeats and re-runs of an unchanged
+document skip the extractor (searches and verdicts still run). Pass
+`--fresh-extraction` to turn the cache off when measuring the extractor
+itself, for example its run-to-run variance. Sentence-level claim reuse, on by
+default in the product, is off in eval runs.
+
 On GitHub, labelling a PR `eval` runs `.github/workflows/eval-smoke.yml`: the
 command above with a 30-minute timeout, a sticky PR comment comparing each
 metric with `eval/smoke-baseline.json` (the last smoke run on `main`), and the

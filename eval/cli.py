@@ -33,6 +33,7 @@ import argparse
 import asyncio
 import importlib
 import json
+import os
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -44,6 +45,7 @@ from eval.dataset import DatasetError, DefectType, SeededDocument, load_dataset
 from eval.fake_pipeline import builtin_pipelines
 from eval.harness import RESULTS_DIR, merge_results, rescore_reports, run_eval, save_results
 from eval.judge import LLMJudge
+from eval.live import FRESH_EXTRACTION_ENV
 from eval.metrics import DocScore
 from eval.results import EvalResults, render_costs, render_misses
 from eval.smoke import (
@@ -283,6 +285,8 @@ def parse_doc_ids(value: str) -> list[str] | None:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    if args.fresh_extraction:
+        os.environ[FRESH_EXTRACTION_ENV] = "1"
     dataset = load_dataset(args.data, ids=parse_doc_ids(args.docs))
     llm = make_llm(args.llm)
     if args.judge and llm is None:
@@ -445,6 +449,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--out", type=Path, default=RESULTS_DIR, help="results directory")
     run.add_argument("--no-save", action="store_true", help="do not write result files")
+    run.add_argument(
+        "--fresh-extraction",
+        action="store_true",
+        help="extract claims afresh (no extraction cache), to measure the extractor",
+    )
     run.add_argument("-q", "--quiet", action="store_true", help="no per-document progress")
     run.set_defaults(func=cmd_run)
     rescore = sub.add_parser(

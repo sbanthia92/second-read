@@ -45,6 +45,8 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          # Reuse extracted claims within this run (eval runs only; not the product default).
+          SECONDREAD_EXTRACTION_CACHE: ${{ runner.temp }}/extraction-cache
         run: >-
           uv run python -m eval run
           -p baseline -p full=eval.live:full

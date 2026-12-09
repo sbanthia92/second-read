@@ -413,6 +413,50 @@ async def test_extraction_cache_setting(tmp_path: Path) -> None:
         await aclose_registry(registry)
 
 
+def test_claim_reuse_setting(tmp_path: Path) -> None:
+    keys = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    home = {**keys, "HOME": str(tmp_path / "home")}
+    # On by default, in the user's cache folder.
+    assert resolve_env_config(home).claim_reuse == str(
+        tmp_path / "home" / ".cache" / "secondread" / "claims"
+    )
+    xdg = {**home, "XDG_CACHE_HOME": str(tmp_path / "xdg")}
+    assert resolve_env_config(xdg).claim_reuse == str(tmp_path / "xdg" / "secondread" / "claims")
+    assert resolve_env_config({**xdg, "SECONDREAD_CLAIM_REUSE": "on"}).claim_reuse == str(
+        tmp_path / "xdg" / "secondread" / "claims"
+    )
+    # Off, or a folder of the user's choosing.
+    for off in ("off", "0", "false", "no"):
+        assert resolve_env_config({**home, "SECONDREAD_CLAIM_REUSE": off}).claim_reuse is None
+    own = str(tmp_path / "mine")
+    assert resolve_env_config({**home, "SECONDREAD_CLAIM_REUSE": own}).claim_reuse == own
+    # No home or cache folder named: nothing is stored.
+    assert resolve_env_config(keys).claim_reuse is None
+
+
+async def test_claim_reuse_reaches_the_extractor(tmp_path: Path) -> None:
+    env = {
+        "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
+        "TAVILY_API_KEY": TAVILY_KEY,
+        "SECONDREAD_CLAIM_REUSE": str(tmp_path / "claims"),
+    }
+    registry = await _build(env)
+    try:
+        extractor = registry.get(AgentName.EXTRACTOR)
+        assert isinstance(extractor, ExtractorAgent)
+        assert extractor.reuse is not None
+        assert extractor.reuse.directory == tmp_path / "claims"
+        assert not (tmp_path / "claims").exists()  # created on first save only
+    finally:
+        await aclose_registry(registry)
+    registry = await _build({**env, "SECONDREAD_CLAIM_REUSE": "off"})
+    try:
+        extractor = registry.get(AgentName.EXTRACTOR)
+        assert isinstance(extractor, ExtractorAgent) and extractor.reuse is None
+    finally:
+        await aclose_registry(registry)
+
+
 def test_extraction_and_copy_edit_run_on_the_strong_tier() -> None:
     agents = {a.name: a for a in default_agents()}
     extractor, copyedit = agents[AgentName.EXTRACTOR], agents[AgentName.COPYEDIT]
