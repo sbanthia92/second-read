@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/sbanthia92/second-read/blob/main/LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.sbanthia92%2Fsecond--read-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read)
 
-![A review running in Claude Code](https://raw.githubusercontent.com/sbanthia92/second-read/main/docs/demo.gif)
+![A demo-mode review running in a terminal (scripted, no keys, no model calls)](https://raw.githubusercontent.com/sbanthia92/second-read/main/docs/demo.gif)
 
 **See a full report:** [sample report](https://github.com/sbanthia92/second-read/blob/main/docs/sample-report.md)
 on one of the evaluation's test articles, unedited.
