@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from secondread.contracts import AuthError, Document, Profile, Report, ResearchAction, Verdict
@@ -9,7 +11,13 @@ from secondread.pipeline import run_review
 from secondread.providers.fetch import HttpFetcher
 from secondread.providers.search import make_search_client
 from secondread.providers.search.tavily import TavilySearch
-from secondread.registry import aclose_registry, build_registry, resolve_env_config
+from secondread.registry import (
+    SEARCH_PROXY_ENV,
+    aclose_registry,
+    build_registry,
+    build_registry_from_env,
+    resolve_env_config,
+)
 from tests.integration import fixtures as fx
 from tests.integration.helpers import (
     ANTHROPIC_KEY,
@@ -122,7 +130,112 @@ async def test_09_fetcher_opens_a_real_page_and_the_review_cites_it() -> None:
     assert fetched & cited, describe(report)
 
 
-@pytest.mark.skip(reason="TODO(#50): enable once PR #50 (SECONDREAD_SEARCH_PROXY) merges")
-async def test_10_search_proxy_off_and_on_fetcher_never_proxied() -> None:
+class _TunnelProxy:
+    """A local HTTP CONNECT proxy that tunnels traffic and records each target.
+
+    Only ``host:port`` targets are recorded; no request content is read, so
+    API keys never pass through this code in the clear.
+    """
+
+    def __init__(self) -> None:
+        self.targets: list[str] = []
+        self._server: asyncio.Server | None = None
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    async def _pipe(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            while data := await reader.read(65536):
+                writer.write(data)
+                await writer.drain()
+        except (ConnectionError, asyncio.CancelledError):
+            pass
+        finally:
+            writer.close()
+
+    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        method, target, _ = head.split(b"\r\n", 1)[0].decode("latin-1").split(" ", 2)
+        if method != "CONNECT":
+            writer.write(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n")
+            await writer.drain()
+            writer.close()
+            return
+        self.targets.append(target)
+        host, port = target.rsplit(":", 1)
+        try:
+            up_reader, up_writer = await asyncio.open_connection(host, int(port))
+        except OSError:
+            writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+            await writer.drain()
+            writer.close()
+            return
+        writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+        await writer.drain()
+        for task in (
+            asyncio.create_task(self._pipe(reader, up_writer)),
+            asyncio.create_task(self._pipe(up_reader, writer)),
+        ):
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
+
+    async def __aenter__(self) -> str:
+        self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
+        port = self._server.sockets[0].getsockname()[1]
+        return f"http://127.0.0.1:{port}"
+
+    async def __aexit__(self, *exc: object) -> None:
+        assert self._server is not None
+        self._server.close()
+        for task in list(self._tasks):
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        await self._server.wait_closed()
+
+
+def _hosts(targets: list[str]) -> set[str]:
+    return {t.rsplit(":", 1)[0] for t in targets}
+
+
+async def test_10_search_proxy_off_and_on_fetcher_never_proxied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With SECONDREAD_SEARCH_PROXY unset, search goes direct; set, search uses
-    the proxy; the page fetcher never does. Needs the setting from PR #50."""
+    the proxy; the page fetcher never does."""
+    env = review_env(require(ANTHROPIC_KEY, TAVILY_KEY), **{SEARCH_PROVIDER_ENV: "tavily"})
+    proxy = _TunnelProxy()
+    async with proxy as proxy_url:
+        # Proxy variables in the process environment must change nothing:
+        # every client here is built with trust_env=False.
+        for var in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy"):
+            monkeypatch.setenv(var, proxy_url)
+
+        # Off (the default): search connects directly.
+        off_env = {k: v for k, v in env.items() if k != SEARCH_PROXY_ENV}
+        registry = build_registry_from_env(off_env)
+        try:
+            assert isinstance(registry.search, TavilySearch)
+            assert registry.search.uses_proxy is False
+            results = await registry.search.search("Eiffel Tower completed 1889", k=3)
+            assert results
+            assert proxy.targets == [], "search used a proxy with the setting unset"
+            page = await registry.fetcher.fetch(STABLE_PAGE)
+            assert page.status == 200
+            assert proxy.targets == [], "the fetcher used a proxy"
+        finally:
+            await aclose_registry(registry)
+
+        # On: search goes through the proxy; the fetcher still never does.
+        registry = build_registry_from_env({**env, SEARCH_PROXY_ENV: proxy_url})
+        try:
+            assert isinstance(registry.search, TavilySearch)
+            assert registry.search.uses_proxy is True
+            results = await registry.search.search("Eiffel Tower completed 1889", k=3)
+            assert results and all(r.url.startswith("https://") for r in results)
+            search_hosts = _hosts(proxy.targets)
+            assert search_hosts == {"api.tavily.com"}, sorted(search_hosts)
+            before = len(proxy.targets)
+            page = await registry.fetcher.fetch(STABLE_PAGE)
+            assert page.status == 200
+            assert len(proxy.targets) == before, "the fetcher used the search proxy"
+        finally:
+            await aclose_registry(registry)

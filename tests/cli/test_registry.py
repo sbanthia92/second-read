@@ -421,3 +421,107 @@ def test_extraction_and_copy_edit_run_on_the_strong_tier() -> None:
     advocate, structure = agents[AgentName.DEVILS_ADVOCATE], agents[AgentName.STRUCTURE]
     assert isinstance(advocate, DevilsAdvocateAgent) and advocate.model_tier is ModelTier.MID
     assert isinstance(structure, StructureAgent) and structure.model_tier is ModelTier.MID
+
+
+# --- SECONDREAD_SEARCH_PROXY ---------------------------------------------------
+
+PROXY_URL = "http://proxyuser:SECRET-proxy-pw@proxy.example:3128"
+
+
+def _fetcher_has_no_proxy(fetcher: object) -> bool:
+    assert isinstance(fetcher, HttpFetcher)
+    client = fetcher._client
+    return client._mounts == {} and client.trust_env is False
+
+
+async def test_search_proxy_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.setenv(var, "http://env-proxy.invalid:3128")
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).search_proxy is None
+    for off in ("", "  ", "off"):
+        assert resolve_env_config({**env, "SECONDREAD_SEARCH_PROXY": off}).search_proxy is None
+    registry = await _build(env)
+    try:
+        assert isinstance(registry.search, TavilySearch)
+        assert registry.search.uses_proxy is False
+        assert registry.search._client._mounts == {}
+        assert _fetcher_has_no_proxy(registry.fetcher)
+    finally:
+        await aclose_registry(registry)
+
+
+async def test_search_proxy_reaches_search_but_never_the_fetcher(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    env = {
+        "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
+        "TAVILY_API_KEY": TAVILY_KEY,
+        "SECONDREAD_SEARCH_PROXY": PROXY_URL,
+    }
+    config = resolve_env_config(env)
+    assert config.search_proxy == PROXY_URL
+    assert "SECRET-proxy-pw" not in repr(config)
+    registry = await _build(env)
+    try:
+        assert isinstance(registry.search, TavilySearch)
+        assert registry.search.uses_proxy is True
+        assert registry.search._client._mounts != {}
+        assert _fetcher_has_no_proxy(registry.fetcher)
+        assert "SECRET-proxy-pw" not in caplog.text
+        assert "search_proxy=on" in caplog.text
+    finally:
+        await aclose_registry(registry)
+
+
+async def test_build_registry_search_proxy_does_not_touch_the_default_fetcher() -> None:
+    registry = build_registry(
+        llm=FakeLLM(),
+        search_provider="tavily",
+        search_api_key=TAVILY_KEY,
+        search_proxy=PROXY_URL,
+    )
+    try:
+        assert isinstance(registry.search, TavilySearch)
+        assert registry.search.uses_proxy is True
+        assert _fetcher_has_no_proxy(registry.fetcher)
+    finally:
+        await aclose_registry(registry)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "proxy.example:3128",
+        "ftp://proxy.example",
+        "socks5://proxy.example:1080",
+        "http://",
+        "http://user:SECRET-proxy-pw@h:notaport",
+    ],
+)
+def test_search_proxy_must_be_an_http_url(bad: str) -> None:
+    env = {
+        "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
+        "TAVILY_API_KEY": TAVILY_KEY,
+        "SECONDREAD_SEARCH_PROXY": bad,
+    }
+    with pytest.raises(MissingSetup) as info:
+        resolve_env_config(env)
+    message = str(info.value)
+    assert "SECONDREAD_SEARCH_PROXY must be an http:// or https:// proxy URL" in message
+    assert "SECRET-proxy-pw" not in message
+
+
+async def test_search_proxy_with_anthropic_search_warns(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "SECONDREAD_SEARCH_PROXY": PROXY_URL}
+    registry = await _build(env)
+    try:
+        assert isinstance(registry.search, AnthropicSearch)
+        assert "applies only to Tavily, Brave and Exa" in caplog.text
+        assert "SECRET-proxy-pw" not in caplog.text
+        assert _fetcher_has_no_proxy(registry.fetcher)
+    finally:
+        await aclose_registry(registry)

@@ -5,6 +5,11 @@ Each adapter subclasses ``HttpSearchClient`` and implements ``_build_request``
 handles retries, error mapping, result cleanup and key hygiene: the key is
 held in a ``Secret`` whose ``repr`` is masked and it never appears in error
 messages.
+
+Search clients ignore proxy environment variables (``trust_env=False``). An
+explicit ``proxy`` URL, set from ``SECONDREAD_SEARCH_PROXY``, routes this
+client's requests through that proxy and nothing else; the page fetcher never
+uses a proxy.
 """
 
 from __future__ import annotations
@@ -89,8 +94,10 @@ class HttpSearchClient(ABC):
     """Base ``SearchClient`` over a JSON HTTP API.
 
     ``transport`` lets tests inject ``httpx.MockTransport``; ``retry`` controls
-    backoff (inject a no-op sleep in tests). Use as an async context manager
-    or call ``aclose`` to release connections.
+    backoff (inject a no-op sleep in tests). ``proxy`` (an ``http://`` or
+    ``https://`` URL) sends requests through that proxy; ``None``, the default,
+    connects directly. Environment proxy variables are never read. Use as an
+    async context manager or call ``aclose`` to release connections.
     """
 
     #: Provider name used in error messages and the comparison script.
@@ -106,22 +113,30 @@ class HttpSearchClient(ABC):
         retry: RetryPolicy | None = None,
         timeout: httpx.Timeout | float = DEFAULT_TIMEOUT,
         base_url: str | None = None,
+        proxy: str | None = None,
     ) -> None:
         if not api_key or not api_key.strip():
             raise AuthError(f"{self.name}: missing API key")
         self._key = Secret(api_key.strip())
         self._retry = retry or RetryPolicy()
         self._base_url = base_url
+        self._proxy = proxy or None
         self._client = httpx.AsyncClient(
             transport=transport,
             timeout=timeout,
             headers={"User-Agent": USER_AGENT},
             trust_env=False,
+            proxy=self._proxy,
             follow_redirects=False,
         )
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(api_key=***)"
+
+    @property
+    def uses_proxy(self) -> bool:
+        """True when requests go through an explicitly configured proxy."""
+        return self._proxy is not None
 
     async def __aenter__(self) -> Self:
         return self

@@ -169,6 +169,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `ANTHROPIC_API_KEY` | Anthropic model key |
 | `TAVILY_API_KEY` | Web search key (recommended; without it, Anthropic web search is used) |
 | `SECONDREAD_SEARCH_PROVIDER` | `tavily` or `anthropic` to choose the search provider when both keys are set |
+| `SECONDREAD_SEARCH_PROXY` | An `http://` or `https://` proxy URL for Tavily search only (default off; see below) |
 | `SECONDREAD_MODEL_CHEAP`, `_MID`, `_STRONG` | Override the model used for each tier |
 | `SECONDREAD_ASSESS_EFFORT` | Thinking effort for judging sources: `low`, `medium` (default) or `high` |
 | `SECONDREAD_DEVILS_ADVOCATE_TIER` | Model tier for the devil's advocate: `mid` (default, Sonnet) or `strong` (Opus) |
@@ -179,6 +180,19 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |
+
+### Search behind a proxy
+
+By default search connects directly and ignores `HTTP_PROXY` / `HTTPS_PROXY`.
+If your network only allows outbound traffic through a proxy, set
+`SECONDREAD_SEARCH_PROXY` to its URL (for example `http://proxy.internal:3128`).
+Only the Tavily, Brave and Exa search clients use it; Anthropic web search
+does not, and the page fetcher never uses a proxy, because its checks against
+private and local addresses depend on connecting itself.
+
+Enable it only with a proxy you trust. A proxy that terminates TLS can read
+your search API key and every search query, which is built from your
+document's claims.
 
 ## Privacy
 

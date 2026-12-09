@@ -8,6 +8,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``ANTHROPIC_API_KEY`` | LLM key (required) |
 | ``TAVILY_API_KEY`` | search key (recommended; without it, Anthropic web search) |
 | ``SECONDREAD_SEARCH_PROVIDER`` | ``tavily`` or ``anthropic``: force a search provider |
+| ``SECONDREAD_SEARCH_PROXY`` | proxy URL for Tavily/Brave/Exa search only (default off) |
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
 | ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
 | ``SECONDREAD_DEVILS_ADVOCATE_TIER`` | model tier for the devil's advocate (mid default, strong) |
@@ -38,6 +39,7 @@ import logging
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 from secondread.agents.copyedit import CopyEditAgent
 from secondread.agents.devils_advocate import DevilsAdvocateAgent
@@ -73,6 +75,7 @@ __all__ = [
     "PROMPT_CACHE_ENV",
     "SEARCH_KEY_VARS",
     "SEARCH_PROVIDER_ENV",
+    "SEARCH_PROXY_ENV",
     "EnvConfig",
     "aclose_registry",
     "build_registry",
@@ -83,6 +86,13 @@ __all__ = [
 
 LLM_PROVIDER_ENV = "SECONDREAD_LLM_PROVIDER"
 SEARCH_PROVIDER_ENV = "SECONDREAD_SEARCH_PROVIDER"
+SEARCH_PROXY_ENV = "SECONDREAD_SEARCH_PROXY"
+"""Opt-in proxy URL for the HTTP search clients (Tavily, Brave, Exa) only.
+
+Unset, search connects directly and ignores proxy environment variables. The
+page fetcher never uses a proxy: its SSRF checks rely on connecting itself.
+The URL may carry credentials, so it is never logged or shown in errors."""
+_PROXY_SCHEMES = ("http", "https")
 
 LLM_KEY_VARS: dict[str, str] = {
     "anthropic": "ANTHROPIC_API_KEY",
@@ -164,6 +174,7 @@ class EnvConfig:
     memory_first: bool = MEMORY_FIRST_DEFAULT
     check_citations: bool = CITATION_CHECK_DEFAULT
     extraction_cache: str | None = None
+    search_proxy: str | None = field(default=None, repr=False)
 
 
 def _get(env: Mapping[str, str], name: str) -> str:
@@ -214,6 +225,23 @@ def _choose(
     return None
 
 
+def _proxy(env: Mapping[str, str], problems: list[str]) -> str | None:
+    value = _get(env, SEARCH_PROXY_ENV)
+    if not value or value.lower() in _OFF:
+        return None
+    try:
+        parts = urlsplit(value)
+        valid = parts.scheme.lower() in _PROXY_SCHEMES and bool(parts.hostname)
+        _ = parts.port  # raises ValueError on a bad port
+    except ValueError:
+        valid = False
+    if not valid:
+        # Never echo the value: a proxy URL can hold a username and password.
+        problems.append(f"{SEARCH_PROXY_ENV} must be an http:// or https:// proxy URL")
+        return None
+    return value
+
+
 def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     """Resolve providers, keys and model overrides from ``env`` (default ``os.environ``).
 
@@ -239,6 +267,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     deep_by_length = _flag(source, DEEP_BY_LENGTH_ENV, DEEP_BY_LENGTH_DEFAULT, problems)
     memory_first = _flag(source, MEMORY_FIRST_ENV, MEMORY_FIRST_DEFAULT, problems)
     check_citations = _flag(source, CITATION_CHECK_ENV, CITATION_CHECK_DEFAULT, problems)
+    search_proxy = _proxy(source, problems)
     extraction_cache = _get(source, EXTRACTION_CACHE_ENV) or None
     if extraction_cache is not None and extraction_cache.lower() in _OFF:
         extraction_cache = None
@@ -268,6 +297,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         memory_first=memory_first,
         check_citations=check_citations,
         extraction_cache=extraction_cache,
+        search_proxy=search_proxy,
     )
 
 
@@ -309,6 +339,7 @@ def build_registry(
     models: Mapping[ModelTier | str, str] | None = None,
     llm_options: Mapping[str, object] | None = None,
     words_per_deep_claim: int | None = None,
+    search_proxy: str | None = None,
 ) -> AgentRegistry:
     """Build a registry from explicit clients, or from provider names and keys.
 
@@ -317,7 +348,9 @@ def build_registry(
     the SSRF-safe ``HttpFetcher`` and ``agents`` to ``default_agents()``.
     ``llm_options`` are passed to the LLM adapter (for example
     ``cache_prompts``). ``words_per_deep_claim`` scales deep research to the
-    document's length (see ``AgentRegistry``).
+    document's length (see ``AgentRegistry``). ``search_proxy`` routes the
+    Tavily, Brave or Exa client built from ``search_provider`` through that
+    proxy (Anthropic search ignores it); the fetcher never gets a proxy.
     """
     if llm is None:
         if not llm_provider or not llm_api_key:
@@ -338,7 +371,7 @@ def build_registry(
             )
         from secondread.providers.search import make_search_client
 
-        search = make_search_client(search_provider, search_api_key)
+        search = make_search_client(search_provider, search_api_key, proxy=search_proxy)
     if fetcher is None:
         from secondread.providers.fetch import HttpFetcher
 
@@ -374,15 +407,23 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             extraction_cache=config.extraction_cache,
         ),
         words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,
+        search_proxy=config.search_proxy,
         llm_options={
             "cache_prompts": config.cache_prompts,
             "tag_effort": {tag: config.assess_effort for tag in ASSESS_TAGS},
         },
     )
+    if config.search_proxy and config.search_provider == "anthropic":
+        log.warning(
+            "%s is set but applies only to Tavily, Brave and Exa search; "
+            "Anthropic search does not use it",
+            SEARCH_PROXY_ENV,
+        )
     log.info(
-        "registry built: llm=%s search=%s agents=%d",
+        "registry built: llm=%s search=%s search_proxy=%s agents=%d",
         config.llm_provider,
         config.search_provider,
+        "on" if config.search_proxy else "off",
         len(registry.agents),
     )
     return registry
