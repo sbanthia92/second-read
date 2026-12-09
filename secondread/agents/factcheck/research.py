@@ -161,6 +161,8 @@ class ClaimOutcome:
     usage: Usage = field(default_factory=Usage)
     verdict: Verdict | None = None
     error: str | None = None
+    could_not_confirm: bool = False
+    """True for a "could not verify" verdict (never stored in the verdict cache)."""
 
 
 class ClaimResearch:
@@ -191,6 +193,7 @@ class ClaimResearch:
         self.usage = Usage()
         self.tokens_used = 0
         self.searches_used = 0
+        self.cached_searches = 0
         self.actions = 0
         self.iteration = 1
         self.sources: dict[str, Source] = {}
@@ -237,6 +240,16 @@ class ClaimResearch:
     async def _search(self, query: str) -> list[SearchResult]:
         if self.searches_used >= self.max_searches:
             raise BudgetExceeded("claim search budget exhausted")
+        # A search the review cache already holds costs no search call and no
+        # job search budget (``CachingSearchClient.peek``). It still counts
+        # toward this claim's own allowance, so the loop takes the same shape.
+        peek = getattr(self.ctx.search, "peek", None)
+        if callable(peek):
+            cached = peek(query, SEARCH_K)
+            if isinstance(cached, list):
+                self.searches_used += 1
+                self.cached_searches += 1
+                return cached
         self.ctx.meter.require_search()
         # Charge before awaiting so concurrent claims cannot overspend the job.
         self.searches_used += 1
@@ -949,5 +962,6 @@ class ClaimResearch:
                 )
             )
         self.outcome.verdict = verdict
+        self.outcome.could_not_confirm = verdict is Verdict.UNSUPPORTED and could_not_confirm
         self.outcome.usage = self.usage
         return self.outcome

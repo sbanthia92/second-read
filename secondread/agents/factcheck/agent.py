@@ -13,23 +13,34 @@ cap, or that find the budget exhausted, are marked ``unchecked``. Provider
 failures degrade the affected claims to ``unchecked`` and set
 ``AgentResult.error``, as does a run where most page fetches failed; the job
 never fails because of the fact-checker.
+
+With a ``VerdictCache`` (the review cache, issue #13), a claim whose text,
+surrounding context, model, prompt version, profile and research depth match
+a stored verdict reuses it and skips research entirely. After research, every
+verdict except "could not verify" and unchecked ones is stored. Edit the
+claim or its paragraph and it is checked again.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
+import hashlib
 from collections import Counter
+from pathlib import Path
 
 from secondread.agents.factcheck import prompts
 from secondread.agents.factcheck.research import (
     ClaimOutcome,
     ClaimResearch,
     estimate_tokens,
+    surrounding_context,
 )
 from secondread.agents.factcheck.schemas import DebateReply, TriageReply
 from secondread.agents.factcheck.sources import Source, has_checkable_detail
 from secondread.contracts import (
+    AddResearchStep,
     AgentName,
     AgentResult,
     Claim,
@@ -41,12 +52,16 @@ from secondread.contracts import (
     ModelTier,
     ProgressEvent,
     ProgressStep,
+    ResearchAction,
+    ResearchStep,
     ReviewContext,
     SecondReadError,
     SetVerdict,
     Usage,
     Verdict,
+    new_id,
 )
+from secondread.providers.cache import CachedVerdict, DiskCache, VerdictCache
 
 DEFAULT_MAX_CLAIMS = 20
 DEFAULT_DEEP_CLAIMS = 5
@@ -63,6 +78,102 @@ def _describe(exc: BaseException) -> str:
     """Short, safe error text (provider messages never contain keys or document text)."""
     message = " ".join(str(exc).split())[:200]
     return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+
+
+_PROMPT_FILES = ("prompts.py", "schemas.py", "research.py", "sources.py", "agent.py")
+"""Files whose text defines how a verdict is reached; any edit to them changes
+``prompt_version`` and so retires every cached verdict."""
+
+
+@functools.cache
+def prompt_version() -> str:
+    """A hash of the fact-check prompts and verdict rules (``_PROMPT_FILES``)."""
+    digest = hashlib.sha256()
+    here = Path(__file__).parent
+    for name in _PROMPT_FILES:
+        try:
+            digest.update((here / name).read_bytes())
+        except OSError:
+            digest.update(name.encode())
+    return digest.hexdigest()[:16]
+
+
+def _model_id(llm: object) -> str:
+    """Which model (and assessment effort) judges claims, for the verdict cache key."""
+    model_for = getattr(llm, "model_for", None)
+    model = model_for(ModelTier.MID) if callable(model_for) else ""
+    effort = getattr(llm, "tag_effort", {}).get(prompts.TAG_ASSESS, "")
+    return f"{type(llm).__name__}:{model}:{effort}"
+
+
+def verdict_key(ctx: ReviewContext, claim: Claim, *, deep: bool, check_support: bool) -> str:
+    """The verdict cache key for ``claim`` in this review."""
+    context = surrounding_context(ctx.document.text, claim.span.start, claim.span.end)
+    return DiskCache.key_of(
+        "verdict",
+        claim.text,
+        claim.standalone,
+        context,
+        _model_id(ctx.llm),
+        prompt_version(),
+        ctx.profile.value,
+        deep,
+        check_support,
+    )
+
+
+def _replay(claim: Claim, cached: CachedVerdict) -> ClaimOutcome:
+    """Re-attach a cached verdict, its research trail and findings to ``claim``."""
+    outcome = ClaimOutcome(claim_id=claim.id, verdict=cached.verdict)
+    outcome.updates.extend(AddResearchStep(claim_id=claim.id, step=step) for step in cached.steps)
+    outcome.updates.append(
+        AddResearchStep(
+            claim_id=claim.id,
+            step=ResearchStep(
+                agent=AgentName.FACTCHECK,
+                iteration=1,
+                action=ResearchAction.STOP,
+                input="review cache",
+                summary="Reused the verdict from a review of the same claim on "
+                f"{cached.saved_at:%Y-%m-%d %H:%M} UTC.",
+            ),
+        )
+    )
+    outcome.updates.append(
+        SetVerdict(
+            claim_id=claim.id,
+            verdict=cached.verdict,
+            evidence=cached.evidence,
+            confidence=cached.confidence,
+            note=cached.note,
+        )
+    )
+    outcome.findings.extend(
+        f.model_copy(update={"id": new_id("find"), "span": claim.span, "claim_ids": [claim.id]})
+        for f in cached.findings
+    )
+    return outcome
+
+
+def _storable(outcome: ClaimOutcome, claim: Claim) -> CachedVerdict | None:
+    """``outcome`` as a cache entry, or None if it must not be reused."""
+    if outcome.error or outcome.could_not_confirm:
+        return None
+    if outcome.verdict not in (Verdict.VERIFIED, Verdict.WRONG, Verdict.UNSUPPORTED):
+        return None
+    verdicts = [u for u in outcome.updates if isinstance(u, SetVerdict)]
+    if not verdicts:
+        return None
+    final = verdicts[-1]
+    return CachedVerdict(
+        claim=claim.text,
+        verdict=final.verdict,
+        evidence=final.evidence,
+        confidence=final.confidence,
+        note=final.note,
+        findings=outcome.findings,
+        steps=[u.step for u in outcome.updates if isinstance(u, AddResearchStep)],
+    )
 
 
 def _fetch_problem(researches: list[ClaimResearch]) -> str:
@@ -95,7 +206,9 @@ class FactCheckAgent:
         concurrency: int = DEFAULT_CONCURRENCY,
         memory_first: bool = False,
         check_citations: bool = False,
+        verdict_cache: VerdictCache | None = None,
     ) -> None:
+        self.verdict_cache = verdict_cache
         self.max_claims = max_claims
         self.default_deep_claims = default_deep_claims
         self.concurrency = max(1, concurrency)
@@ -136,10 +249,33 @@ class FactCheckAgent:
         skipped: list[Claim] = []
         for index, claim in enumerate(claims):
             (selected if index < self.max_claims or claim.id in deep_ids else skipped).append(claim)
+        # Review cache: a stored verdict for the same claim in the same context
+        # skips research (and triage) for that claim.
+        keys: dict[str, str] = {}
+        reused: dict[str, ClaimOutcome] = {}
+        if self.verdict_cache is not None:
+            for claim in selected:
+                key = verdict_key(
+                    ctx, claim, deep=claim.id in deep_ids, check_support=self.check_citations
+                )
+                cached = self.verdict_cache.get(key)
+                if cached is None:
+                    keys[claim.id] = key
+                else:
+                    reused[claim.id] = _replay(claim, cached)
+            if reused:
+                ctx.emit_progress(
+                    ProgressEvent(
+                        step=ProgressStep.REVIEWING,
+                        message=f"Reusing {len(reused)} cached fact-check verdict(s)",
+                        percent=0.0,
+                    )
+                )
+        to_check = [c for c in selected if c.id not in reused]
         triage_usage = Usage()
         if self.memory_first and deep_ids:
             settled, triage_usage = await self._triage(
-                ctx, [c for c in selected if c.id in deep_ids]
+                ctx, [c for c in to_check if c.id in deep_ids]
             )
             deep_ids -= settled
 
@@ -154,8 +290,8 @@ class FactCheckAgent:
                 ctx.emit_progress(
                     ProgressEvent(
                         step=ProgressStep.REVIEWING,
-                        message=f"Fact-checking claim {started} of {len(selected)}",
-                        percent=100.0 * (started - 1) / len(selected),
+                        message=f"Fact-checking claim {started} of {len(to_check)}",
+                        percent=100.0 * (started - 1) / len(to_check),
                     )
                 )
                 budget = plan.budget_for(claim.id) if plan is not None else ClaimBudget()
@@ -172,7 +308,8 @@ class FactCheckAgent:
                 except SecondReadError as exc:
                     return research.fail(exc)
 
-        outcomes = await asyncio.gather(*(check(c) for c in selected))
+        checked = iter(await asyncio.gather(*(check(c) for c in to_check)))
+        outcomes = [reused[c.id] if c.id in reused else next(checked) for c in selected]
 
         # Second look: claims in one document share a subject, so pages fetched
         # for one claim often settle another. No new searches or fetches.
@@ -199,6 +336,13 @@ class FactCheckAgent:
                 )
             )
             await asyncio.gather(*(revisit(r) for r in unsettled))
+
+        if self.verdict_cache is not None:
+            for research in researches:
+                entry = _storable(research.outcome, research.claim)
+                stored_key = keys.get(research.claim.id)
+                if entry is not None and stored_key is not None:
+                    self.verdict_cache.put(stored_key, entry)
 
         updates: list[LedgerUpdate] = []
         findings = []

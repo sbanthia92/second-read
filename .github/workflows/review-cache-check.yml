@@ -1,0 +1,48 @@
+# Real-key check for the review cache (issue #13): review the smoke draft twice
+# with one cache, and confirm the second review reuses every stored fact-check
+# verdict unchanged, with no research for those claims. Capped at $2 of model
+# tokens (the script stops early above that); about 40 searches. Starts when a
+# PR from a branch in this repository is labelled `review-cache-check` (remove
+# and re-add the label to run it again), or by hand. Advisory: not a required check.
+name: Review cache check
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-cache-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Forked PRs cannot read secrets, so they skip the run.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'review-cache-check' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: |
+          uv python install
+          uv sync --locked --managed-python
+      - name: Review the smoke draft twice with one review cache
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TAVILY_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY and TAVILY_API_KEY repository secrets are required"
+            exit 1
+          fi
+          uv run python -m scripts.check_review_cache --json review-cache-check.json

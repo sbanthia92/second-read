@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from secondread.agents.structure import StructureAgent
 from secondread.contracts import AgentName, MissingSetup, ModelTier
 from secondread.mcp_local.wiring import load_registry_builder
 from secondread.orchestrator import AgentRegistry
+from secondread.providers.cache import CachingFetcher, CachingSearchClient
 from secondread.providers.fetch import HttpFetcher
 from secondread.providers.llm import AnthropicLLM, OpenAILLM
 from secondread.providers.search import PROVIDERS, AnthropicSearch, TavilySearch
@@ -453,6 +455,74 @@ async def test_claim_reuse_reaches_the_extractor(tmp_path: Path) -> None:
     try:
         extractor = registry.get(AgentName.EXTRACTOR)
         assert isinstance(extractor, ExtractorAgent) and extractor.reuse is None
+    finally:
+        await aclose_registry(registry)
+
+
+def test_review_cache_setting(tmp_path: Path) -> None:
+    keys = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    home = {**keys, "HOME": str(tmp_path / "home")}
+    # On by default, in the user's cache folder, for 24 hours.
+    config = resolve_env_config(home)
+    assert config.review_cache == str(tmp_path / "home" / ".cache" / "secondread" / "review")
+    assert (config.search_cache_hours, config.verdict_cache_hours) == (24.0, 24.0)
+    xdg = {**home, "XDG_CACHE_HOME": str(tmp_path / "xdg")}
+    assert resolve_env_config(xdg).review_cache == str(tmp_path / "xdg" / "secondread" / "review")
+    assert resolve_env_config({**xdg, "SECONDREAD_REVIEW_CACHE": "on"}).review_cache == str(
+        tmp_path / "xdg" / "secondread" / "review"
+    )
+    # Off, or a folder of the user's choosing.
+    for off in ("off", "0", "false", "no"):
+        assert resolve_env_config({**home, "SECONDREAD_REVIEW_CACHE": off}).review_cache is None
+    own = str(tmp_path / "mine")
+    assert resolve_env_config({**home, "SECONDREAD_REVIEW_CACHE": own}).review_cache == own
+    # No home or cache folder named: nothing is stored.
+    assert resolve_env_config(keys).review_cache is None
+    # How long entries last.
+    hours = {"SECONDREAD_SEARCH_CACHE_HOURS": "6", "SECONDREAD_VERDICT_CACHE_HOURS": "0.5"}
+    config = resolve_env_config({**home, **hours})
+    assert (config.search_cache_hours, config.verdict_cache_hours) == (6.0, 0.5)
+    for bad in ("0", "-1", "soon", "inf", "nan"):
+        with pytest.raises(MissingSetup, match="SECONDREAD_SEARCH_CACHE_HOURS"):
+            resolve_env_config({**home, "SECONDREAD_SEARCH_CACHE_HOURS": bad})
+        with pytest.raises(MissingSetup, match="SECONDREAD_VERDICT_CACHE_HOURS"):
+            resolve_env_config({**home, "SECONDREAD_VERDICT_CACHE_HOURS": bad})
+
+
+async def test_review_cache_wraps_search_fetch_and_fact_check(tmp_path: Path) -> None:
+    env = {
+        "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
+        "TAVILY_API_KEY": TAVILY_KEY,
+        "SECONDREAD_REVIEW_CACHE": str(tmp_path / "review"),
+        "SECONDREAD_SEARCH_CACHE_HOURS": "6",
+        "SECONDREAD_VERDICT_CACHE_HOURS": "12",
+    }
+    registry = await _build(env)
+    try:
+        search, fetcher = registry.search, registry.fetcher
+        assert isinstance(search, CachingSearchClient)
+        assert isinstance(search.inner, TavilySearch)
+        assert search.provider == "tavily"
+        assert search.cache.directory == tmp_path / "review" / "search"
+        assert search.cache.ttl == timedelta(hours=6)
+        assert isinstance(fetcher, CachingFetcher)
+        assert isinstance(fetcher.inner, HttpFetcher)  # the SSRF-guarded fetcher
+        assert fetcher.cache.directory == tmp_path / "review" / "pages"
+        factcheck = registry.get(AgentName.FACTCHECK)
+        assert isinstance(factcheck, FactCheckAgent)
+        assert factcheck.verdict_cache is not None
+        assert factcheck.verdict_cache.cache.directory == tmp_path / "review" / "verdicts"
+        assert factcheck.verdict_cache.cache.ttl == timedelta(hours=12)
+        _assert_no_keys(repr(search) + repr(fetcher))
+        assert not (tmp_path / "review").exists()  # created on first store only
+    finally:
+        await aclose_registry(registry)
+    registry = await _build({**env, "SECONDREAD_REVIEW_CACHE": "off"})
+    try:
+        assert isinstance(registry.search, TavilySearch)
+        assert isinstance(registry.fetcher, HttpFetcher)
+        factcheck = registry.get(AgentName.FACTCHECK)
+        assert isinstance(factcheck, FactCheckAgent) and factcheck.verdict_cache is None
     finally:
         await aclose_registry(registry)
 

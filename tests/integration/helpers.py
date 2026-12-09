@@ -32,6 +32,7 @@ from secondread.orchestrator import AgentRegistry
 from secondread.pipeline import run_review
 from secondread.registry import (
     CLAIM_REUSE_ENV,
+    REVIEW_CACHE_ENV,
     aclose_registry,
     build_registry_from_env,
     resolve_env_config,
@@ -86,12 +87,14 @@ def require(*names: str) -> dict[str, str]:
 def review_env(env: Mapping[str, str], **overrides: str | None) -> dict[str, str]:
     """The environment a review in this suite runs with.
 
-    Drops caching and fake-mode settings, turns sentence-level claim reuse off
-    (each test extracts afresh), pins the cheaper strong-tier model
-    unless one is set, then applies ``overrides`` (``None`` removes a variable).
+    Drops caching and fake-mode settings, turns sentence-level claim reuse and
+    the review cache off (each test extracts and researches afresh), pins the
+    cheaper strong-tier model unless one is set, then applies ``overrides``
+    (``None`` removes a variable).
     """
     out = {k: v for k, v in env.items() if k not in DROPPED_VARS}
     out[CLAIM_REUSE_ENV] = "off"
+    out[REVIEW_CACHE_ENV] = "off"
     out.setdefault(STRONG_MODEL_ENV, IT_STRONG_MODEL)
     for name, value in overrides.items():
         if value is None:
