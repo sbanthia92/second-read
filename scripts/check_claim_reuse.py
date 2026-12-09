@@ -38,6 +38,7 @@ from secondread.pipeline import run_review
 from secondread.registry import (
     CLAIM_REUSE_ENV,
     EXTRACTION_CACHE_ENV,
+    REVIEW_CACHE_ENV,
     aclose_registry,
     build_registry_from_env,
 )
@@ -120,9 +121,11 @@ def apply_edits(text: str) -> str:
 
 
 def review_env(base: Mapping[str, str], store: Path) -> dict[str, str]:
-    """``base`` with the whole-draft cache and fake mode off and claim reuse in ``store``."""
+    """``base`` with the whole-draft cache, review cache and fake mode off and claim
+    reuse in ``store``."""
     env = {k: v for k, v in base.items() if k not in (EXTRACTION_CACHE_ENV, "SECONDREAD_FAKE")}
     env[CLAIM_REUSE_ENV] = str(store)
+    env[REVIEW_CACHE_ENV] = "off"
     return env
 
 

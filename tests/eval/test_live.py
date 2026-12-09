@@ -4,7 +4,7 @@ import pytest
 
 from eval import live
 from secondread.contracts import MissingSetup
-from secondread.registry import CLAIM_REUSE_ENV, EXTRACTION_CACHE_ENV
+from secondread.registry import CLAIM_REUSE_ENV, EXTRACTION_CACHE_ENV, REVIEW_CACHE_ENV
 
 
 def test_load_env_fills_only_unset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -29,6 +29,7 @@ def test_live_pipeline_without_keys_raises_missing_setup(monkeypatch: pytest.Mon
         "EXA_API_KEY",
         EXTRACTION_CACHE_ENV,
         CLAIM_REUSE_ENV,
+        REVIEW_CACHE_ENV,
         live.FRESH_EXTRACTION_ENV,
     ):
         monkeypatch.setenv(var, "")  # also restores the eval defaults set below
@@ -43,13 +44,22 @@ def test_eval_defaults_turn_the_extraction_cache_on():
     live.apply_eval_defaults(env)
     assert env[EXTRACTION_CACHE_ENV] == str(live.EVAL_EXTRACTION_CACHE)
     assert env[CLAIM_REUSE_ENV] == "off"
+    assert env[REVIEW_CACHE_ENV] == "off"
     assert "results" in live.EVAL_EXTRACTION_CACHE.parts  # gitignored
 
 
 def test_eval_defaults_keep_explicit_settings():
-    env = {EXTRACTION_CACHE_ENV: "/somewhere", CLAIM_REUSE_ENV: "/claims"}
+    env = {
+        EXTRACTION_CACHE_ENV: "/somewhere",
+        CLAIM_REUSE_ENV: "/claims",
+        REVIEW_CACHE_ENV: "/review",
+    }
     live.apply_eval_defaults(env)
-    assert env == {EXTRACTION_CACHE_ENV: "/somewhere", CLAIM_REUSE_ENV: "/claims"}
+    assert env == {
+        EXTRACTION_CACHE_ENV: "/somewhere",
+        CLAIM_REUSE_ENV: "/claims",
+        REVIEW_CACHE_ENV: "/review",
+    }
 
 
 def test_fresh_extraction_turns_both_caches_off():
@@ -57,6 +67,7 @@ def test_fresh_extraction_turns_both_caches_off():
     live.apply_eval_defaults(env)
     assert env[EXTRACTION_CACHE_ENV] == "off"
     assert env[CLAIM_REUSE_ENV] == "off"
+    assert env[REVIEW_CACHE_ENV] == "off"
 
 
 def test_run_fresh_extraction_flag(monkeypatch: pytest.MonkeyPatch):

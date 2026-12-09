@@ -17,6 +17,9 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_CITATION_CHECK`` | ``on`` / ``off``: check each cited excerpt (default off) |
 | ``SECONDREAD_EXTRACTION_CACHE`` | directory: reuse claims for a re-review of the same text |
 | ``SECONDREAD_CLAIM_REUSE`` | ``off`` or a directory: reuse claims of unchanged sentences |
+| ``SECONDREAD_REVIEW_CACHE`` | ``off`` or a directory: reuse searches, pages and verdicts |
+| ``SECONDREAD_SEARCH_CACHE_HOURS`` | hours to reuse searches and pages (default 24) |
+| ``SECONDREAD_VERDICT_CACHE_HOURS`` | hours to reuse fact-check verdicts (default 24) |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic. Search uses Tavily when ``TAVILY_API_KEY``
@@ -60,6 +63,13 @@ from secondread.contracts import (
 )
 from secondread.orchestrator import AgentRegistry
 from secondread.orchestrator.planning import WORDS_PER_DEEP_CLAIM
+from secondread.providers.cache import (
+    DEFAULT_SEARCH_HOURS,
+    DEFAULT_VERDICT_HOURS,
+    CachingFetcher,
+    CachingSearchClient,
+    VerdictCache,
+)
 
 log = logging.getLogger(__name__)
 
@@ -76,9 +86,12 @@ __all__ = [
     "MEMORY_FIRST_ENV",
     "MODEL_ENV",
     "PROMPT_CACHE_ENV",
+    "REVIEW_CACHE_ENV",
+    "SEARCH_CACHE_HOURS_ENV",
     "SEARCH_KEY_VARS",
     "SEARCH_PROVIDER_ENV",
     "SEARCH_PROXY_ENV",
+    "VERDICT_CACHE_HOURS_ENV",
     "EnvConfig",
     "aclose_registry",
     "build_registry",
@@ -146,16 +159,37 @@ CLAIM_REUSE_SUBDIR = ("secondread", "claims")
 """Default store: ``$XDG_CACHE_HOME/secondread/claims``, else ``~/.cache/secondread/claims``."""
 
 
-def default_claim_reuse_dir(env: Mapping[str, str]) -> str | None:
-    """The default sentence-level claim store for ``env``, or None if it names no
-    cache or home directory (then reuse stays off)."""
+def _cache_base(env: Mapping[str, str]) -> str | None:
+    """``$XDG_CACHE_HOME``, else ``~/.cache``, or None if ``env`` names neither."""
     base = (env.get("XDG_CACHE_HOME") or "").strip()
     if not base:
         home = (env.get("HOME") or env.get("USERPROFILE") or "").strip()
         if not home:
             return None
         base = os.path.join(home, ".cache")
-    return os.path.join(base, *CLAIM_REUSE_SUBDIR)
+    return base
+
+
+def default_claim_reuse_dir(env: Mapping[str, str]) -> str | None:
+    """The default sentence-level claim store for ``env``, or None if it names no
+    cache or home directory (then reuse stays off)."""
+    base = _cache_base(env)
+    return None if base is None else os.path.join(base, *CLAIM_REUSE_SUBDIR)
+
+
+REVIEW_CACHE_ENV = "SECONDREAD_REVIEW_CACHE"
+REVIEW_CACHE_SUBDIR = ("secondread", "review")
+"""Default review cache: ``$XDG_CACHE_HOME/secondread/review``, else
+``~/.cache/secondread/review``, with ``search``, ``pages`` and ``verdicts`` inside."""
+SEARCH_CACHE_HOURS_ENV = "SECONDREAD_SEARCH_CACHE_HOURS"
+VERDICT_CACHE_HOURS_ENV = "SECONDREAD_VERDICT_CACHE_HOURS"
+
+
+def default_review_cache_dir(env: Mapping[str, str]) -> str | None:
+    """The default review cache for ``env``, or None if it names no cache or home
+    directory (then the review cache stays off)."""
+    base = _cache_base(env)
+    return None if base is None else os.path.join(base, *REVIEW_CACHE_SUBDIR)
 
 
 CITATION_CHECK_ENV = "SECONDREAD_CITATION_CHECK"
@@ -195,6 +229,9 @@ class EnvConfig:
     check_citations: bool = CITATION_CHECK_DEFAULT
     extraction_cache: str | None = None
     claim_reuse: str | None = None
+    review_cache: str | None = None
+    search_cache_hours: float = DEFAULT_SEARCH_HOURS
+    verdict_cache_hours: float = DEFAULT_VERDICT_HOURS
     search_proxy: str | None = field(default=None, repr=False)
 
 
@@ -244,6 +281,20 @@ def _choose(
     wanted = names[0] if len(names) == 1 else "one of " + ", ".join(names)
     problems.append(f"no {kind} key: set {wanted}")
     return None
+
+
+def _hours(env: Mapping[str, str], name: str, default: float, problems: list[str]) -> float:
+    value = _get(env, name)
+    if not value:
+        return default
+    try:
+        hours = float(value)
+    except ValueError:
+        hours = -1.0
+    if not 0 < hours < float("inf"):
+        problems.append(f"{name} must be a positive number of hours")
+        return default
+    return hours
 
 
 def _proxy(env: Mapping[str, str], problems: list[str]) -> str | None:
@@ -297,6 +348,13 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         claim_reuse = None
     elif not claim_reuse or claim_reuse.lower() in _ON:
         claim_reuse = default_claim_reuse_dir(source)
+    review_cache: str | None = _get(source, REVIEW_CACHE_ENV)
+    if review_cache and review_cache.lower() in _OFF:
+        review_cache = None
+    elif not review_cache or review_cache.lower() in _ON:
+        review_cache = default_review_cache_dir(source)
+    search_cache_hours = _hours(source, SEARCH_CACHE_HOURS_ENV, DEFAULT_SEARCH_HOURS, problems)
+    verdict_cache_hours = _hours(source, VERDICT_CACHE_HOURS_ENV, DEFAULT_VERDICT_HOURS, problems)
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT
     if assess_effort not in _EFFORTS:
         problems.append(f"{ASSESS_EFFORT_ENV} must be one of: {', '.join(_EFFORTS)}")
@@ -324,6 +382,9 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         check_citations=check_citations,
         extraction_cache=extraction_cache,
         claim_reuse=claim_reuse,
+        review_cache=review_cache,
+        search_cache_hours=search_cache_hours,
+        verdict_cache_hours=verdict_cache_hours,
         search_proxy=search_proxy,
     )
 
@@ -335,14 +396,19 @@ def default_agents(
     check_citations: bool = CITATION_CHECK_DEFAULT,
     extraction_cache: str | None = None,
     claim_reuse: str | None = None,
+    verdict_cache: str | None = None,
+    verdict_cache_hours: float = DEFAULT_VERDICT_HOURS,
 ) -> list[Agent]:
     """The six real agents with their default settings.
 
     ``extraction_cache`` (a directory) wraps the extractor in
     ``CachingExtractor``, so a re-review of the same text reuses its claims.
     ``claim_reuse`` (a directory) lets the extractor reuse the claims of
-    unchanged sentences (``ClaimReuseStore``). Both are off here;
-    ``build_registry_from_env`` turns claim reuse on by default.
+    unchanged sentences (``ClaimReuseStore``). ``verdict_cache`` (a directory)
+    lets the fact-checker reuse verdicts for unchanged claims for
+    ``verdict_cache_hours`` (``VerdictCache``). All are off here;
+    ``build_registry_from_env`` turns claim reuse and the review cache on by
+    default.
     """
     store = ClaimReuseStore(claim_reuse) if claim_reuse else None
     extractor: Agent = ExtractorAgent(model_tier=AGENT_TIERS["extractor"], reuse=store)
@@ -350,7 +416,15 @@ def default_agents(
         extractor = CachingExtractor(extractor, extraction_cache)
     return [
         extractor,
-        FactCheckAgent(memory_first=memory_first, check_citations=check_citations),
+        FactCheckAgent(
+            memory_first=memory_first,
+            check_citations=check_citations,
+            verdict_cache=(
+                VerdictCache(verdict_cache, ttl_hours=verdict_cache_hours)
+                if verdict_cache
+                else None
+            ),
+        ),
         DevilsAdvocateAgent(model_tier=advocate_tier),
         CopyEditAgent(model_tier=AGENT_TIERS["copyedit"]),
         StructureAgent(),
@@ -372,6 +446,8 @@ def build_registry(
     llm_options: Mapping[str, object] | None = None,
     words_per_deep_claim: int | None = None,
     search_proxy: str | None = None,
+    review_cache: str | None = None,
+    search_cache_hours: float = DEFAULT_SEARCH_HOURS,
 ) -> AgentRegistry:
     """Build a registry from explicit clients, or from provider names and keys.
 
@@ -383,6 +459,10 @@ def build_registry(
     document's length (see ``AgentRegistry``). ``search_proxy`` routes the
     Tavily, Brave or Exa client built from ``search_provider`` through that
     proxy (Anthropic search ignores it); the fetcher never gets a proxy.
+    ``review_cache`` (a directory) wraps search and fetcher so results and
+    pages are reused for ``search_cache_hours`` (``CachingSearchClient``,
+    ``CachingFetcher``); a page that is not cached is still fetched through
+    the SSRF-guarded fetcher. Off by default here.
     """
     if llm is None:
         if not llm_provider or not llm_api_key:
@@ -408,6 +488,17 @@ def build_registry(
         from secondread.providers.fetch import HttpFetcher
 
         fetcher = HttpFetcher()
+    if review_cache:
+        provider = search_provider or type(search).__name__
+        search = CachingSearchClient(
+            search,
+            os.path.join(review_cache, "search"),
+            provider=provider,
+            ttl_hours=search_cache_hours,
+        )
+        fetcher = CachingFetcher(
+            fetcher, os.path.join(review_cache, "pages"), ttl_hours=search_cache_hours
+        )
     chosen = list(agents) if agents is not None else default_agents()
     return AgentRegistry.of(
         chosen,
@@ -438,9 +529,15 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             check_citations=config.check_citations,
             extraction_cache=config.extraction_cache,
             claim_reuse=config.claim_reuse,
+            verdict_cache=(
+                os.path.join(config.review_cache, "verdicts") if config.review_cache else None
+            ),
+            verdict_cache_hours=config.verdict_cache_hours,
         ),
         words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,
         search_proxy=config.search_proxy,
+        review_cache=config.review_cache,
+        search_cache_hours=config.search_cache_hours,
         llm_options={
             "cache_prompts": config.cache_prompts,
             "tag_effort": {tag: config.assess_effort for tag in ASSESS_TAGS},
@@ -453,10 +550,11 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             SEARCH_PROXY_ENV,
         )
     log.info(
-        "registry built: llm=%s search=%s search_proxy=%s agents=%d",
+        "registry built: llm=%s search=%s search_proxy=%s review_cache=%s agents=%d",
         config.llm_provider,
         config.search_provider,
         "on" if config.search_proxy else "off",
+        "on" if config.review_cache else "off",
         len(registry.agents),
     )
     return registry

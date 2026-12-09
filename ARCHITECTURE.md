@@ -517,7 +517,37 @@ before it). An edit after the sentence keeps its claims; renaming the subject,
 or inserting or deleting a sentence between subject and pronoun, re-extracts
 it. Sentences with nothing to reuse are
 re-extracted with the full draft as context and a marked list of the sentences
-to extract from. Only claims are reused: searches and verdicts always run fresh.
+to extract from. Claim reuse covers only claims; the review cache below covers
+searches, pages and verdicts.
+
+**Review cache on re-review** (`providers/cache.py`, on by default;
+`SECONDREAD_REVIEW_CACHE=off` turns it off; issue #13).
+Why: a re-review used to repeat every search, page fetch and verdict, even for
+claims that had not changed. That cost money, and a new search could surface
+different evidence, which is most of the variance left once claims are reused.
+Three local stores, one JSON file per key, written atomically with owner-only
+permissions, never uploaded and never shared:
+- Search results, keyed by provider, query and result count, kept for
+  `SECONDREAD_SEARCH_CACHE_HOURS` (24 by default). `CachingSearchClient` wraps
+  the search client; the fact-checker calls its `peek` first, so a cached
+  search costs no search call and no job search budget (it still counts toward
+  the claim's own search allowance, so the loop takes the same shape).
+- Fetched pages, keyed by URL, for the same time. `CachingFetcher` wraps the
+  SSRF-guarded fetcher, so every fetch not served from the cache still passes
+  the guard; failed fetches are not stored.
+- Fact-check verdicts, keyed by the claim's text and standalone, its
+  surrounding context (title plus paragraph), the judging model and effort, a
+  hash of the fact-check prompts and verdict code, the profile, and the claim's
+  research depth, kept for `SECONDREAD_VERDICT_CACHE_HOURS` (24 by default).
+  A hit replays the stored verdict, evidence, findings and research trail for
+  the current claim and skips its research and triage entirely. "Could not
+  verify" verdicts, unchecked claims and claims whose research failed are
+  never stored, so they are checked again next time. The stored verdict is
+  the one before the reaction round; conflict rules, re-checks, debates and
+  report assembly always run again.
+Entries that are expired, do not parse, or carry another cache version are
+ignored. Evals and the integration suite turn the cache off so each run
+researches afresh. Cached page text and snippets stay untrusted data.
 Cost: claims that span two sentences, sentences that had none, and code-scanned
 headings are not reused on a sentence alone (they are re-extracted, or rescanned);
 the contextual test is a heuristic: a reference resolved from another
@@ -640,8 +670,9 @@ that ChatGPT and claude.ai on the web can use Second Read.
   steps; search adds almost nothing. `SECONDREAD_EXTRACTION_CACHE` (off by
   default in the product, on in eval runs unless `--fresh-extraction`) makes a
   re-review of identical text start from the same claims, and sentence-level
-  claim reuse does the same for unchanged sentences of an edited draft. Their
-  effect on two-run agreement has not been measured.
+  claim reuse does the same for unchanged sentences of an edited draft. The
+  review cache then reuses verdicts, searches and pages for unchanged claims
+  for a day. Their effect on two-run agreement has not been measured.
 - **Citation fit.** A retrieved excerpt can be relevant without supporting the
   finding it is attached to (0.72-0.77 judged supportive on the smoke set).
 - **Unsupported claims.** Specific statistics and quotations that no source
