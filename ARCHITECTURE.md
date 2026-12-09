@@ -184,6 +184,16 @@ needs a second source, not a new angle. The evidence attached to a finding is li
 judge says it relied on, and a source counts only if the quote the model gave
 for it is on the page (see "A source counts only if its quote is found").
 
+A verdict that is not clean (anything except verified or wrong settled by a
+primary source or two independent sources) gets a **second judgment**: the
+same judge call on the same evidence, with no new search or fetch. If both
+lead to the same verdict it stands; if they differ, the claim is
+"unsupported" with a note that the evidence is mixed (must fix if one reading
+found it wrong, otherwise "could not verify"). A second call that fails leaves
+the first verdict. This applies wherever the judge runs (first pass, second
+look, re-check) and is on by default; `SECONDREAD_DOUBLE_JUDGE=off` turns it
+off.
+
 ### Conflict rules
 
 Applied after the reaction round, as pure functions over the ledger that return
@@ -640,8 +650,15 @@ that ChatGPT and claude.ai on the web can use Second Read.
   steps; search adds almost nothing. `SECONDREAD_EXTRACTION_CACHE` (off by
   default in the product, on in eval runs unless `--fresh-extraction`) makes a
   re-review of identical text start from the same claims, and sentence-level
-  claim reuse does the same for unchanged sentences of an edited draft. Their
-  effect on two-run agreement has not been measured.
+  claim reuse does the same for unchanged sentences of an edited draft. A
+  verdict the evidence does not settle (anything but verified or wrong backed
+  by a primary source or two independent sources) is judged a second time on
+  the same evidence (`SECONDREAD_DOUBLE_JUDGE`, on by default); if the two
+  judgments disagree, the claim is unsupported with a mixed-evidence note.
+  This makes contested verdicts steadier but more cautious: under the rule
+  that an unsupported claim blocks "Ready", a few more drafts read as needing
+  work. It adds one judge call per unsettled claim. Search drift over hours
+  or days is not measured.
 - **Citation fit.** A retrieved excerpt can be relevant without supporting the
   finding it is attached to (0.72-0.77 judged supportive on the smoke set).
 - **Unsupported claims.** Specific statistics and quotations that no source

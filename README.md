@@ -176,6 +176,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_DEEP_BY_LENGTH` | `on` to cap deep research at one claim per 150 words (default `off`) |
 | `SECONDREAD_MEMORY_FIRST` | `on` to skip deep research for claims the model is confident are true (default `off`) |
 | `SECONDREAD_CITATION_CHECK` | `on` to re-check every cited excerpt with an extra model call (default `off`) |
+| `SECONDREAD_DOUBLE_JUDGE` | `off` to stop judging unsettled verdicts a second time (default `on`: a claim the evidence does not settle is judged twice on the same evidence; if the two disagree, it is reported as mixed evidence) |
 | `SECONDREAD_EXTRACTION_CACHE` | A directory: re-reviews of identical text reuse the same claims (default off; stores claims on disk) |
 | `SECONDREAD_CLAIM_REUSE` | `off` to extract every sentence afresh on a re-review, or a directory for the stored claims (default on, in `~/.cache/secondread/claims`; see below) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |

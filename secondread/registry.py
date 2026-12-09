@@ -15,6 +15,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_DEEP_BY_LENGTH`` | ``on`` / ``off``: scale deep research to document length |
 | ``SECONDREAD_MEMORY_FIRST`` | ``on`` / ``off``: no deep research for claims settled from memory |
 | ``SECONDREAD_CITATION_CHECK`` | ``on`` / ``off``: check each cited excerpt (default off) |
+| ``SECONDREAD_DOUBLE_JUDGE`` | ``on`` / ``off``: judge unsettled verdicts twice (default on) |
 | ``SECONDREAD_EXTRACTION_CACHE`` | directory: reuse claims for a re-review of the same text |
 | ``SECONDREAD_CLAIM_REUSE`` | ``off`` or a directory: reuse claims of unchanged sentences |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
@@ -70,6 +71,7 @@ __all__ = [
     "CLAIM_REUSE_ENV",
     "DEEP_BY_LENGTH_ENV",
     "DEVILS_ADVOCATE_TIER_ENV",
+    "DOUBLE_JUDGE_ENV",
     "EXTRACTION_CACHE_ENV",
     "LLM_KEY_VARS",
     "LLM_PROVIDER_ENV",
@@ -161,6 +163,10 @@ def default_claim_reuse_dir(env: Mapping[str, str]) -> str | None:
 CITATION_CHECK_ENV = "SECONDREAD_CITATION_CHECK"
 CITATION_CHECK_DEFAULT = False
 
+DOUBLE_JUDGE_ENV = "SECONDREAD_DOUBLE_JUDGE"
+DOUBLE_JUDGE_DEFAULT = True
+"""Re-judge a verdict that is not clean on the same evidence; disagreement means unsupported."""
+
 MEMORY_FIRST_ENV = "SECONDREAD_MEMORY_FIRST"
 MEMORY_FIRST_DEFAULT = False
 
@@ -193,6 +199,7 @@ class EnvConfig:
     deep_by_length: bool = DEEP_BY_LENGTH_DEFAULT
     memory_first: bool = MEMORY_FIRST_DEFAULT
     check_citations: bool = CITATION_CHECK_DEFAULT
+    double_judge: bool = DOUBLE_JUDGE_DEFAULT
     extraction_cache: str | None = None
     claim_reuse: str | None = None
     search_proxy: str | None = field(default=None, repr=False)
@@ -288,6 +295,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
     deep_by_length = _flag(source, DEEP_BY_LENGTH_ENV, DEEP_BY_LENGTH_DEFAULT, problems)
     memory_first = _flag(source, MEMORY_FIRST_ENV, MEMORY_FIRST_DEFAULT, problems)
     check_citations = _flag(source, CITATION_CHECK_ENV, CITATION_CHECK_DEFAULT, problems)
+    double_judge = _flag(source, DOUBLE_JUDGE_ENV, DOUBLE_JUDGE_DEFAULT, problems)
     search_proxy = _proxy(source, problems)
     extraction_cache = _get(source, EXTRACTION_CACHE_ENV) or None
     if extraction_cache is not None and extraction_cache.lower() in _OFF:
@@ -322,6 +330,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         deep_by_length=deep_by_length,
         memory_first=memory_first,
         check_citations=check_citations,
+        double_judge=double_judge,
         extraction_cache=extraction_cache,
         claim_reuse=claim_reuse,
         search_proxy=search_proxy,
@@ -333,6 +342,7 @@ def default_agents(
     advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT,
     memory_first: bool = MEMORY_FIRST_DEFAULT,
     check_citations: bool = CITATION_CHECK_DEFAULT,
+    double_judge: bool = DOUBLE_JUDGE_DEFAULT,
     extraction_cache: str | None = None,
     claim_reuse: str | None = None,
 ) -> list[Agent]:
@@ -350,7 +360,11 @@ def default_agents(
         extractor = CachingExtractor(extractor, extraction_cache)
     return [
         extractor,
-        FactCheckAgent(memory_first=memory_first, check_citations=check_citations),
+        FactCheckAgent(
+            memory_first=memory_first,
+            check_citations=check_citations,
+            double_judge=double_judge,
+        ),
         DevilsAdvocateAgent(model_tier=advocate_tier),
         CopyEditAgent(model_tier=AGENT_TIERS["copyedit"]),
         StructureAgent(),
@@ -436,6 +450,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             advocate_tier=config.advocate_tier,
             memory_first=config.memory_first,
             check_citations=config.check_citations,
+            double_judge=config.double_judge,
             extraction_cache=config.extraction_cache,
             claim_reuse=config.claim_reuse,
         ),

@@ -163,6 +163,31 @@ class ClaimOutcome:
     error: str | None = None
 
 
+MIXED_EVIDENCE_NOTE = (
+    "The evidence is mixed: two judgments of the same sources reached different verdicts."
+)
+MIXED_EVIDENCE_MAX_CONFIDENCE = 0.4
+
+
+@dataclass
+class _Decision:
+    """The verdict ``_conclude`` reached from one judgment, before it is recorded."""
+
+    verdict: Verdict
+    evidence: list[Evidence]
+    confidence: float | None
+    note: str
+    step_label: str
+    step_note: str = ""
+    step_urls: list[str] = field(default_factory=list)
+    could_not_confirm: bool = False
+    judgment: Judgment | None = None
+    """For a wrong verdict: the judgment whose correction may be offered."""
+    clean: bool = False
+    """Verified or wrong, settled by the evidence (a primary source or two
+    independent sources): never judged a second time."""
+
+
 class ClaimResearch:
     """Researches one claim within its budget. Use once per claim.
 
@@ -179,9 +204,12 @@ class ClaimResearch:
         *,
         deep: bool,
         check_support: bool = False,
+        double_judge: bool = False,
     ) -> None:
         self.ctx = ctx
         self.check_support = check_support
+        self.double_judge = double_judge
+        """Judge a verdict that is not clean a second time (``_second_judgment``)."""
         self.claim = claim
         self.deep = deep
         cap = min(budget.max_iterations, MAX_RESEARCH_ITERATIONS)
@@ -702,26 +730,9 @@ class ClaimResearch:
             self._step(ResearchAction.STOP, "unchecked", reason)
             return self._finish(Verdict.UNCHECKED, [], None, f"Not checked. {reason}", None)
 
-        judgment: Judgment | None = None
-        if supporting or contradicting:
-            try:
-                judgment = await self._llm(
-                    prompts.judge_messages(
-                        self.claim,
-                        [s.evidence for s in supporting if s.evidence],
-                        [s.evidence for s in contradicting if s.evidence],
-                        self.context,
-                        self.open_parts,
-                    ),
-                    Judgment,
-                    prompts.TAG_JUDGE,
-                    _OUT_JUDGE,
-                )
-            except BudgetExceeded:
-                judgment = None
-            except ProviderError as exc:  # decide from the evidence alone
-                judgment = None
-                self.outcome.error = f"judge failed: {type(exc).__name__}"
+        judgment = (
+            await self._judge(supporting, contradicting) if supporting or contradicting else None
+        )
 
         if (
             self.check_support
@@ -732,6 +743,96 @@ class ClaimResearch:
             supporting = relevant(sources, Stance.SUPPORTS)
             contradicting = relevant(sources, Stance.CONTRADICTS)
 
+        decision = self._decide(judgment, sources, supporting, contradicting)
+        if self.double_judge and judgment is not None and not decision.clean:
+            decision = await self._second_judgment(decision, sources, supporting, contradicting)
+        return self._apply(decision, reason)
+
+    async def _judge(
+        self, supporting: list[Source], contradicting: list[Source]
+    ) -> Judgment | None:
+        """One judge call on the evidence gathered so far, or None if it failed."""
+        try:
+            return await self._llm(
+                prompts.judge_messages(
+                    self.claim,
+                    [s.evidence for s in supporting if s.evidence],
+                    [s.evidence for s in contradicting if s.evidence],
+                    self.context,
+                    self.open_parts,
+                ),
+                Judgment,
+                prompts.TAG_JUDGE,
+                _OUT_JUDGE,
+            )
+        except BudgetExceeded:
+            return None
+        except ProviderError as exc:  # decide from the evidence alone
+            self.outcome.error = f"judge failed: {type(exc).__name__}"
+            return None
+
+    async def _second_judgment(
+        self,
+        first: _Decision,
+        sources: list[Source],
+        supporting: list[Source],
+        contradicting: list[Source],
+    ) -> _Decision:
+        """Judge a verdict that is not clean once more, on the same evidence.
+
+        No new searches or fetches. If both judgments lead to the same verdict
+        the first decision stands; if they differ, the claim is unsupported
+        with a note that the evidence is mixed. A second call that fails or
+        has no budget leaves the first decision as it was.
+        """
+        error = self.outcome.error
+        judgment = await self._judge(supporting, contradicting)
+        if judgment is None:
+            self.outcome.error = error  # the first decision stands; not a failure
+            self._step(
+                ResearchAction.ASSESS,
+                "second judgment",
+                "Second judgment unavailable; the first verdict stands.",
+            )
+            return first
+        second = self._decide(judgment, sources, supporting, contradicting)
+        if second.verdict is first.verdict:
+            self._step(
+                ResearchAction.ASSESS,
+                "second judgment",
+                f"A second judgment of the same evidence agreed: {first.verdict.value}.",
+            )
+            return first
+        self._step(
+            ResearchAction.ASSESS,
+            "second judgment",
+            f"Two judgments of the same evidence disagreed ({first.verdict.value} vs "
+            f"{second.verdict.value}): the evidence is mixed.",
+        )
+        evidence = [s.evidence for s in supporting + contradicting if s.evidence is not None]
+        evidence.sort(key=lambda e: not e.is_primary)
+        confidences = [c for c in (first.confidence, second.confidence) if c is not None]
+        disputed = Verdict.WRONG in (first.verdict, second.verdict)
+        return _Decision(
+            verdict=Verdict.UNSUPPORTED,
+            evidence=evidence,
+            confidence=min([*confidences, MIXED_EVIDENCE_MAX_CONFIDENCE]),
+            note=MIXED_EVIDENCE_NOTE,
+            step_label="unsupported",
+            step_note=MIXED_EVIDENCE_NOTE,
+            # One reading found the claim wrong: the author should look at it.
+            # Otherwise it is "could not verify".
+            could_not_confirm=not disputed,
+        )
+
+    def _decide(
+        self,
+        judgment: Judgment | None,
+        sources: list[Source],
+        supporting: list[Source],
+        contradicting: list[Source],
+    ) -> _Decision:
+        """The verdict the evidence allows, given one judgment. No side effects."""
         sup_settled = settles(sources, Stance.SUPPORTS)
         con_settled = settles(sources, Stance.CONTRADICTS)
         contested = True
@@ -788,9 +889,14 @@ class ClaimResearch:
             return cited or items_evidence
 
         if proposed == "verified" and sup_settled:
-            self._step(ResearchAction.STOP, "verified", reason, [s.url for s in supporting])
-            return self._finish(
-                Verdict.VERIFIED, evidence_of(supporting), confidence, explanation, None
+            return _Decision(
+                verdict=Verdict.VERIFIED,
+                evidence=evidence_of(supporting),
+                confidence=confidence,
+                note=explanation,
+                step_label="verified",
+                step_urls=[s.url for s in supporting],
+                clean=True,
             )
         if (
             proposed == "verified"
@@ -801,19 +907,26 @@ class ClaimResearch:
             # Relaxed rule for uncontested facts: one reputable source is
             # enough when nothing retrieved contradicts the claim.
             note = "Supported by one reputable source; nothing retrieved contradicts it."
-            self._step(ResearchAction.STOP, "verified", note, [s.url for s in supporting])
-            return self._finish(
-                Verdict.VERIFIED,
-                evidence_of(supporting),
-                min(confidence, SINGLE_SOURCE_MAX_CONFIDENCE),
-                f"{note} {explanation}".strip(),
-                None,
+            return _Decision(
+                verdict=Verdict.VERIFIED,
+                evidence=evidence_of(supporting),
+                confidence=min(confidence, SINGLE_SOURCE_MAX_CONFIDENCE),
+                note=f"{note} {explanation}".strip(),
+                step_label="verified",
+                step_note=note,
+                step_urls=[s.url for s in supporting],
             )
         if proposed == "wrong" and con_settled:
-            self._step(ResearchAction.STOP, "wrong", reason, [s.url for s in contradicting])
-            cited = evidence_of(contradicting)
-            correction = self._backed_correction(judgment, cited)
-            return self._finish(Verdict.WRONG, cited, confidence, explanation, correction)
+            return _Decision(
+                verdict=Verdict.WRONG,
+                evidence=evidence_of(contradicting),
+                confidence=confidence,
+                note=explanation,
+                step_label="wrong",
+                step_urls=[s.url for s in contradicting],
+                judgment=judgment,
+                clean=True,
+            )
         if (
             proposed == "wrong"
             and judgment is not None
@@ -828,14 +941,15 @@ class ClaimResearch:
                 "One reputable source contradicts this, and nothing retrieved supports "
                 "the disputed detail."
             )
-            self._step(ResearchAction.STOP, "wrong", note, [s.url for s in contradicting])
-            cited = evidence_of(contradicting)
-            return self._finish(
-                Verdict.WRONG,
-                cited,
-                min(confidence, SINGLE_SOURCE_MAX_CONFIDENCE),
-                f"{note} {explanation}".strip(),
-                self._backed_correction(judgment, cited),
+            return _Decision(
+                verdict=Verdict.WRONG,
+                evidence=evidence_of(contradicting),
+                confidence=min(confidence, SINGLE_SOURCE_MAX_CONFIDENCE),
+                note=f"{note} {explanation}".strip(),
+                step_label="wrong",
+                step_note=note,
+                step_urls=[s.url for s in contradicting],
+                judgment=judgment,
             )
 
         # Not settled. Either the sources we found do not back the claim as
@@ -865,17 +979,39 @@ class ClaimResearch:
         else:
             could_not_confirm = True
             note = "No relevant source was found within the research budget."
-        confidence = min(confidence, 0.5)
-        self._step(ResearchAction.STOP, "unsupported", f"{reason} {note}")
         evidence = evidence_of(supporting) + evidence_of(contradicting)
         evidence.sort(key=lambda e: not e.is_primary)
-        return self._finish(
-            Verdict.UNSUPPORTED,
-            evidence,
-            confidence,
-            note.strip(),
-            None,
+        return _Decision(
+            verdict=Verdict.UNSUPPORTED,
+            evidence=evidence,
+            confidence=min(confidence, 0.5),
+            note=note.strip(),
+            step_label="unsupported",
+            step_note=note,
             could_not_confirm=could_not_confirm,
+        )
+
+    def _apply(self, decision: _Decision, reason: str) -> ClaimOutcome:
+        """Record ``decision``: the stop step, the verdict and any finding."""
+        if decision.verdict is Verdict.UNSUPPORTED:
+            self._step(ResearchAction.STOP, decision.step_label, f"{reason} {decision.step_note}")
+        else:
+            self._step(
+                ResearchAction.STOP,
+                decision.step_label,
+                decision.step_note or reason,
+                decision.step_urls,
+            )
+        correction = None
+        if decision.verdict is Verdict.WRONG:
+            correction = self._backed_correction(decision.judgment, decision.evidence)
+        return self._finish(
+            decision.verdict,
+            decision.evidence,
+            decision.confidence,
+            decision.note,
+            correction,
+            could_not_confirm=decision.could_not_confirm,
         )
 
     def fail(self, exc: BaseException) -> ClaimOutcome:

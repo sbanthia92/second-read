@@ -391,6 +391,25 @@ async def test_citation_check_setting() -> None:
         await aclose_registry(registry)
 
 
+async def test_double_judge_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).double_judge is True  # on by default
+    assert resolve_env_config({**env, "SECONDREAD_DOUBLE_JUDGE": "0"}).double_judge is False
+    with pytest.raises(MissingSetup, match="SECONDREAD_DOUBLE_JUDGE"):
+        resolve_env_config({**env, "SECONDREAD_DOUBLE_JUDGE": "maybe"})
+    for value, expected in ((None, True), ("off", False)):
+        extra = {} if value is None else {"SECONDREAD_DOUBLE_JUDGE": value}
+        registry = await _build({**env, **extra})
+        try:
+            checker = registry.get(AgentName.FACTCHECK)
+            assert isinstance(checker, FactCheckAgent)
+            assert checker.double_judge is expected
+        finally:
+            await aclose_registry(registry)
+    # The agent itself defaults off; the product default comes from the registry.
+    assert FactCheckAgent().double_judge is False
+
+
 async def test_extraction_cache_setting(tmp_path: Path) -> None:
     from secondread.agents.extractor.cache import CachingExtractor
 

@@ -35,10 +35,15 @@ remote server under "Later: hosted version".
    agree on about 90% of the verdicts they share, and 4-12 claims per pair are
    extracted by only one run. On fixed claims the judge is steady (46 of 46)
    and search adds almost nothing; rerunning research changed 2 of 46 verdicts.
-   So extraction is the main cause. Done: `SECONDREAD_EXTRACTION_CACHE` reuses
-   the claims of an earlier review of identical text (opt-in). Next: measure
-   its effect on two-run agreement, then make extraction steadier for edited
-   drafts too (for example, keep claims whose sentences did not change).
+   So extraction is the main cause, then contested claims whose verdict lands
+   on either side of the line (a full-review measurement on #20 saw 3 of 20
+   shared claims flip). Done: `SECONDREAD_EXTRACTION_CACHE` reuses the claims
+   of an earlier review of identical text (opt-in, on in evals); claims of
+   unchanged sentences are reused on re-review (#54, on by default); and a
+   verdict the evidence does not settle is judged a second time on the same
+   evidence, with disagreement reported as mixed evidence (#20,
+   `SECONDREAD_DOUBLE_JUDGE`, on by default). Still open: search drift over
+   hours or days is not measured.
 5. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
    unsupported claims, where a single prompt caught all 4. Flag specific
    statistics and quotations that no source backs, even when nothing

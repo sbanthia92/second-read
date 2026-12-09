@@ -95,12 +95,16 @@ class FactCheckAgent:
         concurrency: int = DEFAULT_CONCURRENCY,
         memory_first: bool = False,
         check_citations: bool = False,
+        double_judge: bool = False,
     ) -> None:
         self.max_claims = max_claims
         self.default_deep_claims = default_deep_claims
         self.concurrency = max(1, concurrency)
         self.memory_first = memory_first
         self.check_citations = check_citations
+        self.double_judge = double_judge
+        """Re-judge verdicts that are not clean (``ClaimResearch``); the
+        registry turns this on by default."""
 
     @property
     def name(self) -> str:
@@ -165,6 +169,7 @@ class FactCheckAgent:
                     budget,
                     deep=claim.id in deep_ids,
                     check_support=self.check_citations,
+                    double_judge=self.double_judge,
                 )
                 researches.append(research)
                 try:
@@ -273,7 +278,12 @@ class FactCheckAgent:
             return AgentResult(agent=self.name, error=f"re-check: unknown claim {claim_id!r}")
         budget = ctx.plan.budget_for(claim_id) if ctx.plan is not None else ClaimBudget()
         research = ClaimResearch(
-            ctx, entry.claim, budget, deep=True, check_support=self.check_citations
+            ctx,
+            entry.claim,
+            budget,
+            deep=True,
+            check_support=self.check_citations,
+            double_judge=self.double_judge,
         )
         try:
             outcome = await research.recheck(entry.verdict_evidence, counter_evidence)
