@@ -1,0 +1,52 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/demo.gif"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the page against the style guide
+        run: |
+          curl -sfL https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@main/scripts/check.mjs -o "$RUNNER_TEMP/sg-check.mjs"
+          node "$RUNNER_TEMP/sg-check.mjs" site
+
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp site/index.html site/site.css _site/
+          cp docs/demo.gif _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
