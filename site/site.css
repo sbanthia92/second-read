@@ -1,12 +1,21 @@
 /* Layout only. Colors, spacing, radii, fonts and timing come from ui.css tokens. */
 
+/* A very faint gold glow behind the top of the page. */
+body {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%) no-repeat,
+    var(--bg);
+}
+
 .hero { padding-bottom: var(--s6); }
 .hero h1 { margin-top: var(--s4); max-width: 18ch; }
 .hero .lead { max-width: 60ch; margin-bottom: var(--s5); }
 
 /* Section headings: the name as h2, one short muted line under it. */
-.section h2 { margin-bottom: var(--s2); }
-.subhead { margin: 0 0 var(--s5); max-width: 60ch; }
+.section h2 { margin-bottom: var(--s2); color: var(--accent); }
+.subhead { margin: 0 0 var(--s5); max-width: 60ch; color: var(--ink); }
+.links .card h3 { color: var(--accent); }
+.subhead a { color: inherit; text-decoration: underline; }
 
 .demo-frame {
   margin: 0;
@@ -46,11 +55,7 @@
   font-size: 13px;
 }
 
-/* Panels share one grid cell, so the box is always as tall as the tallest
-   tab and nothing below it moves when switching. */
-.panels { display: grid; margin-bottom: var(--s5); }
-.panels > [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; }
-.panels > [role="tabpanel"][hidden] { display: block; visibility: hidden; }
+#setup .note { margin-bottom: var(--s6); }
 .note .code pre { margin-bottom: 0; }
 
 .footer { border-top: 1px solid var(--line); padding: var(--s6) 0; }
@@ -58,13 +63,35 @@
 
 .nav .brand { white-space: nowrap; }
 
+/* Top bar: all links on wide screens, a small menu on phones. */
+.nav-menu { display: none; position: relative; }
+.nav-menu summary { min-height: 40px; padding: var(--s2) var(--s3); font-size: 15px; }
+.nav-menu > .nav-menu-links {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--s2));
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: var(--s2);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+.nav-menu-links a { color: var(--ink); padding: var(--s2) var(--s3); border-radius: var(--r-sm); }
+.nav-menu-links a:hover { background: var(--surface-2); text-decoration: none; }
+@media (max-width: 860px) {
+  .nav .nav-wide { display: none; }
+  .nav-menu { display: block; }
+}
+
+.steps { margin: 0 0 var(--s3); padding-left: var(--s5); }
+.steps li + li { margin-top: var(--s1); }
+.card .code pre { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 @media (max-width: 420px) {
-  .nav-inner { gap: var(--s2); }
-  .nav-links { gap: 0; flex-wrap: nowrap; }
-  .nav-links a { padding: var(--s2) var(--s1); font-size: 14px; white-space: nowrap; }
   .footer .nav-links { flex-wrap: wrap; max-width: 100%; }
-  .tabs { gap: 0; }
-  .tabs [role="tab"] { padding: var(--s3) var(--s2); font-size: 14px; }
 }
 
 .links .card { color: var(--ink); }
@@ -76,3 +103,10 @@
 .form-status { min-height: 1.5em; margin: 0; }
 .form-status.ok { color: var(--ok); }
 .form-status.bad { color: var(--bad); }
+
+/* Setup: three tiles, equal height in a row (grid stretches them). */
+@media (min-width: 900px) { .setup-tiles { grid-template-columns: repeat(3, 1fr); } }
+.setup-tiles .card { min-width: 0; }
+.setup-tiles .code pre { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.setup-tiles .code .copy { position: static; display: flex; margin: 0 0 var(--s2) auto; }
+.setup-tiles .code pre { padding-right: var(--s4); }
