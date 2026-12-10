@@ -152,7 +152,9 @@ Progress prints to the terminal; the report goes to `report.md`. Use
 `--profile design_doc` for technical design docs, or leave the profile out to
 let the tool decide. A URL works in place of a file path. Add
 `--cost-breakdown` to print the model cost by agent, prompt and model after
-the review.
+the review, or `--no-cache` to check everything afresh instead of reusing a
+recent review's results. `secondread cache clear` deletes the local review
+cache.
 
 ## The tool
 
@@ -164,6 +166,7 @@ the review.
 | `url` | one of `content` / `url` | A public web page to fetch and review |
 | `profile` | no | `auto` (default), `opinion` or `design_doc` |
 | `focus` | no | A steer, e.g. "check the financial figures" |
+| `use_cache` | no | `true` (default) reuses a recent review's searches, pages and verdicts; `false` checks everything afresh |
 
 It returns the report as markdown and sends progress updates while it works.
 
@@ -252,10 +255,14 @@ receives no data.
   not requested again. Claims the last review could not verify are always
   checked again, and the report's conflict rules always run again. Edit a
   claim or its paragraph and it is checked afresh. Set
-  `SECONDREAD_REVIEW_CACHE=off` to store nothing, change how long entries
+  `SECONDREAD_REVIEW_CACHE=off` to store nothing, and change how long entries
   last with `SECONDREAD_SEARCH_CACHE_HOURS` and
-  `SECONDREAD_VERDICT_CACHE_HOURS`, and delete the folder to remove what is
-  kept.
+  `SECONDREAD_VERDICT_CACHE_HOURS`. When anything was reused, the report ends
+  with one short line saying how many verdicts, searches and pages came from
+  the cache and how many claims were checked again (the JSON report has the
+  same counts under `cache`). To check everything afresh for one review, pass
+  `--no-cache` to `secondread review`, or `use_cache: false` to the MCP tool.
+  `secondread cache clear` deletes everything kept.
 - **Sharing.** Nothing is shared with anyone else. The only third parties are
   the model and search providers above, which you choose by supplying their keys.
 - **Keys.** Read from your environment or a `.env` file you control, and never

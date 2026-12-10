@@ -40,6 +40,7 @@ from secondread.agents.factcheck.research import (
 from secondread.agents.factcheck.schemas import DebateReply, TriageReply
 from secondread.agents.factcheck.sources import Source, has_checkable_detail
 from secondread.contracts import (
+    REUSED_VERDICT_INPUT,
     AddResearchStep,
     AgentName,
     AgentResult,
@@ -133,7 +134,7 @@ def _replay(claim: Claim, cached: CachedVerdict) -> ClaimOutcome:
                 agent=AgentName.FACTCHECK,
                 iteration=1,
                 action=ResearchAction.STOP,
-                input="review cache",
+                input=REUSED_VERDICT_INPUT,
                 summary="Reused the verdict from a review of the same claim on "
                 f"{cached.saved_at:%Y-%m-%d %H:%M} UTC.",
             ),

@@ -133,6 +133,9 @@
 {%- endfor %}
 </ul>
 {%- endif %}
+{%- if view.reuse %}
+<p style="{{ p }}">{{ view.reuse }}</p>
+{%- endif %}
 </div>
 </div>
 </body>

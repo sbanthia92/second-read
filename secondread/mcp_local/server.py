@@ -169,6 +169,13 @@ def create_server(
             str | None,
             Field(description='Optional steer, e.g. "check the financial figures".'),
         ] = None,
+        use_cache: Annotated[
+            bool,
+            Field(
+                description="Reuse searches, pages and verdicts from a review of the same "
+                "claims in the last day (default true). Set false to check everything afresh."
+            ),
+        ] = True,
     ) -> str:
         """Review a document and return the markdown report."""
         chosen = Profile(profile)
@@ -185,12 +192,15 @@ def create_server(
                 if document.word_count > max_words:
                     raise DocumentTooLong(too_long_message(document.word_count, max_words))
                 log.info(
-                    "review started: %d words, profile=%s, source=%s",
+                    "review started: %d words, profile=%s, source=%s, cache=%s",
                     document.word_count,
                     chosen.value,
                     "url" if document.source_url else "content",
+                    "on" if use_cache else "off",
                 )
-                report = await runner(document, chosen, bridge.callback, focus=steer)
+                report = await runner(
+                    document, chosen, bridge.callback, focus=steer, use_cache=use_cache
+                )
                 outcome = _render(report, document)
             except Exception as exc:
                 outcome = exc

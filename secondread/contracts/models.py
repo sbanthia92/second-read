@@ -799,6 +799,30 @@ class ProgressEvent(_Model):
     percent: float = Field(ge=0.0, le=100.0)
 
 
+REUSED_VERDICT_INPUT = "review cache"
+"""``ResearchStep.input`` of the step the fact-checker adds when it reuses a
+cached verdict (see ``secondread.providers.cache``)."""
+
+
+class CacheSummary(_Model):
+    """What a review reused from the local review cache (issue #13).
+
+    ``reused_verdicts``: fact-check verdicts reused without research.
+    ``cached_searches`` and ``cached_pages``: searches and page fetches served
+    from the cache (all agents). ``checked_claims``: fact-checked claims whose
+    verdict was not reused, so they were researched in this review.
+    """
+
+    reused_verdicts: int = Field(default=0, ge=0)
+    cached_searches: int = Field(default=0, ge=0)
+    cached_pages: int = Field(default=0, ge=0)
+    checked_claims: int = Field(default=0, ge=0)
+
+    @property
+    def reused_anything(self) -> bool:
+        return bool(self.reused_verdicts or self.cached_searches or self.cached_pages)
+
+
 class Report(_Model):
     """The final structured report, rendered to markdown and HTML.
 
@@ -810,6 +834,7 @@ class Report(_Model):
     ``originality`` (heuristic matches); ``ledger`` (appendix). ``counts`` is
     keyed by ``Severity.label``. ``notes`` holds degradation notices such as
     "fact-check unavailable" or "partial results: time limit reached".
+    ``cache`` says what was reused from the review cache; None when nothing was.
     """
 
     document_id: str
@@ -825,4 +850,5 @@ class Report(_Model):
     ledger: ClaimLedger = Field(default_factory=ClaimLedger)
     usage: Usage = Field(default_factory=Usage)
     notes: list[str] = Field(default_factory=list)
+    cache: CacheSummary | None = None
     generated_at: datetime = Field(default_factory=utcnow)

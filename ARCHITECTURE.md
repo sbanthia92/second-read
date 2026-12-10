@@ -546,7 +546,19 @@ permissions, never uploaded and never shared:
   the one before the reaction round; conflict rules, re-checks, debates and
   report assembly always run again.
 Entries that are expired, do not parse, or carry another cache version are
-ignored. Evals and the integration suite turn the cache off so each run
+ignored. The devil's advocate peeks the same search cache, and the
+orchestrator's and MCP server's search wrappers forward `peek`, so a cached
+search never charges the job's search budget. When anything was reused, the
+report carries a `CacheSummary` (`Report.cache`: reused verdicts, cached
+searches and pages, claims checked again) and every format ends with one line
+saying so; with nothing reused, `cache` stays empty and the report is as
+before. Search and page counts are cache hits during this review (taken as a
+difference, since the MCP server keeps one registry across reviews); verdict
+counts come from the ledger, where a replayed verdict's last research step
+says `review cache`. `--no-cache` (CLI) and `use_cache: false` (MCP) build the
+review on a copy of the registry with the caches unwrapped
+(`registry.without_review_cache`), so nothing is read or stored; `secondread
+cache clear` deletes only the cache's JSON entries. Evals and the integration suite turn the cache off so each run
 researches afresh. Cached page text and snippets stay untrusted data.
 Cost: claims that span two sentences, sentences that had none, and code-scanned
 headings are not reused on a sentence alone (they are re-extracted, or rescanned);

@@ -61,6 +61,8 @@ __all__ = [
     "CachingSearchClient",
     "DiskCache",
     "VerdictCache",
+    "cache_hits",
+    "peek_search",
 ]
 
 CACHE_VERSION = "1"
@@ -154,6 +156,41 @@ class DiskCache:
             log.info("%s cache: could not store an entry (%s)", self.label, type(exc).__name__)
             return False
         return True
+
+
+def peek_search(search: object, query: str, k: int) -> list[SearchResult] | None:
+    """Cached results for ``query`` if ``search`` (or a client it wraps) is a
+    ``CachingSearchClient`` holding them, else None. Never calls a provider.
+
+    Agents call this before charging the job's search budget: a cached search
+    costs no search call and does not count toward the cap.
+    """
+    peek = getattr(search, "peek", None)
+    if not callable(peek):
+        return None
+    cached = peek(query, k)
+    return cached if isinstance(cached, list) else None
+
+
+_WRAPPED_ATTRS = ("inner", "_inner")
+_MAX_WRAPPERS = 8
+
+
+def cache_hits(client: object) -> int:
+    """How many lookups the review cache behind ``client`` has served.
+
+    Follows ``inner``/``_inner`` through wrappers (such as the orchestrator's
+    auth watch) to a ``CachingSearchClient`` or ``CachingFetcher``; 0 if there
+    is none.
+    """
+    current: object | None = client
+    for _ in range(_MAX_WRAPPERS):
+        if isinstance(current, CachingSearchClient | CachingFetcher):
+            return current.hits
+        current = next((getattr(current, a) for a in _WRAPPED_ATTRS if hasattr(current, a)), None)
+        if current is None:
+            return 0
+    return 0
 
 
 class CachingSearchClient:

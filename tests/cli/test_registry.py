@@ -639,3 +639,34 @@ async def test_search_proxy_with_anthropic_search_warns(
         assert _fetcher_has_no_proxy(registry.fetcher)
     finally:
         await aclose_registry(registry)
+
+
+async def test_without_review_cache_unwraps_and_leaves_the_original(tmp_path: Path) -> None:
+    from secondread.registry import without_review_cache
+
+    env = {
+        "ANTHROPIC_API_KEY": ANTHROPIC_KEY,
+        "TAVILY_API_KEY": TAVILY_KEY,
+        "SECONDREAD_REVIEW_CACHE": str(tmp_path / "review"),
+    }
+    registry = await _build(env)
+    try:
+        bare = without_review_cache(registry)
+        assert isinstance(bare.search, TavilySearch)
+        assert isinstance(bare.fetcher, HttpFetcher)
+        factcheck = bare.get(AgentName.FACTCHECK)
+        assert isinstance(factcheck, FactCheckAgent) and factcheck.verdict_cache is None
+        assert bare.words_per_deep_claim == registry.words_per_deep_claim
+        # The original keeps its caches (the MCP server reuses it).
+        assert isinstance(registry.search, CachingSearchClient)
+        original = registry.get(AgentName.FACTCHECK)
+        assert isinstance(original, FactCheckAgent) and original.verdict_cache is not None
+    finally:
+        await aclose_registry(registry)
+
+
+def test_clear_review_cache_on_a_missing_folder(tmp_path: Path) -> None:
+    from secondread.registry import clear_review_cache
+
+    assert clear_review_cache(tmp_path / "nowhere") == 0
+    assert not (tmp_path / "nowhere").exists()

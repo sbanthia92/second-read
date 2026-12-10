@@ -1,5 +1,8 @@
 """``secondread review <file-or-url>``: run a full review from the terminal.
 
+``secondread cache clear`` deletes the local review cache (searches, pages and
+verdicts reused for up to a day); ``review --no-cache`` bypasses it for one run.
+
 Progress goes to stderr, one line per event; the markdown report (or, with
 ``--json``, the ``Report`` JSON) goes to stdout, so ``> report.md`` works.
 
@@ -124,8 +127,33 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument(
         "--no-env-file", action="store_true", help=f"do not load ./{DEFAULT_ENV_FILE}"
     )
+    review.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="check everything afresh: do not reuse or store searches, pages or verdicts",
+    )
     # Hidden: run on the offline demo registry (no keys, no network).
     review.add_argument("--fake", action="store_true", help=argparse.SUPPRESS)
+
+    cache = sub.add_parser(
+        "cache",
+        help="manage the local review cache",
+        description="Manage the local review cache (searches, pages and verdicts).",
+    )
+    cache_sub = cache.add_subparsers(dest="action", metavar="action", parser_class=_Parser)
+    clear = cache_sub.add_parser(
+        "clear",
+        help="delete every cached search, page and verdict",
+        description="Delete every cached search, page and verdict.",
+    )
+    clear.add_argument(
+        "--env-file",
+        metavar="FILE",
+        help=f"load variables from FILE (default: ./{DEFAULT_ENV_FILE} if present)",
+    )
+    clear.add_argument(
+        "--no-env-file", action="store_true", help=f"do not load ./{DEFAULT_ENV_FILE}"
+    )
     return parser
 
 
@@ -286,6 +314,19 @@ async def _review(
         stderr.flush()
 
 
+def _clear_cache(env: Mapping[str, str], stdout: TextIO) -> int:
+    from secondread.registry import clear_review_cache, review_cache_dir
+
+    directory = review_cache_dir(env)
+    if directory is None:
+        raise InputError("no cache folder: neither HOME nor XDG_CACHE_HOME is set")
+    removed = clear_review_cache(directory)
+    noun = "entry" if removed == 1 else "entries"
+    stdout.write(f"Removed {removed} cached {noun} from {directory}\n")
+    stdout.flush()
+    return EXIT_OK
+
+
 def run(
     argv: Sequence[str] | None = None,
     *,
@@ -307,6 +348,17 @@ def run(
     except SystemExit as exc:  # --help
         code = exc.code
         return code if isinstance(code, int) else EXIT_OK
+    if args.command == "cache":
+        if args.action != "clear":
+            err.write("secondread: usage: secondread cache clear\n")
+            return EXIT_USAGE
+        try:
+            env = _load_env(args, os.environ if environ is None else environ)
+            return _clear_cache(env, out)
+        except Exception as exc:
+            message, code = describe(exc)
+            err.write(f"secondread: {message}\n")
+            return code
     if args.command != "review":
         err.write(parser.format_help())
         return EXIT_USAGE
@@ -314,6 +366,10 @@ def run(
     url = args.source if _is_url(args.source) else None
     try:
         env = _load_env(args, os.environ if environ is None else environ)
+        if args.no_cache:
+            from secondread.registry import REVIEW_CACHE_ENV
+
+            env = {**env, REVIEW_CACHE_ENV: "off"}
         if registry_factory is not None:
             factory = registry_factory
         elif args.fake:

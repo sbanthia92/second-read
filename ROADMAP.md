@@ -38,9 +38,9 @@ remote server under "Later: hosted version".
    So extraction is the main cause. Done: `SECONDREAD_EXTRACTION_CACHE` reuses
    the claims of an earlier review of identical text (opt-in), sentence-level
    claim reuse keeps the claims of unchanged sentences, and the review cache
-   (#13) reuses verdicts, searches and pages for unchanged claims for a day.
-   Next: show in the report what was reused and let users bypass the cache
-   (#13, part 2), then measure the effect on two-run agreement.
+   (#13) reuses verdicts, searches and pages for unchanged claims for a day,
+   says in the report what it reused, and can be bypassed or cleared.
+   Next: measure the effect on two-run agreement.
 5. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
    unsupported claims, where a single prompt caught all 4. Flag specific
    statistics and quotations that no source backs, even when nothing
@@ -92,12 +92,18 @@ remote server under "Later: hosted version".
 
 ## Shipped
 
+- Review cache controls (#13, part 2): when a review reuses anything, the
+  report ends with one line counting reused verdicts, searches and pages and
+  claims checked again (also in the JSON report). `secondread review
+  --no-cache` and the MCP tool's `use_cache: false` check everything afresh;
+  `secondread cache clear` deletes the cache. Cached searches no longer count
+  toward a review's search cap (part 1 meant this, but the search wrappers
+  hid the cache).
 - Review cache (#13, part 1): a re-review within a day reuses fact-check
   verdicts for unchanged claims (no research), and search results and fetched
   pages, from an owner-only local cache in `~/.cache/secondread/review`. "Could
   not verify" verdicts are never reused. On by default;
-  `SECONDREAD_REVIEW_CACHE=off` turns it off. The report does not yet say what
-  was reused.
+  `SECONDREAD_REVIEW_CACHE=off` turns it off.
 - Search without a Tavily key: when `TAVILY_API_KEY` is not set, search falls
   back to Anthropic's web search tool on the model key. Tavily stays the
   recommended setup. Checked with live searches, not yet with a full review or

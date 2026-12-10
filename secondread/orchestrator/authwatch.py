@@ -21,6 +21,7 @@ from secondread.contracts import (
     SearchClient,
     SearchResult,
 )
+from secondread.providers.cache import peek_search
 
 
 class AuthWatch:
@@ -73,6 +74,11 @@ class WatchedSearch:
     def __init__(self, inner: SearchClient, watch: AuthWatch) -> None:
         self._inner = inner
         self._watch = watch
+
+    def peek(self, query: str, k: int = 5) -> list[SearchResult] | None:
+        """Cached results from the wrapped client's review cache, if any (never a
+        provider call; see ``secondread.providers.cache.peek_search``)."""
+        return peek_search(self._inner, query, k)
 
     async def search(self, query: str, *, k: int = 5) -> list[SearchResult]:
         """Delegate to the wrapped client."""

@@ -18,6 +18,7 @@ from datetime import UTC
 from urllib.parse import quote, urlsplit
 
 from secondread.contracts.models import (
+    CacheSummary,
     Document,
     Evidence,
     Finding,
@@ -216,6 +217,8 @@ class ReportView:
     ledger: list[LedgerRow]
     usage: UsageView
     notes: list[str] = field(default_factory=list)
+    reuse: str = ""
+    """What was reused from the review cache, one line; empty when nothing was."""
 
     @property
     def total_findings(self) -> int:
@@ -255,6 +258,7 @@ def build_view(report: Report, document: Document | None = None) -> ReportView:
         ledger=[builder.ledger_row(e) for e in _ledger_order(report)],
         usage=_usage(report),
         notes=[n for n in (one_line(n) for n in report.notes) if n],
+        reuse=format_reuse(report.cache),
     )
 
 
@@ -289,6 +293,25 @@ def _usage(report: Report) -> UsageView:
         seconds=f"{u.seconds:.1f}" if u.seconds > 0 else None,
         cost=format_cost(u),
     )
+
+
+def _count(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def format_reuse(cache: CacheSummary | None) -> str:
+    """The footer's review-cache line, or empty when nothing was reused."""
+    if cache is None or not cache.reused_anything:
+        return ""
+    reused = ", ".join(
+        [
+            _count(cache.reused_verdicts, "verdict"),
+            _count(cache.cached_searches, "search").replace("searchs", "searches"),
+            _count(cache.cached_pages, "page"),
+        ]
+    )
+    checked = _count(cache.checked_claims, "claim")
+    return f"Reused from recent reviews: {reused}; {checked} checked again."
 
 
 def format_cost(usage: Usage) -> str:

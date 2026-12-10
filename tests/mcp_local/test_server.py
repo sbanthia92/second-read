@@ -34,8 +34,9 @@ async def test_lists_exactly_one_tool_with_the_design_inputs() -> None:
         tools = (await client.list_tools()).tools
     assert [t.name for t in tools] == [TOOL_NAME]
     schema = tools[0].input_schema
-    assert set(schema["properties"]) == {"content", "url", "profile", "focus"}
+    assert set(schema["properties"]) == {"content", "url", "profile", "focus", "use_cache"}
     assert schema.get("required", []) == []
+    assert schema["properties"]["use_cache"]["default"] is True
     assert schema["properties"]["profile"]["enum"] == ["auto", "opinion", "design_doc"]
     assert schema["properties"]["profile"]["default"] == "auto"
 
@@ -358,3 +359,11 @@ async def test_without_a_progress_token_the_review_still_completes() -> None:
     result = await call(server, {"content": OPINION_DOC.text}, progress=None)
     assert not result.is_error
     assert text_of(result).startswith("# Second Read report")
+
+
+async def test_use_cache_false_reaches_the_runner() -> None:
+    pipeline = RecordingPipeline()
+    server = create_server(pipeline=pipeline, fetcher=FakeFetcher())
+    await call(server, {"content": OPINION_DOC.text})
+    await call(server, {"content": OPINION_DOC.text, "use_cache": False})
+    assert [c.use_cache for c in pipeline.calls] == [True, False]
