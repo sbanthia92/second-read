@@ -56,3 +56,8 @@
   .tabs { gap: 0; }
   .tabs [role="tab"] { padding: var(--s3) var(--s2); font-size: 14px; }
 }
+
+.links .card { color: var(--ink); }
+.links .card:hover { text-decoration: none; }
+@media (min-width: 600px) { .links { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .links { grid-template-columns: repeat(3, 1fr); } }
