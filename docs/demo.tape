@@ -1,34 +1,35 @@
-# Scripted demo of Second Read in demo mode (no keys, no model calls).
+# Second Read on a short sample article, with findings from one real review.
+# Nothing runs live here: every finding line is pulled with grep from
+# docs/sample-report-short.md, the saved output of
+#   secondread review docs/sample-article.md --profile opinion
 # Regenerate from the repository root with: vhs docs/demo.tape
-# Needs vhs (https://github.com/charmbracelet/vhs) and uv.
+# Needs vhs (https://github.com/charmbracelet/vhs).
 Output docs/demo.gif
 
 Set Shell "bash"
 Set FontSize 18
 Set Width 1100
-Set Height 700
+Set Height 760
 Set Padding 20
-Set TypingSpeed 40ms
+Set TypingSpeed 35ms
 Set Theme "Builtin Dark"
 
 Hide
-Type "cd $(mktemp -d) && uvx --from second-read secondread --help >/dev/null 2>&1 && clear"
+Type@1ms `cd docs && PS1='$ ' && k() { printf '\n\033[1;36m%s\033[0m\n' "$1"; grep -m1 -oE "$2" sample-report-short.md | fold -s -w 94; }`
 Enter
-Sleep 15s
-Type "printf 'Mjallby won the 2025 Allsvenskan title with two games to spare.\n' > draft.md && clear"
+Type@1ms `key-findings() { grep -m1 -oE 'Verdict:.*' sample-report-short.md | tr -d '*'; k 'Fact check' 'Mj[^ ]*llby won the 2025 Allsvenskan with 75 points, not 73\.'; k 'Fact check' 'Fotbollskanalen calls him .Norrmannen. \(the Norwegian\).*so .Danish. is wrong\.'; k "Devil's advocate" 'The claim is an absolute [^a-z]*always lose half[^ ]* The evidence doesn[^ ]*t support it\.'; k 'Copy edit' 'Grammar: Singular subject .market. needs a singular verb\.'; k 'Copy edit' '[^ ]*the sum of it[^ ]*s parts[^a-z]*the sum of its parts[^ :]*'; k 'Originality' 'The model also recognises it as Sun Tzu, The Art of War\.'; }`
 Enter
-Sleep 1s
+Type@1ms "clear"
+Enter
+Sleep 500ms
 Show
 
-Type "cat draft.md"
-Enter
-Sleep 1.5s
-Type "# Demo mode: placeholder findings, no keys, no model calls"
-Enter
-Sleep 1s
-Type "uvx --from second-read secondread review draft.md --fake > report.md"
+Type "cat sample-article.md | fold -s -w 94"
 Enter
 Sleep 4s
-Type "grep -v '^$' report.md | head -n 22"
+Type "# The findings below are from a real run, saved in docs/sample-report-short.md"
 Enter
-Sleep 8s
+Sleep 1s
+Type "key-findings"
+Enter
+Sleep 12s
