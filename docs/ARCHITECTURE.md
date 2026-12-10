@@ -1,0 +1,174 @@
+# Architecture
+
+How Second Read is built, in brief. The choices behind it and their trade-offs
+are in [design.md](design.md); the shared types are in
+[contracts.md](contracts.md); what comes next, including the planned hosted
+service, is in the [roadmap](ROADMAP.md).
+
+## What it is
+
+A document reviewer that runs on the user's machine with the user's own API
+keys. It takes a draft (text or a public URL) and returns one report: facts
+checked against retrieved sources, the strongest evidence-backed counter-case,
+structure and copy edits, and originality notes. Two front ends call the same
+function, `secondread.pipeline.run_review`:
+
+- an MCP server over stdio with one tool, `review_document`
+  (`secondread/mcp_local/`), for Claude Code, Claude Desktop and other local
+  MCP clients;
+- a command line, `secondread review` (`secondread/cli/`).
+
+Nothing is hosted, nothing is stored after a review, and no data goes to the
+project's author.
+Document text goes to Anthropic and claim-derived search queries go to Tavily,
+both under the user's keys.
+
+Non-goals: writing or rewriting for the user, granular public tools,
+paying for inference, guaranteed plagiarism detection, and auto-publishing.
+
+## System overview
+
+```
+        CLI                      MCP client (Claude Code / Desktop / Cursor)
+   secondread review                       │ stdio
+        │                                  ▼
+        │                       mcp_local.server  (review_document)
+        │                          validate · fetch URL · word cap
+        └──────────────┬───────────────────┘
+                       ▼
+              pipeline.run_review ──► Orchestrator ◄── AgentRegistry
+                                          │            (built by registry.py
+        classify ► extract ► plan         │             from environment keys)
+                                          ▼
+             ┌────────── parallel review (shared claim ledger snapshot) ──────────┐
+             │ fact-check · devil's advocate · copy edit · structure · originality│
+             └────────────────────────────────┬───────────────────────────────────┘
+                                              ▼
+                     reaction round: re-check, then debate (top claims only)
+                                              ▼
+                      conflict rules (pure functions) ► rank ► Report
+                                              ▼
+                              markdown · HTML · plain text renderers
+
+   Providers behind three protocols:  LLMClient  ·  SearchClient  ·  Fetcher
+   (Anthropic)                        (Tavily)      (SSRF-guarded HTTP)
+```
+
+The rule that shapes everything: **agents propose, the orchestrator and plain
+code decide.** Agents return findings and ledger updates and never mutate
+shared state. Models propose verdicts, plans and quotes; code checks each one
+against the retrieved evidence and the guardrails before it counts. The package
+layout is in [contracts.md](contracts.md#layout).
+
+## How a review runs
+
+`Orchestrator.review` runs one job end to end and reports each stage as
+progress.
+
+1. **Classify.** A cheap-tier call picks a profile (`opinion` or `design_doc`)
+   unless the caller named one; a heuristic is the fallback.
+2. **Extract.** The extractor splits the draft into a thesis, supporting claims
+   and checkable factual claims, each with an exact span, an importance score
+   and a standalone restatement. Everything else reads the ledger it fills.
+3. **Plan.** A strong-tier call picks the agents and the claims that get deep
+   research. Code checks the plan (allowed agents, at most 3 research
+   iterations per claim, budget) and falls back to a default plan if it is
+   invalid.
+4. **Review in parallel.** Planned agents run against one read-only ledger
+   snapshot; their results are applied in a fixed order, so finishing order
+   does not matter.
+5. **React.** A verified claim that the devil's advocate's evidence contradicts
+   is re-checked once. For the top 3 claims where the two still disagree, each
+   side answers the other once and the orchestrator rules.
+6. **Resolve.** Pure functions in `orchestrator/conflicts.py` settle the rest:
+   - a copy edit on a span flagged wrong or unsupported is kept with a note to
+     fix the fact first; one on borrowed or quoted text is dropped;
+   - a rebuttal of a verified claim is kept only if it targets the
+     interpretation, not the fact;
+   - findings from two agents on one span merge;
+   - a rebuttal with no retrieved source is downgraded to "consider";
+   - ranking: factual error > unsupported > strong rebuttal > structure >
+     style > consider.
+7. **Report.** `assemble` builds a `Report`, rendered as markdown (the tool
+   result), HTML or plain text. Sections: a verdict line with counts (any claim
+   that could not be confirmed makes it "Needs fact-checking", never "Ready");
+   must fix, with could-not-verify below it; the strongest counter-case (top
+   three rebuttals); should fix (structure); polish (copy edits); originality
+   notes, labelled heuristic; and an appendix with the claim ledger, usage and
+   degradation notices.
+
+Each job has hard caps: 400,000 tokens, 60 search calls and 600 seconds by
+default, charged by every agent to one shared meter. When budget runs short,
+lower-importance claims get a single search or are marked `unchecked`; hitting
+the time limit returns partial results with a note. The job does not fail.
+
+## The agents
+
+| Agent | Does | Tier |
+| --- | --- | --- |
+| Extractor | Claims with spans and importance; a code scan adds numbered headings and venue sentences | strong |
+| Fact-checker | Verdict per factual claim, with cited evidence | mid |
+| Devil's advocate | Strongest opposing case from retrieved counter-evidence | mid |
+| Copy editor | Line edits that keep the author's voice | strong |
+| Structure reviewer | Flow, order, missing sections, gaps | mid |
+| Originality checker | Near-matches online (code) and well-known lines without credit (one model call) | mid |
+
+Default models: Claude Haiku 4.5 (cheap), Sonnet 5.5 (mid) and Opus 5.5
+(strong), each overridable. Classification runs on the cheap tier; planning and
+debate rulings on the strong tier.
+
+**The research loop.** The fact-checker and devil's advocate run a bounded loop
+per claim: plan queries, search, fetch the best pages, pull matching passages,
+and have the model assess each source. It stops when a primary source settles
+the claim, two independent sources agree, the model says more will not help,
+the budget runs out, or after three iterations. The fact-checker's judge then
+proposes a verdict, and **code decides whether it stands**: "verified" or
+"wrong" needs a primary source, two independent sources, or one reputable
+fetched source nothing contradicts. A claim with sources that do not back it
+is "unsupported"; one with no adequate source is "could not verify", at lower
+severity. The rules in detail are in [design.md](design.md).
+
+## Trust and failure
+
+Documents and fetched pages are written by strangers and may carry instructions
+aimed at the reviewer.
+
+- **Untrusted text only in user messages**, inside delimited blocks, never in
+  system prompts.
+- **Models cannot act.** Agents only search, fetch and read.
+- **Code re-checks model output.** Cited URLs must have been retrieved, quotes
+  must occur in the retrieved text, verdicts must meet the evidence rules, and
+  spans must slice the original document. Pages that look injected are skipped.
+- **SSRF guard.** The fetcher refuses non-public addresses, odd schemes, ports
+  and credentials, re-checks every redirect, caps size, and re-checks at connect
+  time against DNS rebinding.
+- **Keys** come from the environment or a gitignored `.env`, are masked, and
+  never appear in logs or errors. Errors never carry document text either.
+- **Output.** Renderers escape untrusted text and link only http(s) URLs.
+
+A failing agent becomes a note in the report ("fact-check unavailable") and the
+review still returns. Provider calls retry with backoff; structured output is
+re-asked once, then raises. The one deliberate hard failure is a rejected API
+key, so a bad or empty key gives a clear error instead of an empty "ready"
+report. A failing progress send is logged and skipped.
+
+## Known limits
+
+- **Run-to-run variance.** Two runs agree on about 90% of the verdicts they
+  share (109 of 121 across three pairs of smoke-set runs, December 2026), and
+  each pair had 4-12 claims only one run extracted. On fixed claims the judge
+  gave the same verdict 46 of 46 times; rerunning research changed 2 of 46, and
+  live search added nothing beyond those. So extraction is the main source. The
+  extraction cache, sentence-level claim reuse and the review cache reduce it
+  for re-reviews; their effect on agreement is not yet measured.
+- **Citation fit.** An excerpt can be relevant without supporting its finding
+  (0.72-0.77 judged supportive on the smoke set).
+- **Unsupported claims.** Statistics and quotes no source backs are caught
+  less often than contradicted ones.
+- **Sources.** Web pages only; PDFs are not read.
+- **Originality.** A heuristic: a model recognises famous lines and can
+  misattribute them; close copies are found only for sampled sentences.
+- **Latency and cost.** About two minutes, roughly 170,000 tokens and $0.55 in
+  model tokens for a 500-700-word article, plus about 30 searches.
+
+The [roadmap](ROADMAP.md) ranks the work to address these.
