@@ -2,7 +2,7 @@
 
 Which claims the extractor pulls out varies from run to run, and that is the
 largest source of differences between two reviews of the same draft (see
-``ARCHITECTURE.md``, "Known limits"). ``CachingExtractor`` wraps the extractor:
+``docs/ARCHITECTURE.md``, "Known limits"). ``CachingExtractor`` wraps the extractor:
 the first review of a text stores its ``AgentResult`` on disk, and a later
 review of exactly the same text and profile reuses it, so every later step
 starts from the same claims.

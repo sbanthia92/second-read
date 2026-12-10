@@ -1,6 +1,7 @@
 # Second Read eval
 
-Seeded-error evaluation set and harness (see "Quality and testing" in `ARCHITECTURE.md`).
+Seeded-error evaluation set and harness (see "Quality and testing" in
+[`docs/design.md`](../docs/design.md#quality-and-testing)).
 
 ```
 uv run python -m eval validate                     # check every answer-key span
@@ -64,7 +65,8 @@ original and invented) and `<id>.json` (the answer key):
   load). Documents 31-40 carry 43 of them, one per verified-fact conflict.
 - Every `wrong_fact` carries a `correction` with the true value.
 - `note` is free text. Two tags at the start of a note mark the cases where
-  research loops should matter most (see "Quality and testing" in `ARCHITECTURE.md`):
+  research loops should matter most (see
+  [`docs/design.md`](../docs/design.md#10-a-seeded-error-evaluation-with-answer-keys)):
   - `[multi-part]`: the sentence holds two or more facts and only one is
     wrong. Where the true half stands on its own it is also seeded as a
     `rebuttal_on_verified_fact` conflict, so a pipeline that splits the claim

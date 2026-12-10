@@ -77,11 +77,36 @@ remote server under "Later: hosted version".
 
 ## Later: hosted version
 
-14. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
+14. **Remote MCP server.** Designed [below](#planned-hosted-service): add a URL in Claude,
     ChatGPT or Cursor, sign in with Google, add a key once, get the report by
     email. This makes Second Read usable from claude.ai and ChatGPT without
     installing anything. It needs hosting, a job queue, encrypted key storage
     and email delivery.
+
+## Planned: hosted service
+
+Not built. The design behind item 14, so that ChatGPT and claude.ai on the web
+can use Second Read.
+
+- **Shape.** A thin MCP and setup server (Streamable HTTP, OAuth 2.1, Google
+  sign-in) that authenticates, enqueues a job and relays status. Workers run
+  the same orchestrator and agents as today.
+- **Delivery.** MCP Tasks, progress notifications or fire-and-forget, chosen
+  from the client's capabilities; the report is always emailed too.
+- **Jobs.** Retry transient errors, degrade on a failed agent, email partial
+  results at the time cap, de-duplicate double submits by content hash and
+  user.
+- **Keys.** Entered only on a setup page, validated with a test call, stored
+  with envelope encryption under a KMS key, decrypted only in a worker for one
+  job, never logged.
+- **Data.** Users, encrypted keys and 30-day job metadata, no content.
+  Documents, ledgers and reports are deleted after delivery.
+- **Limits.** Per-user daily cap, per-job caps, and a circuit breaker on the
+  search provider.
+- **Needs** hosting, a job queue, a database, a KMS, a search plan and a
+  transactional email provider.
+- **Trade-off.** No setup for web clients, at the price of running a service
+  that holds users' keys, which the local design avoids.
 
 ## Evaluation
 
@@ -140,6 +165,7 @@ remote server under "Later: hosted version".
   saved reports again for free (`python -m eval rescore`).
 - Tool title and annotations on `review_document`, a Privacy section in the
   README, and `SECURITY.md`.
-- `ARCHITECTURE.md` describes the system, its design decisions and trade-offs.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the system; its design
+  decisions and trade-offs are in [`design.md`](design.md).
 - The README says plainly what its results table compares and what it does
   not show.

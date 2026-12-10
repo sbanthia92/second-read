@@ -139,7 +139,7 @@ registry can find it.
 
 ChatGPT and claude.ai on the web connect only to remote (hosted) MCP servers,
 so they cannot run Second Read yet. A hosted version is on the
-[roadmap](ROADMAP.md).
+[roadmap](docs/ROADMAP.md).
 
 ## Command line
 
@@ -271,7 +271,7 @@ receives no data.
   logged.
 - **Contact.** Questions or concerns: open an issue at
   <https://github.com/sbanthia92/second-read/issues>. For security problems see
-  [`SECURITY.md`](SECURITY.md).
+  [`SECURITY.md`](docs/SECURITY.md).
 
 ## How well it works
 
@@ -352,7 +352,9 @@ An orchestrator runs specialist agents and settles their disagreements:
    flagged as wrong is kept with a note to fix the fact first), findings are
    ranked, and the report is written.
 
-`ARCHITECTURE.md` describes how the system is built, the decisions behind it and their trade-offs, the planned hosted service, and the shared types.
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes how the system is
+built, [`docs/design.md`](docs/design.md) the decisions behind it and their
+trade-offs, and [`docs/contracts.md`](docs/contracts.md) the shared types.
 
 ## Development
 
@@ -398,8 +400,9 @@ an issue (or comments on the open one) when it fails.
 ## Status
 
 The local MCP server and command-line tool work. A hosted version (sign in,
-add a key once, get the report by email) is designed in `ARCHITECTURE.md` but not
-built. `ROADMAP.md` lists what comes next.
+add a key once, get the report by email) is designed in the
+[roadmap](docs/ROADMAP.md#planned-hosted-service) but not built.
+[`docs/ROADMAP.md`](docs/ROADMAP.md) lists what comes next.
 
 ## License
 
