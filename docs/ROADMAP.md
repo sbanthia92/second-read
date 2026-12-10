@@ -7,12 +7,13 @@ anything large.
 
 ## Next: reach users
 
-1. **One-click install for Claude Desktop.** Today users edit a JSON file and
-   need `uv`. The Claude connectors directory does not list servers that are
-   only distributed on PyPI; a local server has to be packaged as an MCPB
-   bundle (a `manifest.json`, a privacy-policy URL, tool annotations). The
-   privacy section and the tool annotations are done; the bundle and the
-   submission are not.
+1. **Claude plugin listing.** Claude's directory no longer lists local MCP
+   bundles (MCPB), so a Desktop bundle is no longer the route. Second Read now
+   ships as a Claude Code plugin (`plugin/`): it starts the server, asks for
+   the keys once and stores them securely, and adds a `/second-read:review-draft`
+   command. It installs today from this repository's marketplace; submitting it
+   to Anthropic's plugin directory is still to do. Claude Desktop users still
+   edit a JSON file.
 2. **More directory listings.** Second Read is in the official MCP Registry
    (`io.github.sbanthia92/second-read`) and on Glama. Other directories, such
    as mcp.directory, are still to do.
