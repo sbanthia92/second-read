@@ -9,7 +9,7 @@
 
 ![A demo-mode review running in a terminal (scripted, no keys, no model calls)](https://raw.githubusercontent.com/sbanthia92/second-read/main/docs/demo.gif)
 
-**Website:** <https://sbanthia92.github.io/second-read/>
+**Website:** <https://shubhambanthia.com/second-read/>
 
 **See a full report:** [sample report](https://github.com/sbanthia92/second-read/blob/main/docs/sample-report.md)
 on one of the evaluation's test articles, unedited.
