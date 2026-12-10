@@ -24,11 +24,13 @@ from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
 from secondread.contracts import (
+    REUSED_VERDICT_INPUT,
     AddRebuttal,
     AgentName,
     AgentResult,
     Budget,
     BudgetMeter,
+    CacheSummary,
     ClaimLedger,
     ClaimType,
     DebatePosition,
@@ -43,6 +45,7 @@ from secondread.contracts import (
     ProgressStep,
     Rechecker,
     Report,
+    ResearchAction,
     ReviewContext,
     SearchClient,
     SetVerdict,
@@ -74,6 +77,7 @@ from secondread.orchestrator.reactions import (
 )
 from secondread.orchestrator.registry import AgentRegistry
 from secondread.orchestrator.schemas import PlanReply, RulingReply
+from secondread.providers.cache import cache_hits
 
 log = logging.getLogger(__name__)
 
@@ -156,6 +160,26 @@ def _error_note(name: str, error: str) -> str:
     return text if text.lower().startswith(lead.lower()) else f"{lead}: {text}"
 
 
+def cache_summary(ledger: ClaimLedger, *, cached_searches: int, cached_pages: int) -> CacheSummary:
+    """What the review reused from the review cache, from the ledger and the
+    cache's hit counts (``secondread.providers.cache``)."""
+    reused = checked = 0
+    for entry in ledger.entries.values():
+        steps = [s for s in entry.research_trail if s.agent == AgentName.FACTCHECK]
+        if not steps:
+            continue
+        if any(s.action is ResearchAction.STOP and s.input == REUSED_VERDICT_INPUT for s in steps):
+            reused += 1
+        else:
+            checked += 1
+    return CacheSummary(
+        reused_verdicts=reused,
+        cached_searches=max(0, cached_searches),
+        cached_pages=max(0, cached_pages),
+        checked_claims=checked,
+    )
+
+
 class Orchestrator:
     """Runs reviews on the agents of one ``AgentRegistry``.
 
@@ -185,6 +209,8 @@ class Orchestrator:
         rejected the key during the job.
         """
         started = time.monotonic()
+        search_hits = cache_hits(self.registry.search)
+        page_hits = cache_hits(self.registry.fetcher)
         job_budget = budget or self.budget
         auth = AuthWatch()
         job = _Job(
@@ -207,6 +233,13 @@ class Orchestrator:
         if job.auth.error is not None:
             raise job.auth.error
         report = self._resolve_and_report(job)
+        summary = cache_summary(
+            report.ledger,
+            cached_searches=cache_hits(self.registry.search) - search_hits,
+            cached_pages=cache_hits(self.registry.fetcher) - page_hits,
+        )
+        if summary.reused_anything:
+            report.cache = summary
         seconds = time.monotonic() - started
         report.usage = report.usage.model_copy(update={"seconds": seconds})
         job.tracker.emit(ProgressStep.DONE, "Review complete", 1.0)

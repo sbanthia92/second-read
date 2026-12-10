@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -857,3 +858,22 @@ async def test_model_tier_is_configurable() -> None:
     assert result.error is None
     assert llm.calls
     assert {c.model_tier for c in llm.calls} == {ModelTier.MID}
+
+
+async def test_a_cached_search_costs_no_search_budget(tmp_path: Path) -> None:
+    from secondread.agents.devils_advocate.agent import _Session
+    from secondread.providers.cache import CachingSearchClient
+
+    inner = FakeSearch({"press": [SearchResult(url="https://a.example.com/x", title="A")]})
+    cached = CachingSearchClient(inner, tmp_path, provider="fake")
+    await cached.search("pressing teams tire", k=3)  # stored by an earlier review
+    ctx = make_context(OPINION_DOC)
+    ctx.search = cached
+    session = _Session(ctx)
+
+    hits = await session.search("pressing teams tire", 3)
+
+    assert [h.url for h in hits] == ["https://a.example.com/x"]
+    assert inner.queries == ["pressing teams tire"]  # the provider was not asked again
+    assert ctx.meter.used.search_calls == 0
+    assert session.usage.search_calls == 0

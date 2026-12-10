@@ -18,6 +18,7 @@ class Call:
     doc: Document
     profile: Profile
     focus: str | None
+    use_cache: bool = True
 
 
 @dataclass
@@ -39,8 +40,9 @@ class RecordingPipeline:
         on_progress: ProgressCallback,
         *,
         focus: str | None = None,
+        use_cache: bool = True,
     ) -> Report:
-        self.calls.append(Call(doc, profile, focus))
+        self.calls.append(Call(doc, profile, focus, use_cache))
         for message, percent in self.progress:
             on_progress(ProgressEvent(step="reviewing", message=message, percent=percent))
         if self.raises is not None:

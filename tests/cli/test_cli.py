@@ -476,3 +476,70 @@ def test_footer_says_cost_unknown_for_unpriced_models(draft: Path) -> None:
     assert code == EXIT_OK
     assert "Model cost: unknown (no price for fake-" in out
     assert "Model cost: $0.00" not in out
+
+
+# --- review cache (#13) --------------------------------------------------------
+
+
+def test_no_cache_turns_the_review_cache_off_for_the_run(draft: Path) -> None:
+    harness = Harness()
+    code, _, _ = cli(["review", str(draft), "--quiet"], harness, {"HOME": "/home/x"})
+    assert code == 0
+    assert "SECONDREAD_REVIEW_CACHE" not in harness.envs[-1]
+    code, _, _ = cli(
+        ["review", str(draft), "--quiet", "--no-cache"],
+        harness,
+        {"HOME": "/home/x", "SECONDREAD_REVIEW_CACHE": "/somewhere"},
+    )
+    assert code == 0
+    assert harness.envs[-1]["SECONDREAD_REVIEW_CACHE"] == "off"
+
+
+def _fill_cache(root: Path) -> None:
+    for part in ("search", "pages", "verdicts"):
+        (root / part).mkdir(parents=True)
+        (root / part / "a.json").write_text("{}", "utf-8")
+        (root / part / ".tmp-x.json").write_text("{", "utf-8")
+    (root / "keep.txt").write_text("not ours", "utf-8")
+    (root / "search" / "notes.txt").write_text("not ours either", "utf-8")
+
+
+def test_cache_clear_removes_only_cache_entries(tmp_path: Path) -> None:
+    root = tmp_path / "home" / ".cache" / "secondread" / "review"
+    _fill_cache(root)
+    code, out, err = cli(["cache", "clear"], Harness(), {"HOME": str(tmp_path / "home")})
+    assert (code, err) == (0, "")
+    assert out == f"Removed 6 cached entries from {root}\n"
+    assert not (root / "pages").exists() and not (root / "verdicts").exists()
+    assert (root / "keep.txt").exists()
+    assert (root / "search" / "notes.txt").exists()  # its folder stays, with it
+
+
+def test_cache_clear_uses_the_configured_folder(tmp_path: Path) -> None:
+    root = tmp_path / "mine"
+    _fill_cache(root)
+    env = {"HOME": str(tmp_path / "home"), "SECONDREAD_REVIEW_CACHE": str(root)}
+    code, out, _ = cli(["cache", "clear"], Harness(), env)
+    assert code == 0 and str(root) in out
+    # With the cache switched off, clear still empties the default folder.
+    code, out, _ = cli(["cache", "clear"], Harness(), {**env, "SECONDREAD_REVIEW_CACHE": "off"})
+    assert code == 0
+    assert out == (
+        f"Removed 0 cached entries from {tmp_path / 'home' / '.cache' / 'secondread' / 'review'}\n"
+    )
+
+
+def test_cache_clear_without_a_home_folder_is_an_input_error() -> None:
+    code, out, err = cli(["cache", "clear"], Harness(), {})
+    assert code != 0 and out == ""
+    assert "neither HOME nor XDG_CACHE_HOME" in err
+
+
+def test_cache_without_an_action_shows_usage() -> None:
+    # Called directly: the cli() helper would add --no-env-file, which only
+    # `cache clear` takes.
+    out, err_io = io.StringIO(), io.StringIO()
+    code = run(["cache"], registry_factory=Harness().factory, environ={}, stdout=out, stderr=err_io)
+    err = err_io.getvalue()
+    assert code != 0 and out.getvalue() == ""
+    assert "secondread cache clear" in err

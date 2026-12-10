@@ -38,11 +38,14 @@ for tests and embedding. ``aclose_registry`` closes the HTTP clients.
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import inspect
 import logging
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from secondread.agents.copyedit import CopyEditAgent
@@ -96,8 +99,11 @@ __all__ = [
     "aclose_registry",
     "build_registry",
     "build_registry_from_env",
+    "clear_review_cache",
     "default_agents",
     "resolve_env_config",
+    "review_cache_dir",
+    "without_review_cache",
 ]
 
 LLM_PROVIDER_ENV = "SECONDREAD_LLM_PROVIDER"
@@ -190,6 +196,66 @@ def default_review_cache_dir(env: Mapping[str, str]) -> str | None:
     directory (then the review cache stays off)."""
     base = _cache_base(env)
     return None if base is None else os.path.join(base, *REVIEW_CACHE_SUBDIR)
+
+
+def review_cache_dir(env: Mapping[str, str]) -> str | None:
+    """Where the review cache lives for ``env``, whether or not it is switched on:
+    the folder ``SECONDREAD_REVIEW_CACHE`` names, else the default. Used by
+    ``secondread cache clear``."""
+    value = _get(env, REVIEW_CACHE_ENV)
+    if value and value.lower() not in _ON | _OFF:
+        return value
+    return default_review_cache_dir(env)
+
+
+REVIEW_CACHE_PARTS = ("search", "pages", "verdicts")
+"""The review cache's subfolders: searches, fetched pages and verdicts."""
+
+
+def clear_review_cache(directory: str | os.PathLike[str]) -> int:
+    """Delete the review cache's entries under ``directory``; returns how many.
+
+    Only ``*.json`` entries (and leftover temporary files) inside the
+    ``search``, ``pages`` and ``verdicts`` subfolders are removed, then those
+    subfolders if they are empty: never anything else, even when the setting
+    points at a folder that holds other files.
+    """
+    removed = 0
+    for part in REVIEW_CACHE_PARTS:
+        folder = Path(directory) / part
+        if not folder.is_dir():
+            continue
+        for entry in folder.iterdir():
+            if entry.is_file() and entry.suffix == ".json":
+                entry.unlink(missing_ok=True)
+                removed += 1
+        with contextlib.suppress(OSError):
+            folder.rmdir()  # only if empty
+    return removed
+
+
+def without_review_cache(registry: AgentRegistry) -> AgentRegistry:
+    """``registry`` with the review cache bypassed: no cached searches, pages or
+    verdicts are read, and nothing new is stored."""
+    search = registry.search
+    if isinstance(search, CachingSearchClient):
+        search = search.inner
+    fetcher = registry.fetcher
+    if isinstance(fetcher, CachingFetcher):
+        fetcher = fetcher.inner
+    agents: dict[str, Agent] = {}
+    for name, agent in registry.agents.items():
+        if isinstance(agent, FactCheckAgent) and agent.verdict_cache is not None:
+            agent = copy.copy(agent)
+            agent.verdict_cache = None
+        agents[name] = agent
+    return AgentRegistry(
+        llm=registry.llm,
+        search=search,
+        fetcher=fetcher,
+        agents=agents,
+        words_per_deep_claim=registry.words_per_deep_claim,
+    )
 
 
 CITATION_CHECK_ENV = "SECONDREAD_CITATION_CHECK"
@@ -348,11 +414,9 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         claim_reuse = None
     elif not claim_reuse or claim_reuse.lower() in _ON:
         claim_reuse = default_claim_reuse_dir(source)
-    review_cache: str | None = _get(source, REVIEW_CACHE_ENV)
-    if review_cache and review_cache.lower() in _OFF:
-        review_cache = None
-    elif not review_cache or review_cache.lower() in _ON:
-        review_cache = default_review_cache_dir(source)
+    review_cache: str | None = (
+        None if _get(source, REVIEW_CACHE_ENV).lower() in _OFF else review_cache_dir(source)
+    )
     search_cache_hours = _hours(source, SEARCH_CACHE_HOURS_ENV, DEFAULT_SEARCH_HOURS, problems)
     verdict_cache_hours = _hours(source, VERDICT_CACHE_HOURS_ENV, DEFAULT_VERDICT_HOURS, problems)
     assess_effort = _get(source, ASSESS_EFFORT_ENV).lower() or ASSESS_EFFORT_DEFAULT

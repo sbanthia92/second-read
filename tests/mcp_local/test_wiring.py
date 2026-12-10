@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import types
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -293,3 +294,41 @@ async def test_demo_handles_text_without_sentences() -> None:
 def test_sample_report_renders_via_server_types() -> None:
     # Guard: the helper's default report is the populated sample.
     assert sample_report().must_fix
+
+
+async def test_use_cache_false_reviews_without_the_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import secondread.pipeline
+    from secondread.providers.cache import CachingFetcher, CachingSearchClient
+
+    base = fake_registry()
+    cached = AgentRegistry(
+        llm=base.llm,
+        search=CachingSearchClient(base.search, tmp_path / "search", provider="fake"),
+        fetcher=CachingFetcher(base.fetcher, tmp_path / "pages"),
+        agents=dict(base.agents),
+    )
+    seen: list[AgentRegistry] = []
+
+    async def fake_run_review(
+        doc: object,
+        profile: object,
+        on_progress: object,
+        *,
+        registry: AgentRegistry,
+        focus: object = None,
+    ) -> Report:
+        seen.append(registry)
+        return empty_report()
+
+    monkeypatch.setattr(secondread.pipeline, "run_review", fake_run_review)
+    pipeline = RegistryPipeline(lambda: cached)
+    await pipeline(OPINION_DOC, Profile.OPINION, lambda e: None)
+    await pipeline(OPINION_DOC, Profile.OPINION, lambda e: None, use_cache=False)
+    with_cache, without = seen
+    assert isinstance(with_cache.search._inner, CachingSearchClient)  # type: ignore[attr-defined]
+    assert isinstance(with_cache.fetcher, CachingFetcher)
+    assert not isinstance(without.search._inner, CachingSearchClient)  # type: ignore[attr-defined]
+    assert not isinstance(without.fetcher, CachingFetcher)
+    assert isinstance(cached.search, CachingSearchClient)  # the shared registry is untouched

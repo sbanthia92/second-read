@@ -73,6 +73,7 @@ from secondread.contracts import (
     Verdict,
     utcnow,
 )
+from secondread.providers.cache import peek_search
 
 FETCHES_PER_ITERATION = 2
 """Pages fetched per search (primary-looking URLs first)."""
@@ -243,13 +244,11 @@ class ClaimResearch:
         # A search the review cache already holds costs no search call and no
         # job search budget (``CachingSearchClient.peek``). It still counts
         # toward this claim's own allowance, so the loop takes the same shape.
-        peek = getattr(self.ctx.search, "peek", None)
-        if callable(peek):
-            cached = peek(query, SEARCH_K)
-            if isinstance(cached, list):
-                self.searches_used += 1
-                self.cached_searches += 1
-                return cached
+        cached = peek_search(self.ctx.search, query, SEARCH_K)
+        if cached is not None:
+            self.searches_used += 1
+            self.cached_searches += 1
+            return cached
         self.ctx.meter.require_search()
         # Charge before awaiting so concurrent claims cannot overspend the job.
         self.searches_used += 1
