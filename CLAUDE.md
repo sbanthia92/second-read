@@ -41,6 +41,8 @@ All four checks must pass before committing. CI runs the same.
 - `secondread/registry.py`: real wiring from environment variables.
 - `secondread/cli/`, `secondread/mcp_local/`: entry points.
 - `secondread/testing/`: fakes and sample data for tests.
+- `plugin/`: the Claude Code plugin (manifest, `.mcp.json` pinning the PyPI
+  release, the `review-draft` skill); `.claude-plugin/marketplace.json` lists it.
 - `eval/`: seeded documents with answer keys, harness, baseline, metrics.
 - `tests/` mirrors the package layout.
 
@@ -71,7 +73,9 @@ All four checks must pass before committing. CI runs the same.
 ## Releasing
 
 Bump `version` in `pyproject.toml` and both `version` fields in `server.json`
-(a test checks they match), run `uv lock`, commit, then publish a GitHub
+and the plugin's `version` and `uvx second-read==X.Y.Z` pin in
+`plugin/.claude-plugin/plugin.json` and `plugin/.mcp.json` (tests check they
+all match), run `uv lock`, commit, then publish a GitHub
 release tagged `vX.Y.Z`. The `publish.yml` workflow tests, builds, uploads to
 PyPI through trusted publishing, then publishes `server.json` to the official
 MCP Registry with GitHub OIDC. No tokens are stored.

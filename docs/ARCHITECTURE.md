@@ -14,8 +14,8 @@ structure and copy edits, and originality notes. Two front ends call the same
 function, `secondread.pipeline.run_review`:
 
 - an MCP server over stdio with one tool, `review_document`
-  (`secondread/mcp_local/`), for Claude Code, Claude Desktop and other local
-  MCP clients;
+  (`secondread/mcp_local/`), for Claude Code (also packaged as the plugin in
+  `plugin/`), Claude Desktop and other local MCP clients;
 - a command line, `secondread review` (`secondread/cli/`).
 
 Nothing is hosted, nothing is stored after a review, and no data goes to the
