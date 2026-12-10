@@ -12,7 +12,7 @@ command. It works in Claude Code only.
 ## Install
 
 You need [uv](https://docs.astral.sh/uv/) on your PATH: the plugin starts the
-server with `uvx second-read==0.1.10`, which downloads it from PyPI on first use.
+server with `uvx second-read==0.1.11`, which downloads it from PyPI on first use.
 
 In Claude Code:
 
