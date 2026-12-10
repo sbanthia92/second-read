@@ -16,11 +16,25 @@
   <nav class="nav">
     <div class="container nav-inner">
       <a class="brand" href="#top">Second Read</a>
-      <div class="nav-links">
+      <div class="nav-links nav-wide">
         <a href="#what">What it does</a>
+        <a href="#before">Before you start</a>
         <a href="#setup">Set it up</a>
-        <a href="https://github.com/sbanthia92/second-read">GitHub</a>
+        <a href="#under-the-hood">Under the hood</a>
+        <a href="#contact">Contact</a>
+        <a href="https://github.com/sbanthia92/second-read" target="_blank" rel="noopener">GitHub</a>
       </div>
+      <details class="nav-menu">
+        <summary>Menu</summary>
+        <div class="nav-menu-links">
+          <a href="#what">What it does</a>
+          <a href="#before">Before you start</a>
+          <a href="#setup">Set it up</a>
+          <a href="#under-the-hood">Under the hood</a>
+          <a href="#contact">Contact</a>
+          <a href="https://github.com/sbanthia92/second-read" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </details>
     </div>
   </nav>
 
@@ -54,7 +68,7 @@
             <h3>Fact check</h3>
             <p class="muted">Each claim is looked up on the web, and every "this is wrong" comes with the page that says so.</p>
             <div class="finding">
-              <span class="tag">Factual error</span>
+              <span class="tag bad">Factual error</span>
               <blockquote>In 2025 Mjällby won the Allsvenskan with 73 points, losing only once in thirty games.</blockquote>
               <p><strong>Suggestion:</strong> Mjällby won the 2025 Allsvenskan with 75 points, not 73.</p>
             </div>
@@ -63,7 +77,7 @@
             <h3>Devil's advocate</h3>
             <p class="muted">Builds the strongest argument against your piece from sources it retrieves.</p>
             <div class="finding">
-              <span class="tag">Strength 4/5 (attacks the interpretation)</span>
+              <span class="tag bad">Strength 4/5 (attacks the interpretation)</span>
               <blockquote>“Mjällby's title was no fairy tale”</blockquote>
               <p>The author gives no evidence for the contrary label, and the thesis rests on a later coach sacking that has nothing to do with how the title was won.</p>
             </div>
@@ -72,7 +86,7 @@
             <h3>Copy edits</h3>
             <p class="muted">Grammar and clarity fixes that keep your voice.</p>
             <div class="finding">
-              <span class="tag">Polish</span>
+              <span class="tag bad">Polish</span>
               <p>“the sum of it's parts” → “the sum of its parts”: Spelling: The possessive 'its' takes no apostrophe.</p>
             </div>
           </article>
@@ -80,7 +94,7 @@
             <h3>Originality</h3>
             <p class="muted">Flags sentences that closely match text found online, and well-known lines used without credit.</p>
             <div class="finding">
-              <span class="tag">Originality note</span>
+              <span class="tag bad">Originality note</span>
               <blockquote>He will win who knows when to fight and when not to fight.</blockquote>
               <p>Heuristic check, not proof of copying. The model also recognises it as Sun Tzu, The Art of War.</p>
             </div>
@@ -96,18 +110,40 @@
         <div class="grid">
           <div class="card">
             <h3>uv</h3>
-            <p class="muted"><a href="https://docs.astral.sh/uv/">uv</a> runs Second Read. It installs Python 3.12 for you.</p>
+            <ul class="steps muted">
+              <li><a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a> runs Second Read and installs Python 3.12 for you.</li>
+              <li>macOS or Linux:</li>
+            </ul>
+            <div class="code">
+              <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh</code></pre>
+            </div>
+            <ul class="steps muted">
+              <li>Windows (PowerShell):</li>
+            </ul>
+            <div class="code">
+              <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code></pre>
+            </div>
           </div>
           <div class="card">
             <h3>Anthropic API key</h3>
-            <p class="muted">Sign in at <a href="https://platform.claude.com">platform.claude.com</a>, add credit, then create a key. Set it as <code>ANTHROPIC_API_KEY</code>.</p>
+            <ul class="steps muted">
+              <li>Sign in at <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> and add credit under Billing.</li>
+              <li>Create a key under <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a>.</li>
+              <li>Set it as <code>ANTHROPIC_API_KEY</code>.</li>
+            </ul>
           </div>
           <div class="card">
             <h3>Tavily search key <span class="tag gold">Recommended</span></h3>
-            <p class="muted">Sign up at <a href="https://app.tavily.com">app.tavily.com</a>. Set it as <code>TAVILY_API_KEY</code>. Without it, search falls back to Anthropic's web search on your Anthropic key.</p>
+            <ul class="steps muted">
+              <li>Sign up at <a href="https://app.tavily.com" target="_blank" rel="noopener">app.tavily.com</a>; the key is on the dashboard.</li>
+              <li>Set it as <code>TAVILY_API_KEY</code>.</li>
+              <li>Without it, search falls back to Anthropic's web search on your Anthropic key.</li>
+            </ul>
           </div>
         </div>
-        <p class="small muted keys-link">Step by step, and what a review costs: <a href="https://github.com/sbanthia92/second-read#getting-your-keys">Getting your keys</a> in the README.</p>
+        <p class="small muted keys-link">More detail, and what a review costs: <a href="https://github.com/sbanthia92/second-read#getting-your-keys" target="_blank" rel="noopener">Getting your keys</a> in the README.</p>
       </div>
     </section>
 
@@ -115,13 +151,20 @@
       <div class="container">
         <h2>Set it up</h2>
         <p class="muted subhead">Pick where you'll use it.</p>
+        <div class="note">
+          <p>Want to try it first? Demo mode needs no keys and makes no model calls:</p>
+          <div class="code">
+            <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>claude mcp add second-read-demo -e SECONDREAD_FAKE=1 -- uvx second-read</code></pre>
+          </div>
+        </div>
+
         <div class="tabs" role="tablist" aria-label="Where to install">
           <button role="tab" aria-selected="true" aria-controls="p-code" id="t-code">Claude Code</button>
           <button role="tab" aria-selected="false" aria-controls="p-desktop" id="t-desktop" tabindex="-1">Claude Desktop</button>
           <button role="tab" aria-selected="false" aria-controls="p-cli" id="t-cli" tabindex="-1">Command line</button>
         </div>
 
-        <div class="panels">
         <div role="tabpanel" id="p-code" aria-labelledby="t-code">
           <p>Add the server with your keys:</p>
           <div class="code">
@@ -140,23 +183,19 @@
         </div>
 
         <div role="tabpanel" id="p-desktop" aria-labelledby="t-desktop" hidden>
-          <p>Add this to <code>claude_desktop_config.json</code> (on macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>), then restart the app.</p>
+          <p>Add this to <code>claude_desktop_config.json</code>, then restart the app:</p>
           <div class="code">
             <button class="btn btn-secondary copy" type="button">Copy</button>
 <pre><code>{
   "mcpServers": {
     "second-read": {
-      "command": "uvx",
-      "args": ["second-read"],
-      "env": {
-        "ANTHROPIC_API_KEY": "your-key",
-        "TAVILY_API_KEY": "your-key"
-      }
+      "command": "uvx", "args": ["second-read"],
+      "env": { "ANTHROPIC_API_KEY": "your-key", "TAVILY_API_KEY": "your-key" }
     }
   }
 }</code></pre>
           </div>
-          <p class="muted">If Claude Desktop cannot find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
+          <p class="muted">On macOS it's in <code>~/Library/Application Support/Claude/</code>. If the app can't find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
         </div>
 
         <div role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
@@ -168,15 +207,7 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
           </div>
           <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A URL works in place of a file path.</p>
         </div>
-        </div>
 
-        <div class="note">
-          <p>Want to try it first? Demo mode needs no keys and makes no model calls:</p>
-          <div class="code">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
-<pre><code>claude mcp add second-read-demo -e SECONDREAD_FAKE=1 -- uvx second-read</code></pre>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -232,11 +263,10 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
     <div class="container row footer-inner">
       <span class="muted small">Second Read · MIT licence · No tracking, no cookies.</span>
       <div class="nav-links">
-        <a href="https://github.com/sbanthia92/second-read/issues/new">Report an issue</a>
-        <a href="#contact">Contact</a>
-        <a href="https://github.com/sbanthia92/second-read/blob/main/LICENSE">License</a>
-        <a href="https://pypi.org/project/second-read/">PyPI</a>
-        <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read">MCP Registry</a>
+        <a href="https://github.com/sbanthia92/second-read/issues/new" target="_blank" rel="noopener">Report an issue</a>
+        <a href="https://pypi.org/project/second-read/" target="_blank" rel="noopener">PyPI</a>
+        <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read" target="_blank" rel="noopener">MCP Registry</a>
+        <a href="https://github.com/sbanthia92/second-read/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
       </div>
     </div>
   </footer>
@@ -262,6 +292,11 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
         });
       });
     })();
+
+    // Phone menu: close it after a link is picked.
+    document.querySelectorAll('.nav-menu a').forEach((a) => {
+      a.addEventListener('click', () => { a.closest('details').open = false; });
+    });
 
     // Copy buttons: copy the code block next to the button.
     document.querySelectorAll('.copy').forEach((btn) => {
