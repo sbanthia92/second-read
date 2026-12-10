@@ -159,13 +159,9 @@
           </div>
         </div>
 
-        <div class="tabs" role="tablist" aria-label="Where to install">
-          <button role="tab" aria-selected="true" aria-controls="p-code" id="t-code">Claude Code</button>
-          <button role="tab" aria-selected="false" aria-controls="p-desktop" id="t-desktop" tabindex="-1">Claude Desktop</button>
-          <button role="tab" aria-selected="false" aria-controls="p-cli" id="t-cli" tabindex="-1">Command line</button>
-        </div>
-
-        <div role="tabpanel" id="p-code" aria-labelledby="t-code">
+        <div class="grid setup-tiles">
+          <div class="card">
+            <h3>Claude Code</h3>
           <p>Add the server with your keys:</p>
           <div class="code">
             <button class="btn btn-secondary copy" type="button">Copy</button>
@@ -180,9 +176,9 @@
 <pre><code>MCP_TOOL_TIMEOUT=600000 claude</code></pre>
           </div>
           <p class="muted">Then ask: "Use second-read to review this draft", and paste the text or give a public URL.</p>
-        </div>
-
-        <div role="tabpanel" id="p-desktop" aria-labelledby="t-desktop" hidden>
+          </div>
+          <div class="card">
+            <h3>Claude Desktop</h3>
           <p>Add this to <code>claude_desktop_config.json</code>, then restart the app:</p>
           <div class="code">
             <button class="btn btn-secondary copy" type="button">Copy</button>
@@ -196,9 +192,9 @@
 }</code></pre>
           </div>
           <p class="muted">On macOS it's in <code>~/Library/Application Support/Claude/</code>. If the app can't find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
-        </div>
-
-        <div role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
+          </div>
+          <div class="card">
+            <h3>Command line</h3>
           <p>Review a file and save the report:</p>
           <div class="code">
             <button class="btn btn-secondary copy" type="button">Copy</button>
@@ -206,6 +202,7 @@
 uvx --from second-read secondread review path/to/draft.md --profile opinion &gt; report.md</code></pre>
           </div>
           <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A URL works in place of a file path.</p>
+          </div>
         </div>
 
       </div>
@@ -272,27 +269,6 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
   </footer>
 
   <script>
-    // Tabs: click or arrow keys switch panels.
-    (() => {
-      const tabs = [...document.querySelectorAll('[role="tab"]')];
-      const select = (tab) => {
-        tabs.forEach((t) => {
-          const on = t === tab;
-          t.setAttribute('aria-selected', on);
-          t.tabIndex = on ? 0 : -1;
-          document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-        });
-        tab.focus();
-      };
-      tabs.forEach((t, i) => {
-        t.addEventListener('click', () => select(t));
-        t.addEventListener('keydown', (e) => {
-          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-          if (step) select(tabs[(i + step + tabs.length) % tabs.length]);
-        });
-      });
-    })();
-
     // Phone menu: close it after a link is picked.
     document.querySelectorAll('.nav-menu a').forEach((a) => {
       a.addEventListener('click', () => { a.closest('details').open = false; });

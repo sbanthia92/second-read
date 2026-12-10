@@ -13,7 +13,7 @@ body {
 
 /* Section headings: the name as h2, one short muted line under it. */
 .section h2 { margin-bottom: var(--s2); color: var(--accent); }
-.subhead { margin: 0 0 var(--s5); max-width: 60ch; color: var(--accent); opacity: .8; }
+.subhead { margin: 0 0 var(--s5); max-width: 60ch; color: var(--ink); }
 .links .card h3 { color: var(--accent); }
 .subhead a { color: inherit; text-decoration: underline; }
 
@@ -55,7 +55,6 @@ body {
   font-size: 13px;
 }
 
-[role="tabpanel"] > :last-child { margin-bottom: 0; }
 #setup .note { margin-bottom: var(--s6); }
 .note .code pre { margin-bottom: 0; }
 
@@ -93,8 +92,6 @@ body {
 
 @media (max-width: 420px) {
   .footer .nav-links { flex-wrap: wrap; max-width: 100%; }
-  .tabs { gap: 0; }
-  .tabs [role="tab"] { padding: var(--s3) var(--s2); font-size: 14px; }
 }
 
 .links .card { color: var(--ink); }
@@ -106,3 +103,7 @@ body {
 .form-status { min-height: 1.5em; margin: 0; }
 .form-status.ok { color: var(--ok); }
 .form-status.bad { color: var(--bad); }
+
+/* Setup: three tiles, equal height in a row (grid stretches them). */
+@media (min-width: 900px) { .setup-tiles { grid-template-columns: repeat(3, 1fr); } }
+.setup-tiles .card { min-width: 0; }
