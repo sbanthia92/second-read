@@ -4,6 +4,10 @@
 .hero h1 { margin-top: var(--s4); max-width: 18ch; }
 .hero .lead { max-width: 60ch; margin-bottom: var(--s5); }
 
+/* Section headings: the name as h2, one short muted line under it. */
+.section h2 { margin-bottom: var(--s2); }
+.subhead { margin: 0 0 var(--s5); max-width: 60ch; }
+
 .demo-frame {
   margin: 0;
   border: 1px solid var(--line);
@@ -42,7 +46,11 @@
   font-size: 13px;
 }
 
-[role="tabpanel"] { margin-bottom: var(--s5); }
+/* Panels share one grid cell, so the box is always as tall as the tallest
+   tab and nothing below it moves when switching. */
+.panels { display: grid; margin-bottom: var(--s5); }
+.panels > [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; }
+.panels > [role="tabpanel"][hidden] { display: block; visibility: hidden; }
 .note .code pre { margin-bottom: 0; }
 
 .footer { border-top: 1px solid var(--line); padding: var(--s6) 0; }
@@ -51,8 +59,10 @@
 .nav .brand { white-space: nowrap; }
 
 @media (max-width: 420px) {
-  .nav-links a { padding: var(--s2); }
-  .nav-links .nav-wide { display: none; }
+  .nav-inner { gap: var(--s2); }
+  .nav-links { gap: 0; flex-wrap: nowrap; }
+  .nav-links a { padding: var(--s2) var(--s1); font-size: 14px; white-space: nowrap; }
+  .footer .nav-links { flex-wrap: wrap; max-width: 100%; }
   .tabs { gap: 0; }
   .tabs [role="tab"] { padding: var(--s3) var(--s2); font-size: 14px; }
 }
@@ -61,3 +71,8 @@
 .links .card:hover { text-decoration: none; }
 @media (min-width: 600px) { .links { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 900px) { .links { grid-template-columns: repeat(3, 1fr); } }
+
+.contact-form { max-width: 560px; }
+.form-status { min-height: 1.5em; margin: 0; }
+.form-status.ok { color: var(--ok); }
+.form-status.bad { color: var(--bad); }

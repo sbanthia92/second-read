@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@main/ui.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -18,7 +19,7 @@
       <div class="nav-links">
         <a href="#what">What it does</a>
         <a href="#setup">Set it up</a>
-        <a class="nav-wide" href="https://github.com/sbanthia92/second-read">GitHub</a>
+        <a href="https://github.com/sbanthia92/second-read">GitHub</a>
       </div>
     </div>
   </nav>
@@ -46,15 +47,14 @@
 
     <section class="section" id="what">
       <div class="container">
-        <p class="eyebrow">What it does</p>
-        <h2>Four reviewers, one report</h2>
-        <p class="muted">Every finding below is copied word for word from the <a href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">sample report</a>.</p>
+        <h2>What it does</h2>
+        <p class="muted subhead">Four reviewers, one report. Every finding below is copied word for word from the <a href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">sample report</a>.</p>
         <div class="grid features">
           <article class="card reveal">
             <h3>Fact check</h3>
             <p class="muted">Each claim is looked up on the web, and every "this is wrong" comes with the page that says so.</p>
             <div class="finding">
-              <span class="tag bad">Factual error</span>
+              <span class="tag">Factual error</span>
               <blockquote>In 2025 Mjällby won the Allsvenskan with 73 points, losing only once in thirty games.</blockquote>
               <p><strong>Suggestion:</strong> Mjällby won the 2025 Allsvenskan with 75 points, not 73.</p>
             </div>
@@ -91,8 +91,8 @@
 
     <section class="section" id="before">
       <div class="container">
-        <p class="eyebrow">Before you start</p>
-        <h2>You need three things</h2>
+        <h2>Before you start</h2>
+        <p class="muted subhead">You need three things.</p>
         <div class="grid">
           <div class="card">
             <h3>uv</h3>
@@ -113,14 +113,15 @@
 
     <section class="section" id="setup">
       <div class="container">
-        <p class="eyebrow">Set it up</p>
-        <h2>Pick where you'll use it</h2>
+        <h2>Set it up</h2>
+        <p class="muted subhead">Pick where you'll use it.</p>
         <div class="tabs" role="tablist" aria-label="Where to install">
           <button role="tab" aria-selected="true" aria-controls="p-code" id="t-code">Claude Code</button>
           <button role="tab" aria-selected="false" aria-controls="p-desktop" id="t-desktop" tabindex="-1">Claude Desktop</button>
           <button role="tab" aria-selected="false" aria-controls="p-cli" id="t-cli" tabindex="-1">Command line</button>
         </div>
 
+        <div class="panels">
         <div role="tabpanel" id="p-code" aria-labelledby="t-code">
           <p>Add the server with your keys:</p>
           <div class="code">
@@ -167,6 +168,7 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
           </div>
           <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A URL works in place of a file path.</p>
         </div>
+        </div>
 
         <div class="note">
           <p>Want to try it first? Demo mode needs no keys and makes no model calls:</p>
@@ -177,26 +179,15 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
         </div>
       </div>
     </section>
+
     <section class="section" id="under-the-hood">
       <div class="container">
-        <p class="eyebrow">Under the hood</p>
-        <h2>How it's built</h2>
+        <h2>Under the hood</h2>
+        <p class="muted subhead">How it's built and how well it works.</p>
         <div class="grid links">
-          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/ARCHITECTURE.md#system-overview">
-            <h3>System overview</h3>
-            <p class="muted">How the CLI, the MCP server, the orchestrator and the providers fit together.</p>
-          </a>
-          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/ARCHITECTURE.md#how-a-review-runs">
-            <h3>How a review runs</h3>
-            <p class="muted">Each stage of a review, from extracting claims to the fact-checker, devil's advocate, copy editor and originality agents, to the final report.</p>
-          </a>
-          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/ARCHITECTURE.md#design-decisions-and-trade-offs">
-            <h3>Design decisions and trade-offs</h3>
-            <p class="muted">What was chosen, why, and what each choice costs.</p>
-          </a>
-          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/ARCHITECTURE.md#known-limits">
-            <h3>Known limits</h3>
-            <p class="muted">Where it falls short today, such as run-to-run variance.</p>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/ARCHITECTURE.md">
+            <h3>Architecture</h3>
+            <p class="muted">How a review runs, the design decisions and trade-offs, and known limits.</p>
           </a>
           <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/README.md#how-well-it-works">
             <h3>How well it works</h3>
@@ -209,13 +200,41 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
         </div>
       </div>
     </section>
+
+    <section class="section" id="contact">
+      <div class="container">
+        <h2>Contact</h2>
+        <p class="muted subhead">Questions, ideas or feedback. I read every message.</p>
+        <form class="contact-form stack" id="contact-form" action="https://formspree.io/f/xgayognd" method="POST">
+          <div>
+            <label for="c-name">Name</label>
+            <input class="field" id="c-name" name="name" type="text" autocomplete="name" required>
+          </div>
+          <div>
+            <label for="c-email">Email</label>
+            <input class="field" id="c-email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <div>
+            <label for="c-message">Message</label>
+            <textarea class="field" id="c-message" name="message" required></textarea>
+          </div>
+          <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>
+          <div class="row">
+            <button class="btn btn-primary" type="submit">Send</button>
+          </div>
+          <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
     <div class="container row footer-inner">
       <span class="muted small">Second Read · MIT licence · No tracking, no cookies.</span>
       <div class="nav-links">
-        <a href="https://github.com/sbanthia92/second-read">GitHub</a>
+        <a href="https://github.com/sbanthia92/second-read/issues/new">Report an issue</a>
+        <a href="#contact">Contact</a>
+        <a href="https://github.com/sbanthia92/second-read/blob/main/LICENSE">License</a>
         <a href="https://pypi.org/project/second-read/">PyPI</a>
         <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read">MCP Registry</a>
       </div>
@@ -262,6 +281,36 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
         setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
       });
     });
+  </script>
+  <script>
+    // Contact form: send to Formspree without leaving the page.
+    (() => {
+      const form = document.getElementById('contact-form');
+      const status = document.getElementById('form-status');
+      const button = form.querySelector('button[type="submit"]');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        button.disabled = true;
+        status.className = 'form-status';
+        status.textContent = 'Sending…';
+        try {
+          const res = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { Accept: 'application/json' },
+          });
+          if (!res.ok) throw new Error(String(res.status));
+          form.reset();
+          status.classList.add('ok');
+          status.textContent = 'Thanks, your message was sent.';
+        } catch {
+          status.classList.add('bad');
+          status.textContent = 'Sorry, that did not send. Please try again, or open an issue on GitHub.';
+        } finally {
+          button.disabled = false;
+        }
+      });
+    })();
   </script>
   <script src="https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@main/reveal.js" defer></script>
 </body>
