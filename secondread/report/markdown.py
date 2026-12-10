@@ -184,6 +184,8 @@ def render_view_markdown(view: ReportView) -> str:
         lines.extend(["**Notices:**", ""])
         lines.extend(f"- {md(note)}" for note in view.notes)
         lines.append("")
+    if view.reuse:
+        lines.append(f"*{md(view.reuse)}*")
 
     return "\n".join(lines).rstrip("\n") + "\n"
 

@@ -3,7 +3,7 @@
 Every rule takes a ``ClaimLedger``, never mutates it, and returns a
 ``Resolution``: a new ledger plus the ``Decision``s taken (IDs and reasons
 only, never document text, so they are safe to trace). The rules, from
-ARCHITECTURE.md "Conflict rules":
+docs/ARCHITECTURE.md, "How a review runs" (step 6, Resolve):
 
 1. ``note_copy_edits_on_flagged_spans``: a copy edit touching a span flagged
    wrong or unsupported is kept, with a note that the sentence also has a

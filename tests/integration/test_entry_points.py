@@ -63,7 +63,12 @@ async def test_12_mcp_tool_returns_a_review() -> None:
     reports: list[Report] = []
 
     async def runner(
-        doc: Document, profile: Profile, on_progress: ProgressCallback, *, focus: str | None = None
+        doc: Document,
+        profile: Profile,
+        on_progress: ProgressCallback,
+        *,
+        focus: str | None = None,
+        use_cache: bool = True,
     ) -> Report:
         registry = build_registry_from_env(env)
         try:

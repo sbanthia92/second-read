@@ -151,6 +151,8 @@ def render_view_text(view: ReportView) -> str:
     if view.notes:
         lines.append("Notices:")
         lines.extend(f"  - {note}" for note in view.notes)
+    if view.reuse:
+        lines.append(view.reuse)
 
     return "\n".join(lines).rstrip("\n") + "\n"
 

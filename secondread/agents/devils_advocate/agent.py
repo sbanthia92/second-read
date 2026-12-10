@@ -93,6 +93,7 @@ from secondread.contracts import (
     new_id,
     utcnow,
 )
+from secondread.providers.cache import peek_search
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -164,6 +165,10 @@ class _Session:
         return response.parsed
 
     async def search(self, query: str, k: int) -> list[SearchResult]:
+        # A search the review cache holds costs no search call or job budget.
+        cached = peek_search(self.ctx.search, query, k)
+        if cached is not None:
+            return cached
         self.ctx.meter.require_search()
         try:
             hits = await self.ctx.search.search(query, k=k)

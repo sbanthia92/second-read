@@ -1,4 +1,4 @@
-"""Report assembly from a resolved ledger (ARCHITECTURE.md "The report")."""
+"""Report assembly from a resolved ledger (docs/ARCHITECTURE.md, "How a review runs", step 7)."""
 
 from __future__ import annotations
 

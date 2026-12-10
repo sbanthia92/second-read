@@ -26,8 +26,9 @@ the areas that matter most:
 - **Output injection.** Untrusted text that escapes the report renderers
   (markdown, HTML, plain text).
 
-How these are handled today is described in `ARCHITECTURE.md`, under "Trust
-boundaries and security".
+How these are handled today is described in
+[`ARCHITECTURE.md`](ARCHITECTURE.md#trust-and-failure), under "Trust and
+failure".
 
 ## Supported versions
 

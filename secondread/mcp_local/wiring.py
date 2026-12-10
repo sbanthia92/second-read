@@ -38,6 +38,7 @@ from secondread.contracts import (
     SearchResult,
 )
 from secondread.orchestrator import AgentRegistry
+from secondread.providers.cache import peek_search
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +49,8 @@ MAX_WORDS_ENV = "SECONDREAD_MAX_WORDS"
 
 
 class ReviewRunner(Protocol):
-    """``ReviewPipeline`` plus the user's free-text ``focus``."""
+    """``ReviewPipeline`` plus the user's free-text ``focus`` and ``use_cache``
+    (False: bypass the review cache for this review)."""
 
     async def __call__(
         self,
@@ -57,6 +59,7 @@ class ReviewRunner(Protocol):
         on_progress: ProgressCallback,
         *,
         focus: str | None = None,
+        use_cache: bool = True,
     ) -> Report: ...
 
 
@@ -73,12 +76,13 @@ class _PlainPipeline:
         on_progress: ProgressCallback,
         *,
         focus: str | None = None,
+        use_cache: bool = True,
     ) -> Report:
         return await self._pipeline(doc, profile, on_progress)
 
 
 def adapt_pipeline(pipeline: ReviewPipeline) -> ReviewRunner:
-    """Wrap a contract ``ReviewPipeline``; ``focus`` is dropped."""
+    """Wrap a contract ``ReviewPipeline``; ``focus`` and ``use_cache`` are dropped."""
     return _PlainPipeline(pipeline)
 
 
@@ -119,16 +123,22 @@ class RegistryPipeline:
         on_progress: ProgressCallback,
         *,
         focus: str | None = None,
+        use_cache: bool = True,
     ) -> Report:
         from secondread.pipeline import run_review
 
         base = await self._get_registry()
+        if not use_cache:
+            from secondread.registry import without_review_cache
+
+            base = without_review_cache(base)
         watch = _AuthWatch()
         registry = AgentRegistry(
             llm=_WatchedLLM(base.llm, watch),
             search=_WatchedSearch(base.search, watch),
             fetcher=base.fetcher,
             agents=dict(base.agents),
+            words_per_deep_claim=base.words_per_deep_claim,
         )
         report = await run_review(doc, profile, on_progress, registry=registry, focus=focus)
         if watch.error is not None:
@@ -242,6 +252,9 @@ class _WatchedSearch:
     def __init__(self, inner: SearchClient, watch: _AuthWatch) -> None:
         self._inner = inner
         self._watch = watch
+
+    def peek(self, query: str, k: int = 5) -> list[SearchResult] | None:
+        return peek_search(self._inner, query, k)
 
     async def search(self, query: str, *, k: int = 5) -> list[SearchResult]:
         try:

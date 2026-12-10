@@ -37,9 +37,11 @@ remote server under "Later: hosted version".
    extracted by only one run. On fixed claims the judge is steady (46 of 46)
    and search adds almost nothing; rerunning research changed 2 of 46 verdicts.
    So extraction is the main cause. Done: `SECONDREAD_EXTRACTION_CACHE` reuses
-   the claims of an earlier review of identical text (opt-in). Next: measure
-   its effect on two-run agreement, then make extraction steadier for edited
-   drafts too (for example, keep claims whose sentences did not change).
+   the claims of an earlier review of identical text (opt-in), sentence-level
+   claim reuse keeps the claims of unchanged sentences, and the review cache
+   (#13) reuses verdicts, searches and pages for unchanged claims for a day,
+   says in the report what it reused, and can be bypassed or cleared.
+   Next: measure the effect on two-run agreement.
 5. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
    unsupported claims, where a single prompt caught all 4. Flag specific
    statistics and quotations that no source backs, even when nothing
@@ -76,11 +78,36 @@ remote server under "Later: hosted version".
 
 ## Later: hosted version
 
-14. **Remote MCP server.** Designed in `ARCHITECTURE.md`: add a URL in Claude,
+14. **Remote MCP server.** Designed [below](#planned-hosted-service): add a URL in Claude,
     ChatGPT or Cursor, sign in with Google, add a key once, get the report by
     email. This makes Second Read usable from claude.ai and ChatGPT without
     installing anything. It needs hosting, a job queue, encrypted key storage
     and email delivery.
+
+## Planned: hosted service
+
+Not built. The design behind item 14, so that ChatGPT and claude.ai on the web
+can use Second Read.
+
+- **Shape.** A thin MCP and setup server (Streamable HTTP, OAuth 2.1, Google
+  sign-in) that authenticates, enqueues a job and relays status. Workers run
+  the same orchestrator and agents as today.
+- **Delivery.** MCP Tasks, progress notifications or fire-and-forget, chosen
+  from the client's capabilities; the report is always emailed too.
+- **Jobs.** Retry transient errors, degrade on a failed agent, email partial
+  results at the time cap, de-duplicate double submits by content hash and
+  user.
+- **Keys.** Entered only on a setup page, validated with a test call, stored
+  with envelope encryption under a KMS key, decrypted only in a worker for one
+  job, never logged.
+- **Data.** Users, encrypted keys and 30-day job metadata, no content.
+  Documents, ledgers and reports are deleted after delivery.
+- **Limits.** Per-user daily cap, per-job caps, and a circuit breaker on the
+  search provider.
+- **Needs** hosting, a job queue, a database, a KMS, a search plan and a
+  transactional email provider.
+- **Trade-off.** No setup for web clients, at the price of running a service
+  that holds users' keys, which the local design avoids.
 
 ## Evaluation
 
@@ -91,6 +118,18 @@ remote server under "Later: hosted version".
 
 ## Shipped
 
+- Review cache controls (#13, part 2): when a review reuses anything, the
+  report ends with one line counting reused verdicts, searches and pages and
+  claims checked again (also in the JSON report). `secondread review
+  --no-cache` and the MCP tool's `use_cache: false` check everything afresh;
+  `secondread cache clear` deletes the cache. Cached searches no longer count
+  toward a review's search cap (part 1 meant this, but the search wrappers
+  hid the cache).
+- Review cache (#13, part 1): a re-review within a day reuses fact-check
+  verdicts for unchanged claims (no research), and search results and fetched
+  pages, from an owner-only local cache in `~/.cache/secondread/review`. "Could
+  not verify" verdicts are never reused. On by default;
+  `SECONDREAD_REVIEW_CACHE=off` turns it off.
 - Search without a Tavily key: when `TAVILY_API_KEY` is not set, search falls
   back to Anthropic's web search tool on the model key. Tavily stays the
   recommended setup. Checked with live searches, not yet with a full review or
@@ -127,6 +166,7 @@ remote server under "Later: hosted version".
   saved reports again for free (`python -m eval rescore`).
 - Tool title and annotations on `review_document`, a Privacy section in the
   README, and `SECURITY.md`.
-- `ARCHITECTURE.md` describes the system, its design decisions and trade-offs.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the system; its design
+  decisions and trade-offs are in [`design.md`](design.md).
 - The README says plainly what its results table compares and what it does
   not show.

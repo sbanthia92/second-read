@@ -1,0 +1,63 @@
+/* Layout only. Colors, spacing, radii, fonts and timing come from ui.css tokens. */
+
+.hero { padding-bottom: var(--s6); }
+.hero h1 { margin-top: var(--s4); max-width: 18ch; }
+.hero .lead { max-width: 60ch; margin-bottom: var(--s5); }
+
+.demo-frame {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.demo-frame img { width: 100%; }
+
+.features { grid-template-columns: 1fr; }
+@media (min-width: 720px) { .features { grid-template-columns: repeat(2, 1fr); } }
+.finding {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s4);
+  font-size: 15px;
+}
+.finding blockquote {
+  margin: var(--s3) 0;
+  padding-left: var(--s3);
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink);
+}
+.finding p:last-child { margin-bottom: 0; }
+.finding p { margin-top: var(--s3); }
+
+.keys-link { margin-top: var(--s4); }
+
+.code { position: relative; }
+.code pre { padding-right: calc(var(--s8) + var(--s5)); }
+.code .copy {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  min-height: 32px;
+  padding: 0 var(--s3);
+  font-size: 13px;
+}
+
+[role="tabpanel"] { margin-bottom: var(--s5); }
+.note .code pre { margin-bottom: 0; }
+
+.footer { border-top: 1px solid var(--line); padding: var(--s6) 0; }
+.footer-inner { justify-content: space-between; }
+
+.nav .brand { white-space: nowrap; }
+
+@media (max-width: 420px) {
+  .nav-links a { padding: var(--s2); }
+  .nav-links .nav-wide { display: none; }
+  .tabs { gap: 0; }
+  .tabs [role="tab"] { padding: var(--s3) var(--s2); font-size: 14px; }
+}
+
+.links .card { color: var(--ink); }
+.links .card:hover { text-decoration: none; }
+@media (min-width: 600px) { .links { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .links { grid-template-columns: repeat(3, 1fr); } }

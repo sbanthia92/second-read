@@ -4,11 +4,14 @@ Evidence-backed document reviewer, exposed as one MCP tool (`review_document`)
 and a CLI (`secondread review`). Published on PyPI as `second-read`.
 
 - `README.md`: what it does, install, settings.
-- `ARCHITECTURE.md`: source of truth for behavior (agents, research loops,
-  conflict rules, report format), the design decisions and trade-offs, the
-  planned hosted service, and the shared types in `secondread/contracts/`.
+- `docs/ARCHITECTURE.md`: source of truth for behavior (agents, research
+  loops, conflict rules, report format).
+- `docs/design.md`: the design decisions and trade-offs.
+- `docs/contracts.md`: the shared types in `secondread/contracts/`.
 - `eval/README.md`: the seeded evaluation set and harness.
-- `ROADMAP.md`: planned features and improvements, in priority order.
+- `docs/ROADMAP.md`: planned features and improvements, in priority order,
+  and the planned hosted service.
+- `docs/SECURITY.md`: how to report a vulnerability.
 
 ## Commands
 

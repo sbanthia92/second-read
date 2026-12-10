@@ -381,3 +381,35 @@ def test_md_escapes_leading_block_markers() -> None:
     assert md("- item") == "\\- item"
     assert md("> q") == "\\> q"
     assert md("plain text, 2019-20.") == "plain text, 2019-20."
+
+
+# --- review cache line (#13) -------------------------------------------------
+
+
+def test_reuse_line_wording() -> None:
+    from secondread.contracts import CacheSummary
+    from secondread.report.view import format_reuse
+
+    assert format_reuse(None) == ""
+    assert format_reuse(CacheSummary(checked_claims=3)) == ""  # nothing reused
+    assert format_reuse(CacheSummary(reused_verdicts=1, cached_searches=1, cached_pages=1)) == (
+        "Reused from recent reviews: 1 verdict, 1 search, 1 page; 0 claims checked again."
+    )
+    assert format_reuse(
+        CacheSummary(reused_verdicts=2, cached_searches=5, cached_pages=0, checked_claims=1)
+    ) == ("Reused from recent reviews: 2 verdicts, 5 searches, 0 pages; 1 claim checked again.")
+
+
+def test_reuse_line_is_last_in_every_format_and_absent_without_reuse() -> None:
+    from secondread.contracts import CacheSummary
+
+    plain = sample_report()
+    reused = plain.model_copy(update={"cache": CacheSummary(reused_verdicts=2, checked_claims=1)})
+    line = "Reused from recent reviews: 2 verdicts, 0 searches, 0 pages; 1 claim checked again."
+    assert render_markdown(reused, OPINION_DOC).rstrip().endswith(f"*{line}*")
+    assert render_text(reused, OPINION_DOC).rstrip().endswith(line)
+    html = render_html(reused, OPINION_DOC)
+    assert line in html
+    assert html.index(line) > html.index("Second Read")
+    for render in (render_markdown, render_text, render_html):
+        assert "Reused from recent reviews" not in render(plain, OPINION_DOC)

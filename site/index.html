@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Second Read: an evidence-backed reviewer for your drafts</title>
+  <meta name="description" content="Second Read reviews a draft the way a careful editor would, and shows its sources. Fact checks, a devil's advocate, copy edits and originality notes, from Claude Code, Claude Desktop or the command line.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@main/ui.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">Second Read</a>
+      <div class="nav-links">
+        <a href="#what">What it does</a>
+        <a href="#setup">Set it up</a>
+        <a class="nav-wide" href="https://github.com/sbanthia92/second-read">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="top">
+    <header class="section hero">
+      <div class="container">
+        <span class="tag gold">Free and open source · MIT</span>
+        <h1>A second read for your draft, with sources.</h1>
+        <p class="lead">Second Read reviews a draft the way a careful editor would, and shows its sources. You give it an article, a blog post or a design doc. It returns one report. It runs on your machine with your own API keys.</p>
+        <div class="row">
+          <a class="btn btn-primary" href="#setup">Set it up</a>
+          <a class="btn btn-secondary" href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">See a sample report</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="demo" aria-label="Demo">
+      <div class="container">
+        <figure class="demo-frame reveal">
+          <img src="demo.gif" width="1100" height="760" alt="A review running in a terminal, from start to finished report.">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="what">
+      <div class="container">
+        <p class="eyebrow">What it does</p>
+        <h2>Four reviewers, one report</h2>
+        <p class="muted">Every finding below is copied word for word from the <a href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">sample report</a>.</p>
+        <div class="grid features">
+          <article class="card reveal">
+            <h3>Fact check</h3>
+            <p class="muted">Each claim is looked up on the web, and every "this is wrong" comes with the page that says so.</p>
+            <div class="finding">
+              <span class="tag bad">Factual error</span>
+              <blockquote>In 2025 Mjällby won the Allsvenskan with 73 points, losing only once in thirty games.</blockquote>
+              <p><strong>Suggestion:</strong> Mjällby won the 2025 Allsvenskan with 75 points, not 73.</p>
+            </div>
+          </article>
+          <article class="card reveal">
+            <h3>Devil's advocate</h3>
+            <p class="muted">Builds the strongest argument against your piece from sources it retrieves.</p>
+            <div class="finding">
+              <span class="tag">Strength 4/5 (attacks the interpretation)</span>
+              <blockquote>“Mjällby's title was no fairy tale”</blockquote>
+              <p>The author gives no evidence for the contrary label, and the thesis rests on a later coach sacking that has nothing to do with how the title was won.</p>
+            </div>
+          </article>
+          <article class="card reveal">
+            <h3>Copy edits</h3>
+            <p class="muted">Grammar and clarity fixes that keep your voice.</p>
+            <div class="finding">
+              <span class="tag">Polish</span>
+              <p>“the sum of it's parts” → “the sum of its parts”: Spelling: The possessive 'its' takes no apostrophe.</p>
+            </div>
+          </article>
+          <article class="card reveal">
+            <h3>Originality</h3>
+            <p class="muted">Flags sentences that closely match text found online, and well-known lines used without credit.</p>
+            <div class="finding">
+              <span class="tag">Originality note</span>
+              <blockquote>He will win who knows when to fight and when not to fight.</blockquote>
+              <p>Heuristic check, not proof of copying. The model also recognises it as Sun Tzu, The Art of War.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="before">
+      <div class="container">
+        <p class="eyebrow">Before you start</p>
+        <h2>You need three things</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>uv</h3>
+            <p class="muted"><a href="https://docs.astral.sh/uv/">uv</a> runs Second Read. It installs Python 3.12 for you.</p>
+          </div>
+          <div class="card">
+            <h3>Anthropic API key</h3>
+            <p class="muted">Sign in at <a href="https://platform.claude.com">platform.claude.com</a>, add credit, then create a key. Set it as <code>ANTHROPIC_API_KEY</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Tavily search key <span class="tag gold">Recommended</span></h3>
+            <p class="muted">Sign up at <a href="https://app.tavily.com">app.tavily.com</a>. Set it as <code>TAVILY_API_KEY</code>. Without it, search falls back to Anthropic's web search on your Anthropic key.</p>
+          </div>
+        </div>
+        <p class="small muted keys-link">Step by step, and what a review costs: <a href="https://github.com/sbanthia92/second-read#getting-your-keys">Getting your keys</a> in the README.</p>
+      </div>
+    </section>
+
+    <section class="section" id="setup">
+      <div class="container">
+        <p class="eyebrow">Set it up</p>
+        <h2>Pick where you'll use it</h2>
+        <div class="tabs" role="tablist" aria-label="Where to install">
+          <button role="tab" aria-selected="true" aria-controls="p-code" id="t-code">Claude Code</button>
+          <button role="tab" aria-selected="false" aria-controls="p-desktop" id="t-desktop" tabindex="-1">Claude Desktop</button>
+          <button role="tab" aria-selected="false" aria-controls="p-cli" id="t-cli" tabindex="-1">Command line</button>
+        </div>
+
+        <div role="tabpanel" id="p-code" aria-labelledby="t-code">
+          <p>Add the server with your keys:</p>
+          <div class="code">
+            <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>claude mcp add second-read \
+  -e ANTHROPIC_API_KEY=your-key \
+  -e TAVILY_API_KEY=your-key \
+  -- uvx second-read</code></pre>
+          </div>
+          <p>Start Claude Code with a longer tool timeout, because a review takes minutes:</p>
+          <div class="code">
+            <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>MCP_TOOL_TIMEOUT=600000 claude</code></pre>
+          </div>
+          <p class="muted">Then ask: "Use second-read to review this draft", and paste the text or give a public URL.</p>
+        </div>
+
+        <div role="tabpanel" id="p-desktop" aria-labelledby="t-desktop" hidden>
+          <p>Add this to <code>claude_desktop_config.json</code> (on macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>), then restart the app.</p>
+          <div class="code">
+            <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>{
+  "mcpServers": {
+    "second-read": {
+      "command": "uvx",
+      "args": ["second-read"],
+      "env": {
+        "ANTHROPIC_API_KEY": "your-key",
+        "TAVILY_API_KEY": "your-key"
+      }
+    }
+  }
+}</code></pre>
+          </div>
+          <p class="muted">If Claude Desktop cannot find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
+        </div>
+
+        <div role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
+          <p>Review a file and save the report:</p>
+          <div class="code">
+            <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>export ANTHROPIC_API_KEY=your-key TAVILY_API_KEY=your-key
+uvx --from second-read secondread review path/to/draft.md --profile opinion &gt; report.md</code></pre>
+          </div>
+          <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A URL works in place of a file path.</p>
+        </div>
+
+        <div class="note">
+          <p>Want to try it first? Demo mode needs no keys and makes no model calls:</p>
+          <div class="code">
+            <button class="btn btn-secondary copy" type="button">Copy</button>
+<pre><code>claude mcp add second-read-demo -e SECONDREAD_FAKE=1 -- uvx second-read</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="under-the-hood">
+      <div class="container">
+        <p class="eyebrow">Under the hood</p>
+        <h2>How it's built</h2>
+        <div class="grid links">
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/ARCHITECTURE.md#system-overview">
+            <h3>System overview</h3>
+            <p class="muted">How the CLI, the MCP server, the orchestrator and the providers fit together.</p>
+          </a>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/ARCHITECTURE.md#how-a-review-runs">
+            <h3>How a review runs</h3>
+            <p class="muted">Each stage of a review, from extracting claims to the fact-checker, devil's advocate, copy editor and originality agents, to the final report.</p>
+          </a>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/design.md">
+            <h3>Design decisions and trade-offs</h3>
+            <p class="muted">What was chosen, why, and what each choice costs.</p>
+          </a>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/ARCHITECTURE.md#known-limits">
+            <h3>Known limits</h3>
+            <p class="muted">Where it falls short today, such as run-to-run variance.</p>
+          </a>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/README.md#how-well-it-works">
+            <h3>How well it works</h3>
+            <p class="muted">The evaluation: planted errors caught, false alarms and cost, against a single prompt.</p>
+          </a>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/ROADMAP.md">
+            <h3>Roadmap</h3>
+            <p class="muted">What comes next, roughly in priority order.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container row footer-inner">
+      <span class="muted small">Second Read · MIT licence · No tracking, no cookies.</span>
+      <div class="nav-links">
+        <a href="https://github.com/sbanthia92/second-read">GitHub</a>
+        <a href="https://pypi.org/project/second-read/">PyPI</a>
+        <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read">MCP Registry</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Tabs: click or arrow keys switch panels.
+    (() => {
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const select = (tab) => {
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.setAttribute('aria-selected', on);
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+        tab.focus();
+      };
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => select(t));
+        t.addEventListener('keydown', (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (step) select(tabs[(i + step + tabs.length) % tabs.length]);
+        });
+      });
+    })();
+
+    // Copy buttons: copy the code block next to the button.
+    document.querySelectorAll('.copy').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = btn.parentElement.querySelector('code').innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@main/reveal.js" defer></script>
+</body>
+</html>
