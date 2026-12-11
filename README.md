@@ -106,10 +106,11 @@ claude mcp add second-read \
   -- uvx second-read
 ```
 
-Start Claude Code with a longer tool timeout, because a review takes minutes:
+Start Claude Code with a tool timeout longer than a review (a review stops
+itself at 10 minutes; the plugin sets the same 15-minute limit for you):
 
 ```sh
-MCP_TOOL_TIMEOUT=600000 claude
+MCP_TOOL_TIMEOUT=900000 claude
 ```
 
 Then ask: "Use second-read to review this draft", and paste the text or give a
@@ -218,7 +219,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_VERDICT_CACHE_HOURS` | how long fact-check verdicts are reused (default `24`) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
-| `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |
+| `SECONDREAD_FAKE=1` | Demo mode for the MCP server: no keys, no model calls (the command line has no demo mode) |
 
 ### Search behind a proxy
 
@@ -410,6 +411,28 @@ on pull requests from branches in this repository that change code, using the
 `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` repository secrets. A newer push
 cancels the older run. `integration-canary.yml` runs test 1 nightly and opens
 an issue (or comments on the open one) when it fails.
+
+### Acceptance test
+
+`tests/acceptance` checks a release the way a user gets it. It reviews a short
+article with four planted wrong facts, a grammar error and two true facts
+(`channel-tunnel.md`, with its answer key in the evaluation's format) through
+three install paths: `uvx --from second-read==X secondread review`, the
+`uvx second-read==X` MCP server, and the plugin's own server entry in
+`plugin/.mcp.json`. Each must flag every planted wrong fact as a factual error,
+suggest the grammar fix, and call no true fact wrong. It uses the product's
+default models and installs from PyPI, so it runs after a release is
+published: `acceptance.yml` starts when the publish workflow succeeds and opens
+an issue if it fails.
+
+```sh
+uv run pytest -m acceptance tests/acceptance -rs
+# another version, or a local wheel
+SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.12 uv run pytest -m acceptance tests/acceptance -rs
+```
+
+A run is three reviews, about $1 in model calls plus about 40 Tavily
+searches. The checks of its scoring run offline with the other tests.
 
 ## Status
 

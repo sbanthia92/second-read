@@ -67,12 +67,13 @@ disallow_incomplete_defs = false
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-m 'not live and not integration' --import-mode=importlib"
+addopts = "-m 'not live and not integration and not acceptance' --import-mode=importlib"
 testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
     "live: hits real networks or providers; skipped by default (run with -m live)",
     "integration: real reviews on tiny fixtures with real keys; skipped by default (run with -m integration tests/integration)",
+    "acceptance: the published package reviews an article with planted errors; real keys, skipped by default (run with -m acceptance tests/acceptance)",
 ]
 
 [dependency-groups]

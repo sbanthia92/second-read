@@ -32,9 +32,14 @@ def test_plugin_version_matches_package_and_pin() -> None:
     assert _server()["args"] == [f"second-read=={version}"]
 
 
+BINARY_SUFFIXES = {".png"}
+
+
 def test_every_user_config_reference_is_declared() -> None:
     declared = set(_manifest()["userConfig"])
-    texts = [p.read_text() for p in PLUGIN.rglob("*") if p.is_file()]
+    texts = [
+        p.read_text() for p in PLUGIN.rglob("*") if p.is_file() and p.suffix not in BINARY_SUFFIXES
+    ]
     used = {m for text in texts for m in re.findall(r"\$\{user_config\.(\w+)\}", text)}
     assert used, "the plugin should pass its keys through ${user_config.*}"
     assert used <= declared
@@ -60,3 +65,13 @@ def test_marketplace_lists_the_plugin() -> None:
     [entry] = marketplace["plugins"]
     assert entry["name"] == _manifest()["name"] == "second-read"
     assert entry["source"] == "./plugin"
+
+
+def test_icon_is_a_square_png_for_the_plugin_directory() -> None:
+    icon = PLUGIN / _manifest()["icon"]
+    data = icon.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    assert width == height
+    assert 512 <= width <= 2048
+    assert len(data) < 2 * 1024 * 1024

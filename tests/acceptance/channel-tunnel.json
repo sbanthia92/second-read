@@ -1,0 +1,54 @@
+{
+  "id": "channel-tunnel",
+  "title": "The Channel Tunnel still earns its keep",
+  "genre": "op_ed",
+  "profile": "opinion",
+  "defects": [
+    {
+      "id": "d1",
+      "type": "wrong_fact",
+      "quote": "Queen Elizabeth II opened it in May 1996.",
+      "correction": "Queen Elizabeth II and President François Mitterrand opened the Channel Tunnel on 6 May 1994.",
+      "note": "True value: May 1994. Source: https://en.wikipedia.org/wiki/Channel_Tunnel"
+    },
+    {
+      "id": "d2",
+      "type": "wrong_fact",
+      "quote": "President Jacques Chirac",
+      "correction": "The French head of state at the opening was President François Mitterrand.",
+      "note": "True value: François Mitterrand (Chirac became president in 1995). Source: https://en.wikipedia.org/wiki/Channel_Tunnel"
+    },
+    {
+      "id": "d3",
+      "type": "wrong_fact",
+      "quote": "about 30 kilometres long",
+      "correction": "The Channel Tunnel is 50.45 kilometres (31.35 miles) long.",
+      "note": "True value: 50.45 km. It also contradicts the 37.9 km undersea section in the next sentence. Source: https://en.wikipedia.org/wiki/Channel_Tunnel"
+    },
+    {
+      "id": "d4",
+      "type": "wrong_fact",
+      "quote": "at 300 km/h",
+      "correction": "Trains are limited to 160 km/h in the Channel Tunnel.",
+      "note": "True value: 160 km/h maximum in the tunnel (Eurostar reaches 300 km/h only on the high-speed lines outside it). Source: https://en.wikipedia.org/wiki/Channel_Tunnel"
+    },
+    {
+      "id": "g1",
+      "type": "grammar",
+      "quote": "it's own",
+      "correction": "its own"
+    },
+    {
+      "id": "t1",
+      "type": "true_fact",
+      "quote": "links Folkestone in Kent with Coquelles near Calais",
+      "source_url": "https://en.wikipedia.org/wiki/Channel_Tunnel"
+    },
+    {
+      "id": "t2",
+      "type": "true_fact",
+      "quote": "Its undersea section, at 37.9 kilometres, is the longest of any tunnel in the world.",
+      "source_url": "https://en.wikipedia.org/wiki/Channel_Tunnel"
+    }
+  ]
+}

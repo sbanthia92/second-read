@@ -22,6 +22,7 @@ uv run secondread review path/to/draft.md --profile opinion   # real review, nee
 uv run python -m secondread.mcp_local                         # MCP server over stdio
 uv run python -m eval validate                                 # check the eval dataset
 uv run pytest -m integration tests/integration -rs             # real reviews, needs keys, costs money
+uv run pytest -m acceptance tests/acceptance -rs               # published package vs planted errors, costs money
 ```
 
 All four checks must pass before committing. CI runs the same.
@@ -51,7 +52,8 @@ All four checks must pass before committing. CI runs the same.
 - **Tests are offline.** Use the fakes in `secondread.testing.fakes`. Tests that
   call real providers are marked `@pytest.mark.live` and skipped by default.
 - **Live runs cost money.** The integration suite (`-m integration`) runs
-  about 13 short reviews. A real review of a ~500-700-word draft is about $0.55
+  about 13 short reviews; the acceptance suite (`-m acceptance`) runs 3
+  reviews of a planted-error article against the published package. A real review of a ~500-700-word draft is about $0.55
   on the Anthropic key plus ~30 searches on Tavily (`--cost-breakdown` shows
   where it goes); eval runs cost much more. Ask before running either.
 - **Never log, print or commit API keys.** Keys come from the environment or a
