@@ -219,7 +219,7 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_VERDICT_CACHE_HOURS` | how long fact-check verdicts are reused (default `24`) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
-| `SECONDREAD_FAKE=1` | Demo mode: no keys, no model calls |
+| `SECONDREAD_FAKE=1` | Demo mode for the MCP server: no keys, no model calls (the command line has no demo mode) |
 
 ### Search behind a proxy
 
