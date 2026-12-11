@@ -5,9 +5,6 @@
 name: Acceptance (published package)
 
 on:
-  # TEMPORARY: one pre-merge run on the PR branch. Remove before merging.
-  push:
-    branches: [claude/project-thread-kzed3e]
   workflow_run:
     workflows: ["Publish to PyPI and the MCP Registry"]
     types: [completed]
@@ -27,7 +24,7 @@ concurrency:
 
 jobs:
   acceptance:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
