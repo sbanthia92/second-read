@@ -110,3 +110,5 @@ body {
 .setup-tiles .code pre { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 .setup-tiles .code .copy { position: static; display: flex; margin: 0 0 var(--s2) auto; }
 .setup-tiles .code pre { padding-right: var(--s4); }
+/* One-line commands (the plugin install) wrap so the whole command shows. */
+.setup-tiles .code.wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; }
