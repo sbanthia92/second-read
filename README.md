@@ -106,10 +106,11 @@ claude mcp add second-read \
   -- uvx second-read
 ```
 
-Start Claude Code with a longer tool timeout, because a review takes minutes:
+Start Claude Code with a tool timeout longer than a review (a review stops
+itself at 10 minutes; the plugin sets the same 15-minute limit for you):
 
 ```sh
-MCP_TOOL_TIMEOUT=600000 claude
+MCP_TOOL_TIMEOUT=900000 claude
 ```
 
 Then ask: "Use second-read to review this draft", and paste the text or give a

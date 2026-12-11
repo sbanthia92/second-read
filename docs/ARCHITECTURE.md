@@ -18,10 +18,11 @@ function, `secondread.pipeline.run_review`:
   `plugin/`), Claude Desktop and other local MCP clients;
 - a command line, `secondread review` (`secondread/cli/`).
 
-Nothing is hosted, nothing is stored after a review, and no data goes to the
-project's author.
-Document text goes to Anthropic and claim-derived search queries go to Tavily,
-both under the user's keys.
+Nothing is hosted and no data goes to the project's author. The report is not
+kept; by default, extracted claims and a 24-hour cache of searches, pages and
+verdicts stay on the user's machine (see the README's Privacy section).
+Document text goes to Anthropic; claim-derived search queries, and up to eight
+sentences for the originality check, go to Tavily, all under the user's keys.
 
 Non-goals: writing or rewriting for the user, granular public tools,
 paying for inference, guaranteed plagiarism detection, and auto-publishing.

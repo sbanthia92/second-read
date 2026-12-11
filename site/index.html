@@ -183,10 +183,10 @@
   -e TAVILY_API_KEY=your-key \
   -- uvx second-read</code></pre>
           </div>
-          <p>Start Claude Code with a longer tool timeout, because a review takes minutes:</p>
+          <p>Start Claude Code with a tool timeout longer than a review (a review stops itself at 10 minutes):</p>
           <div class="code">
             <button class="btn btn-secondary copy" type="button">Copy</button>
-<pre><code>MCP_TOOL_TIMEOUT=600000 claude</code></pre>
+<pre><code>MCP_TOOL_TIMEOUT=900000 claude</code></pre>
           </div>
           <p class="muted">Then ask: "Use second-read to review this draft", and paste the text or give a public URL.</p>
           </div>
