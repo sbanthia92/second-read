@@ -223,6 +223,12 @@ review has run through each. Trade-off: fewer choices, and a weaker
 originality check without Tavily; the fallback is not yet checked with a full
 review.
 
+**A Claude Code plugin pinned to the release, not a Desktop MCPB bundle.**
+Claude's directory no longer lists local bundles, and a plugin asks for the
+keys once and keeps them in Claude Code's secure credential store. Trade-off:
+Claude Desktop users still edit JSON, and the plugin's pin must be bumped each
+release (`tests/test_plugin.py` fails until it is).
+
 **One report model, three renderers.** `ReportView` decides order, grouping,
 quoting and link safety once; markdown, HTML and text only format. Trade-off: a
 new section touches the view and every renderer.

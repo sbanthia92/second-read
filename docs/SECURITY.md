@@ -26,6 +26,9 @@ the areas that matter most:
 - **Output injection.** Untrusted text that escapes the report renderers
   (markdown, HTML, plain text).
 
+With the Claude Code plugin, keys are stored in Claude Code's secure
+credential store and passed to the local server only as environment variables.
+
 How these are handled today is described in
 [`ARCHITECTURE.md`](ARCHITECTURE.md#trust-and-failure), under "Trust and
 failure".

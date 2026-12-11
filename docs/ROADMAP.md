@@ -118,6 +118,10 @@ can use Second Read.
 
 ## Shipped
 
+- Claude Code plugin (#59): `plugin/` bundles the server, pinned to the
+  release, with a `/second-read:review-draft` command; keys are asked once and
+  kept in Claude Code's secure credential store. Installs from this
+  repository's marketplace.
 - Review cache controls (#13, part 2): when a review reuses anything, the
   report ends with one line counting reused verdicts, searches and pages and
   claims checked again (also in the JSON report). `secondread review
