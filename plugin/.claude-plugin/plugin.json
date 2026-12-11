@@ -14,6 +14,7 @@
   "documentationUrl": "https://github.com/sbanthia92/second-read#readme",
   "supportUrl": "https://github.com/sbanthia92/second-read/issues",
   "privacyPolicyUrl": "https://github.com/sbanthia92/second-read#privacy",
+  "icon": "./.claude-plugin/icon.png",
   "userConfig": {
     "anthropic_api_key": {
       "type": "string",
