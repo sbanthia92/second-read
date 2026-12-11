@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.metadata
+
 import pytest
 from mcp import Client
 
@@ -39,6 +41,15 @@ async def test_lists_exactly_one_tool_with_the_design_inputs() -> None:
     assert schema["properties"]["use_cache"]["default"] is True
     assert schema["properties"]["profile"]["enum"] == ["auto", "opinion", "design_doc"]
     assert schema["properties"]["profile"]["default"] == "auto"
+
+
+async def test_server_reports_the_installed_package_version() -> None:
+    server = create_server(pipeline=RecordingPipeline(), fetcher=FakeFetcher())
+    async with Client(server, mode="legacy") as client:
+        info = client.server_info
+    assert info is not None
+    assert info.name == "second-read"
+    assert info.version == importlib.metadata.version("second-read")
 
 
 async def test_tool_declares_a_title_and_annotations() -> None:
@@ -287,6 +298,7 @@ async def test_missing_setup_mentions_search_key_and_fake_mode() -> None:
     message = text_of(await call(server, {"content": OPINION_DOC.text}))
     assert "TAVILY_API_KEY" in message
     assert "SECONDREAD_FAKE=1" in message
+    assert "/plugin" in message
 
 
 async def test_unexpected_error_hides_its_message_and_the_document() -> None:

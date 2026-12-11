@@ -18,6 +18,7 @@ logged or echoed in errors. Logs go to stderr; stdout is the MCP channel.
 
 from __future__ import annotations
 
+import importlib.metadata
 import logging
 from typing import Annotated, Literal
 
@@ -43,6 +44,17 @@ from secondread.report import render_markdown
 log = logging.getLogger(__name__)
 
 SERVER_NAME = "second-read"
+DISTRIBUTION = "second-read"
+
+
+def server_version() -> str:
+    """The installed package version, reported to MCP clients ("" when not installed)."""
+    try:
+        return importlib.metadata.version(DISTRIBUTION)
+    except importlib.metadata.PackageNotFoundError:
+        return ""
+
+
 TOOL_NAME = "review_document"
 TOOL_TITLE = "Review a document"
 DEFAULT_MAX_WORDS = 20_000
@@ -139,7 +151,7 @@ def create_server(
         raise ValueError("max_words must be positive")
     runner = pipeline if pipeline is not None else default_runner()
     page_fetcher: Fetcher = fetcher if fetcher is not None else _LazyHttpFetcher()
-    server: MCPServer = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS)
+    server: MCPServer = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS, version=server_version())
 
     @server.tool(
         name=TOOL_NAME,
