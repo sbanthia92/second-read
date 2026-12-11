@@ -1,7 +1,7 @@
 {
   "name": "second-read",
   "displayName": "Second Read",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "Evidence-backed review of a draft: facts checked against the web with cited sources, the strongest counter-case, copy edits and originality notes. Runs locally on your own Anthropic key.",
   "author": {
     "name": "Shubham Banthia",

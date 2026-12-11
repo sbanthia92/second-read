@@ -2,7 +2,7 @@
   "mcpServers": {
     "second-read": {
       "command": "uvx",
-      "args": ["second-read==0.1.11"],
+      "args": ["second-read==0.1.12"],
       "timeout": 900000,
       "env": {
         "ANTHROPIC_API_KEY": "${user_config.anthropic_api_key}",
