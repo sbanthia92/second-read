@@ -104,8 +104,8 @@ body {
 .form-status.ok { color: var(--ok); }
 .form-status.bad { color: var(--bad); }
 
-/* Setup: three tiles, equal height in a row (grid stretches them). */
-@media (min-width: 900px) { .setup-tiles { grid-template-columns: repeat(3, 1fr); } }
+/* Setup: four tiles, 2x2 on wide screens, all rows the same height. */
+@media (min-width: 900px) { .setup-tiles { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; } }
 .setup-tiles .card { min-width: 0; }
 .setup-tiles .code pre { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 .setup-tiles .code .copy { position: static; display: flex; margin: 0 0 var(--s2) auto; }
