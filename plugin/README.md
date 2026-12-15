@@ -11,11 +11,9 @@ command. It works in Claude Code only.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) on your PATH and Python 3.12. If you
-don't have Python 3.12, run `uv python install 3.12` once. The plugin starts the
-server with `uv run` from the lockfile in this folder (`uv.lock`), which pins
-the current Second Read release and every package it uses. uv downloads those
-packages from PyPI on first use, as wheels only.
+You need [uv](https://docs.astral.sh/uv/) on your PATH: the plugin starts the
+server with `uvx`, pinned to the current Second Read release, which it downloads
+from PyPI on first use.
 
 In Claude Code:
 
