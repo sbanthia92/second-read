@@ -6,6 +6,7 @@
 [![Python version](https://img.shields.io/pypi/pyversions/second-read)](https://pypi.org/project/second-read/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/sbanthia92/second-read/blob/main/LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.sbanthia92%2Fsecond--read-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.sbanthia92/second-read)
+[![Glama MCP server](https://glama.ai/mcp/servers/sbanthia92/second-read/badges/score.svg)](https://glama.ai/mcp/servers/sbanthia92/second-read)
 
 ![A demo-mode review running in a terminal (scripted, no keys, no model calls)](https://raw.githubusercontent.com/sbanthia92/second-read/main/docs/demo.gif)
 
