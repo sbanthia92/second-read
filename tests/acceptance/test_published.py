@@ -102,6 +102,7 @@ def plugin_server(env: Mapping[str, str]) -> StdioServerParameters:
     [server] = config["mcpServers"].values()
 
     def fill(value: str) -> str:
+        value = value.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN_MCP.parent))
         return USER_CONFIG_REF.sub(lambda m: env.get(PLUGIN_OPTIONS[m.group(1)], ""), value)
 
     server_env = dict(env)
