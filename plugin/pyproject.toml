@@ -1,6 +1,0 @@
-[project]
-name = "second-read-plugin"
-version = "0.1.12"
-description = "Pins the Second Read release that the Claude Code plugin runs."
-requires-python = ">=3.12,<3.13"
-dependencies = ["second-read==0.1.12"]

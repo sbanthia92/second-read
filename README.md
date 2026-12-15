@@ -86,8 +86,7 @@ Every report's footer shows that review's model cost.
 
 ## Install: Claude Code plugin
 
-The easiest route. You need [uv](https://docs.astral.sh/uv/) and Python 3.12
-(`uv python install 3.12` if you don't have it). In Claude Code:
+The easiest route. You need [uv](https://docs.astral.sh/uv/). In Claude Code:
 
 ```text
 /plugin marketplace add sbanthia92/second-read

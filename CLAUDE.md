@@ -75,15 +75,9 @@ All four checks must pass before committing. CI runs the same.
 ## Releasing
 
 Bump `version` in `pyproject.toml` and both `version` fields in `server.json`
-(tests check they match), run `uv lock`, commit, then publish a GitHub
+and the plugin's `version` and `uvx second-read==X.Y.Z` pin in
+`plugin/.claude-plugin/plugin.json` and `plugin/.mcp.json` (tests check they
+all match), run `uv lock`, commit, then publish a GitHub
 release tagged `vX.Y.Z`. The `publish.yml` workflow tests, builds, uploads to
 PyPI through trusted publishing, then publishes `server.json` to the official
 MCP Registry with GitHub OIDC. No tokens are stored.
-
-Once the release is on PyPI, move the plugin to it in a second commit: set
-`version` in `plugin/.claude-plugin/plugin.json`, and `version` and the
-`second-read==X.Y.Z` pin in `plugin/pyproject.toml`, then run
-`uv lock --project plugin` and commit `plugin/uv.lock`. The plugin directory
-requires this form: `plugin/.mcp.json` runs `plugin/server.py` with `uv run
---frozen` from that lockfile, never `uvx second-read==X.Y.Z`. Tests check the
-plugin's three versions match and that the lock takes only PyPI wheels.
