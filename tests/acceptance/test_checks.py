@@ -13,6 +13,7 @@ from secondread.contracts import Report
 from secondread.report import render_markdown
 from tests.acceptance.test_published import (
     ARTICLE,
+    PLUGIN_MCP,
     PLUGIN_OPTIONS,
     check_markdown,
     check_report,
@@ -54,8 +55,9 @@ async def test_a_true_fact_called_wrong_is_flagged() -> None:
 def test_plugin_server_gets_the_keys_where_claude_code_puts_them() -> None:
     env = {"ANTHROPIC_API_KEY": "a-key", "TAVILY_API_KEY": "t-key", "PATH": "/bin"}
     params = plugin_server(env)
-    assert params.command == "uvx"
-    assert params.args[0].startswith("second-read==")
+    assert params.command == "uv"
+    assert params.args[-1] == str(PLUGIN_MCP.parent / "server.py")
+    assert "${CLAUDE_PLUGIN_ROOT}" not in " ".join(params.args)
     assert params.env is not None
     assert params.env["ANTHROPIC_API_KEY"] == "a-key"
     assert params.env["TAVILY_API_KEY"] == "t-key"

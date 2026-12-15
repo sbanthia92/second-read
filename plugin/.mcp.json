@@ -1,8 +1,14 @@
 {
   "mcpServers": {
     "second-read": {
-      "command": "uvx",
-      "args": ["second-read==0.1.12"],
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory", "${CLAUDE_PLUGIN_ROOT}",
+        "--project", "${CLAUDE_PLUGIN_ROOT}",
+        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
+        "${CLAUDE_PLUGIN_ROOT}/server.py"
+      ],
       "timeout": 900000,
       "env": {
         "ANTHROPIC_API_KEY": "${user_config.anthropic_api_key}",
