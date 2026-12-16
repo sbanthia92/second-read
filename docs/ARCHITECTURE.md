@@ -114,9 +114,13 @@ the time limit returns partial results with a note. The job does not fail.
 | Structure reviewer | Flow, order, missing sections, gaps | mid |
 | Originality checker | Near-matches online (code) and well-known lines without credit (one model call) | mid |
 
-Default models: Claude Haiku 4.5 (cheap), Sonnet 5.5 (mid) and Opus 5.5
-(strong), each overridable. Classification runs on the cheap tier; planning and
-debate rulings on the strong tier.
+Default models: Claude Haiku 5.5 (cheap), Sonnet 5.5 (mid) and Opus 5.5
+(strong), each overridable. Classification runs on the cheap tier, and so do
+the prompts that only write search queries (the fact-checker's queries and
+second-angle query, the devil's advocate's query plan; `SECONDREAD_CHEAP_PROMPTS`
+changes the list). Planning and debate rulings run on the strong tier. The
+Anthropic search fallback stays pinned to Haiku 4.5, the model its live
+searches were checked with.
 
 **The research loop.** The fact-checker and devil's advocate run a bounded loop
 per claim: plan queries, search, fetch the best pages, pull matching passages,

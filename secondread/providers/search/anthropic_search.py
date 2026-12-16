@@ -35,11 +35,10 @@ from typing import Any, Self
 
 import anthropic
 
-from secondread.contracts import AuthError, ModelTier, ProviderError, RateLimitError, SearchResult
+from secondread.contracts import AuthError, ProviderError, RateLimitError, SearchResult
 from secondread.providers.llm._common import TransientFailure, with_retries
 from secondread.providers.llm.anthropic_client import _classify
 from secondread.providers.llm.config import (
-    DEFAULT_ANTHROPIC_MODELS,
     DEFAULT_TIMEOUT_SECONDS,
     RetryPolicy,
 )
@@ -50,7 +49,9 @@ from secondread.providers.search.base import (
     clean_text,
 )
 
-DEFAULT_MODEL = DEFAULT_ANTHROPIC_MODELS[ModelTier.CHEAP]
+DEFAULT_MODEL = "claude-haiku-4-5-20251001"
+"""Pinned, not the cheap tier: live searches were checked on this model with the
+basic tool version below."""
 WEB_SEARCH_TOOL = "web_search_20250305"
 """The basic tool version: one search, no model-written filtering code."""
 MAX_TOKENS = 1024

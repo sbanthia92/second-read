@@ -320,6 +320,21 @@ def test_the_key_covers_model_profile_and_depth():
     assert len(prompt_version()) == 16
 
 
+def test_moving_assessment_to_another_tier_changes_the_key():
+    ledger = _ledger(OPINION_DOC, POINTS, "c_points")
+    claim = ledger.get("c_points").claim
+    base = make_context(ledger=ledger, llm=_ModelLLM("model-a"))
+    key = verdict_key(base, claim, deep=True, check_support=False)
+    queries_moved = _ModelLLM("model-a")
+    queries_moved.tag_tiers = {"factcheck.queries": "cheap"}  # type: ignore[attr-defined]
+    assess_moved = _ModelLLM("model-a")
+    assess_moved.tag_tiers = {"factcheck.assess": "cheap"}  # type: ignore[attr-defined]
+    same = make_context(ledger=ledger, llm=queries_moved)
+    other = make_context(ledger=ledger, llm=assess_moved)
+    assert verdict_key(same, claim, deep=True, check_support=False) == key
+    assert verdict_key(other, claim, deep=True, check_support=False) != key
+
+
 async def test_a_cached_search_costs_no_search_budget(tmp_path: Path):
     inner = _points_search()
     cached = CachingSearchClient(inner, tmp_path, provider="fake")

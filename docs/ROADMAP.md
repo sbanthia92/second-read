@@ -60,7 +60,11 @@ remote server under "Later: hosted version".
     assessing sources, capping deep research by length, and settling claims
     from memory first. The fact-checker's source assessment is now the largest
     cost; next ideas are shorter source excerpts in that prompt and reusing
-    pages across claims before searching again.
+    pages across claims before searching again. The prompts that only write
+    search queries now run on Haiku 5.5 (a twentieth of Sonnet's price; an
+    estimated 10% of the model cost, not yet measured). The next experiment is
+    source assessment on Haiku 5.5 (`SECONDREAD_CHEAP_PROMPTS`), which could
+    cut about a third more if the evaluation holds.
 9. **Faster reviews.** About two minutes today. Run more research in
     parallel and stream partial results as they arrive.
 
