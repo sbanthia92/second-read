@@ -12,6 +12,7 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_MODEL_CHEAP`` / ``_MID`` / ``_STRONG`` | per-tier model overrides |
 | ``SECONDREAD_ASSESS_EFFORT`` | effort for assessing evidence (low, medium, high) |
 | ``SECONDREAD_DEVILS_ADVOCATE_TIER`` | model tier for the devil's advocate (mid default, strong) |
+| ``SECONDREAD_CHEAP_PROMPTS`` | prompts to run on the cheap tier (comma list, or ``off``) |
 | ``SECONDREAD_DEEP_BY_LENGTH`` | ``on`` / ``off``: scale deep research to document length |
 | ``SECONDREAD_MEMORY_FIRST`` | ``on`` / ``off``: no deep research for claims settled from memory |
 | ``SECONDREAD_CITATION_CHECK`` | ``on`` / ``off``: check each cited excerpt (default off) |
@@ -79,6 +80,9 @@ log = logging.getLogger(__name__)
 __all__ = [
     "AGENT_TIERS",
     "ASSESS_EFFORT_ENV",
+    "CHEAP_PROMPTS_ALLOWED",
+    "CHEAP_PROMPTS_DEFAULT",
+    "CHEAP_PROMPTS_ENV",
     "CITATION_CHECK_ENV",
     "CLAIM_REUSE_ENV",
     "DEEP_BY_LENGTH_ENV",
@@ -151,6 +155,28 @@ AGENT_TIERS: dict[str, ModelTier] = {
 claim extraction and copy edit on the strong tier (Opus). Missed claims cost
 catches downstream, and the copy editor on the cheap tier trailed a single
 Opus prompt on grammar."""
+
+CHEAP_PROMPTS_ENV = "SECONDREAD_CHEAP_PROMPTS"
+CHEAP_PROMPTS_DEFAULT: tuple[str, ...] = (
+    "factcheck.queries",
+    "factcheck.retry",
+    "devils_advocate.plan",
+)
+"""Prompts that only write search queries, so they run on the cheap tier (Haiku)
+by default. Judging sources and verdicts stays on the tiers above."""
+CHEAP_PROMPTS_ALLOWED: tuple[str, ...] = (
+    *CHEAP_PROMPTS_DEFAULT,
+    "factcheck.assess",
+    "factcheck.judge",
+    "devils_advocate.assess",
+    "devils_advocate.rebut",
+    "copyedit.edit",
+    "structure.review",
+    "structure.design_doc",
+    "originality.quotes",
+)
+"""Prompts ``SECONDREAD_CHEAP_PROMPTS`` may name. Claim extraction, planning and
+debate rulings are left out: they shape the whole review."""
 
 DEVILS_ADVOCATE_TIER_DEFAULT = ModelTier.MID
 _ADVOCATE_TIERS = (ModelTier.STRONG, ModelTier.MID)
@@ -290,6 +316,7 @@ class EnvConfig:
     cache_prompts: bool = PROMPT_CACHE_DEFAULT
     assess_effort: str = ASSESS_EFFORT_DEFAULT
     advocate_tier: ModelTier = DEVILS_ADVOCATE_TIER_DEFAULT
+    cheap_prompts: tuple[str, ...] = CHEAP_PROMPTS_DEFAULT
     deep_by_length: bool = DEEP_BY_LENGTH_DEFAULT
     memory_first: bool = MEMORY_FIRST_DEFAULT
     check_citations: bool = CITATION_CHECK_DEFAULT
@@ -429,6 +456,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
             advocate_tier = ModelTier(requested_tier)
         else:
             problems.append(f"{DEVILS_ADVOCATE_TIER_ENV} must be one of: strong, mid")
+    cheap_prompts = _cheap_prompts(source, problems)
     if llm is None or search is None or problems:
         raise MissingSetup("Second Read is not set up: " + "; ".join(problems) + ".")
     models = {tier: value for tier, var in MODEL_ENV.items() if (value := _get(source, var))}
@@ -441,6 +469,7 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         cache_prompts=cache_prompts,
         assess_effort=assess_effort,
         advocate_tier=advocate_tier,
+        cheap_prompts=cheap_prompts,
         deep_by_length=deep_by_length,
         memory_first=memory_first,
         check_citations=check_citations,
@@ -451,6 +480,23 @@ def resolve_env_config(env: Mapping[str, str] | None = None) -> EnvConfig:
         verdict_cache_hours=verdict_cache_hours,
         search_proxy=search_proxy,
     )
+
+
+def _cheap_prompts(env: Mapping[str, str], problems: list[str]) -> tuple[str, ...]:
+    """The prompts ``SECONDREAD_CHEAP_PROMPTS`` moves to the cheap tier."""
+    value = _get(env, CHEAP_PROMPTS_ENV)
+    if not value:
+        return CHEAP_PROMPTS_DEFAULT
+    if value.lower() in _OFF:
+        return ()
+    tags = tuple(dict.fromkeys(t.strip().lower() for t in value.split(",") if t.strip()))
+    unknown = [t for t in tags if t not in CHEAP_PROMPTS_ALLOWED]
+    if unknown:
+        problems.append(
+            f"{CHEAP_PROMPTS_ENV} may name only: {', '.join(CHEAP_PROMPTS_ALLOWED)}, or off"
+        )
+        return CHEAP_PROMPTS_DEFAULT
+    return tags
 
 
 def default_agents(
@@ -605,6 +651,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
         llm_options={
             "cache_prompts": config.cache_prompts,
             "tag_effort": {tag: config.assess_effort for tag in ASSESS_TAGS},
+            "tag_tiers": {tag: ModelTier.CHEAP for tag in config.cheap_prompts},
         },
     )
     if config.search_proxy and config.search_provider == "anthropic":

@@ -22,6 +22,8 @@ from secondread.providers.fetch import HttpFetcher
 from secondread.providers.llm import AnthropicLLM, OpenAILLM
 from secondread.providers.search import PROVIDERS, AnthropicSearch, TavilySearch
 from secondread.registry import (
+    CHEAP_PROMPTS_ALLOWED,
+    CHEAP_PROMPTS_DEFAULT,
     SEARCH_KEY_VARS,
     aclose_registry,
     build_registry,
@@ -670,3 +672,37 @@ def test_clear_review_cache_on_a_missing_folder(tmp_path: Path) -> None:
 
     assert clear_review_cache(tmp_path / "nowhere") == 0
     assert not (tmp_path / "nowhere").exists()
+
+
+async def test_cheap_prompts_setting() -> None:
+    env = {"ANTHROPIC_API_KEY": ANTHROPIC_KEY, "TAVILY_API_KEY": TAVILY_KEY}
+    assert resolve_env_config(env).cheap_prompts == CHEAP_PROMPTS_DEFAULT
+    assert resolve_env_config({**env, "SECONDREAD_CHEAP_PROMPTS": "off"}).cheap_prompts == ()
+    chosen = resolve_env_config(
+        {**env, "SECONDREAD_CHEAP_PROMPTS": "factcheck.assess, Copyedit.Edit,factcheck.assess"}
+    )
+    assert chosen.cheap_prompts == ("factcheck.assess", "copyedit.edit")
+    with pytest.raises(MissingSetup, match="SECONDREAD_CHEAP_PROMPTS"):
+        resolve_env_config({**env, "SECONDREAD_CHEAP_PROMPTS": "extractor.extract"})
+    registry = await _build(env)
+    try:
+        assert isinstance(registry.llm, AnthropicLLM)
+        assert registry.llm.tag_tiers == dict.fromkeys(CHEAP_PROMPTS_DEFAULT, ModelTier.CHEAP)
+    finally:
+        await aclose_registry(registry)
+
+
+def test_cheap_prompts_name_real_prompts() -> None:
+    from secondread.agents.copyedit import prompts as copyedit
+    from secondread.agents.devils_advocate import prompts as advocate
+    from secondread.agents.factcheck import prompts as factcheck
+    from secondread.agents.originality import quotes
+    from secondread.agents.structure import prompts as structure
+
+    tags = {
+        value
+        for module in (copyedit, advocate, factcheck, quotes, structure)
+        for name, value in vars(module).items()
+        if name.startswith("TAG_") and isinstance(value, str)
+    }
+    assert set(CHEAP_PROMPTS_ALLOWED) <= tags

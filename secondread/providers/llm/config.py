@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from secondread.contracts import ModelTier
 
 DEFAULT_ANTHROPIC_MODELS: Mapping[ModelTier, str] = {
-    ModelTier.CHEAP: "claude-haiku-4-5-20251001",
+    ModelTier.CHEAP: "claude-haiku-5-5",
     ModelTier.MID: "claude-sonnet-5-5",
     ModelTier.STRONG: "claude-opus-5-5",
 }
@@ -41,7 +41,7 @@ Thinking tokens count against ``max_tokens``, so a caller asking for a
 300-token answer would otherwise be cut off before any output.
 """
 
-_NO_EFFORT_PREFIXES = ("claude-haiku", "claude-3", "claude-sonnet-4-5")
+_NO_EFFORT_PREFIXES = ("claude-haiku-4", "claude-haiku-3", "claude-3", "claude-sonnet-4-5")
 
 
 def anthropic_supports_effort(model: str) -> bool:

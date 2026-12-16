@@ -104,7 +104,15 @@ def _model_id(llm: object) -> str:
     model_for = getattr(llm, "model_for", None)
     model = model_for(ModelTier.MID) if callable(model_for) else ""
     effort = getattr(llm, "tag_effort", {}).get(prompts.TAG_ASSESS, "")
-    return f"{type(llm).__name__}:{model}:{effort}"
+    key = f"{type(llm).__name__}:{model}:{effort}"
+    # Prompts moved to another tier change who judges, so they change the key.
+    tag_tiers = getattr(llm, "tag_tiers", {})
+    moved = sorted(
+        f"{tag}={model_for(tier) if callable(model_for) else tier}"
+        for tag, tier in tag_tiers.items()
+        if tag in (prompts.TAG_ASSESS, prompts.TAG_JUDGE)
+    )
+    return f"{key}:{','.join(moved)}" if moved else key
 
 
 def verdict_key(ctx: ReviewContext, claim: Claim, *, deep: bool, check_support: bool) -> str:

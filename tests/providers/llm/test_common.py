@@ -25,7 +25,7 @@ from tests.providers.llm.schemas import Cited, Tree, Verdict
 def test_default_models_cover_every_tier() -> None:
     for mapping in (DEFAULT_ANTHROPIC_MODELS, DEFAULT_OPENAI_MODELS):
         assert set(mapping) == set(ModelTier)
-    assert DEFAULT_ANTHROPIC_MODELS[ModelTier.CHEAP] == "claude-haiku-4-5-20251001"
+    assert DEFAULT_ANTHROPIC_MODELS[ModelTier.CHEAP] == "claude-haiku-5-5"
     assert DEFAULT_ANTHROPIC_MODELS[ModelTier.MID] == "claude-sonnet-5-5"
     assert DEFAULT_ANTHROPIC_MODELS[ModelTier.STRONG] == "claude-opus-5-5"
 

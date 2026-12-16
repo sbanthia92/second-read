@@ -18,7 +18,9 @@ and later calls within five minutes read them at a tenth of the input price.
 Only document and retrieved text, which change per call, are billed in full.
 
 ``tag_effort`` overrides the tier's effort for given prompt tags (for example
-``{"factcheck.assess": "low"}``).
+``{"factcheck.assess": "low"}``). ``tag_tiers`` runs given prompt tags on
+another tier than the caller asked for (for example
+``{"factcheck.queries": "cheap"}``); usage is recorded under the tier used.
 """
 
 from __future__ import annotations
@@ -104,6 +106,7 @@ class AnthropicLLM:
         thinking_headroom: int = ANTHROPIC_THINKING_HEADROOM,
         cache_prompts: bool = False,
         tag_effort: Mapping[str, str] | None = None,
+        tag_tiers: Mapping[str, ModelTier | str] | None = None,
         base_url: str | None = None,
         http_client: httpx2.AsyncClient | None = None,
     ) -> None:
@@ -118,6 +121,7 @@ class AnthropicLLM:
         self.thinking_headroom = thinking_headroom
         self.cache_prompts = cache_prompts
         self.tag_effort = dict(tag_effort or {})
+        self.tag_tiers = {tag: ModelTier(tier) for tag, tier in (tag_tiers or {}).items()}
         self._client = anthropic.AsyncAnthropic(
             api_key=api_key,
             base_url=base_url,
@@ -145,6 +149,7 @@ class AnthropicLLM:
         max_tokens: int | None = None,
         temperature: float | None = None,
     ) -> LLMResponse:
+        model_tier = self.tag_tiers.get(tag, ModelTier(model_tier))
         model = self.model_for(model_tier)
         system, rest = split_system(messages)
         convo: list[dict[str, Any]] = [
