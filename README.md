@@ -359,7 +359,8 @@ An orchestrator runs specialist agents and settles their disagreements:
 1. A **claim extractor** splits the document into its thesis, supporting
    claims and checkable facts.
 2. In parallel: a **fact-checker** researches each fact in a bounded loop
-   (search, fetch, read, assess; at most three rounds per claim); a **devil's
+   (search, fetch, read, assess; at most three rounds per claim), checking CVE
+   IDs and RFC numbers against NVD and the RFC Editor first; a **devil's
    advocate** gathers counter-evidence; a **copy editor**; an **originality
    checker** (web search for articles, plus a model check for famous lines);
    and, for design docs, a **structure reviewer**.

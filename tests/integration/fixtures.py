@@ -22,3 +22,7 @@ DESIGN_DOC = "## Proposal\n\nWe will cache user sessions in Redis so that login 
 
 BAD_TAVILY_KEY = "tvly-integration-test-invalid-key"
 """A syntactically plausible key Tavily rejects. Not a secret."""
+
+RECORD_CVE = "CVE-2024-3094, the xz backdoor, has a CVSS base score of 5.5."
+RECORD_RFC = "HTTP/1.1 is defined in RFC 2616, which is still the current standard."
+RECORDS = f"{RECORD_CVE} {RECORD_RFC}"

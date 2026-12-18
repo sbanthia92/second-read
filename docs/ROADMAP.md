@@ -122,6 +122,10 @@ can use Second Read.
 
 ## Shipped
 
+- CVE and RFC records: a claim that names a CVE ID or RFC number is checked
+  first against NVD's public API or the RFC Editor's record (no new key), which
+  counts as the primary source. An unknown ID is flagged; a failed lookup falls
+  back to web search. ISO and IEEE standards are out of scope (paywalled).
 - Claude Code plugin (#59): `plugin/` bundles the server, pinned to the
   release, with a `/second-read:review-draft` command; keys are asked once and
   kept in Claude Code's secure credential store. Installs from this

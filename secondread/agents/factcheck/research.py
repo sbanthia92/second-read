@@ -21,6 +21,14 @@ from typing import TypeVar
 from pydantic import BaseModel
 
 from secondread.agents.factcheck import prompts
+from secondread.agents.factcheck.records import (
+    RecordKind,
+    RecordNotFound,
+    RecordRef,
+    RecordUnreadable,
+    find_record_refs,
+    parse_record,
+)
 from secondread.agents.factcheck.schemas import (
     Assessment,
     Judgment,
@@ -106,6 +114,9 @@ FETCH_FAILED_PREFIX = "Fetch failed"
 """How a research step words a page that could not be fetched. The reason follows
 in brackets, e.g. ``Fetch failed (HTTP 403).``"""
 MAX_FETCH_REASON_CHARS = 80
+OFFICIAL_RECORD = "official-record"
+"""Source kind for a CVE or RFC record fetched from its registry (see ``records``)."""
+RECORD_QUERY = "official record"
 
 _OUT_QUERIES = 300
 _OUT_RETRY = 200
@@ -205,6 +216,8 @@ class ClaimResearch:
         """The reason of each failed fetch, in order (short, safe messages)."""
         self.queries_tried: list[str] = []
         self.second_attempt_used = False
+        self.missing_records: list[RecordRef] = []
+        """CVE IDs or RFC numbers the registry says do not exist."""
         self.open_parts: list[str] | None = None
         """Parts of the claim no source has confirmed or contradicted yet
         (None until the first assessment)."""
@@ -406,12 +419,15 @@ class ClaimResearch:
                 source.evidence = None
                 unquoted += 1
                 continue
+            # The registry's own record is the primary source for its ID, whatever
+            # the model calls it.
+            is_primary = judged.is_primary or source.kind == OFFICIAL_RECORD
             source.evidence = Evidence(
                 url=source.url,
                 title=source.title,
                 excerpt=excerpt,
                 retrieved_at=source.retrieved_at,
-                is_primary=judged.is_primary and source.can_be_primary,
+                is_primary=is_primary and source.can_be_primary,
             )
         used = [s.url for s in batch if s.evidence is not None]
         summary = assessment.summary or f"{len(used)} of {len(batch)} source(s) relevant."
@@ -431,6 +447,82 @@ class ClaimResearch:
         if settles(sources, Stance.CONTRADICTS):
             return True
         return settles(sources, Stance.SUPPORTS) and not self.open_parts
+
+    # -- official records ----------------------------------------------------
+
+    async def _read_record(self, ref: RecordRef) -> Source | None:
+        """Fetch and render the registry record for ``ref``, or note why not."""
+        page = await self._fetch(ref.api_url)
+        self.actions += 1
+        failure = ""
+        if page is None:
+            if ref.kind is RecordKind.RFC and self.fetch_error == "HTTP 404":
+                failure = "missing"
+            else:
+                failure = f"lookup failed ({self.fetch_error or 'unknown reason'})"
+        else:
+            try:
+                record = parse_record(ref, page.text)
+            except RecordNotFound:
+                failure = "missing"
+            except RecordUnreadable:
+                failure = "lookup failed (unreadable answer)"
+        if failure == "missing":
+            self.missing_records.append(ref)
+            self._step(
+                ResearchAction.FETCH_PAGE,
+                ref.api_url,
+                f"{ref.registry} has no record of {ref.id}; using web search.",
+            )
+            return None
+        if failure:
+            self._step(
+                ResearchAction.FETCH_PAGE,
+                ref.api_url,
+                f"{ref.registry} {failure} for {ref.id}; using web search.",
+            )
+            return None
+        assert page is not None
+        source = Source(
+            url=ref.page_url,
+            title=record.title,
+            text=record.text,
+            passages=list(record.lines),
+            kind=OFFICIAL_RECORD,
+            suspicious=looks_like_injection(record.text),
+            retrieved_at=page.fetched_at,
+        )
+        self.sources[source.url] = source
+        self._step(
+            ResearchAction.FETCH_PAGE,
+            ref.api_url,
+            f"Official record from {ref.registry}: {record.title}",
+            [ref.page_url],
+        )
+        if source.suspicious:
+            return None
+        return source
+
+    async def _check_records(self) -> bool:
+        """Check the claim against the records of CVE IDs and RFCs it names.
+
+        IDs are found with a regex, so claims that name none cost nothing. A
+        record that exists is assessed first; True if it settles the claim and
+        no web search is needed. A failed lookup or an unknown ID falls back to
+        the normal search.
+        """
+        refs = find_record_refs(f"{self.claim.text}\n{self.claim.checkable_text}")
+        batch = [s for s in [await self._read_record(ref) for ref in refs] if s is not None]
+        if not batch:
+            return False
+        await self._assess(batch, RECORD_QUERY)
+        return self._settled()
+
+    def _missing_note(self) -> str:
+        if not self.missing_records:
+            return ""
+        names = ", ".join(f"{r.id} ({r.registry})" for r in self.missing_records)
+        return f"Not found in the official record: {names}. Check the ID."
 
     # -- second attempt ------------------------------------------------------
 
@@ -493,6 +585,11 @@ class ClaimResearch:
     async def run(self) -> ClaimOutcome:
         """Research the claim and return its verdict, findings and trail."""
         reason = "Research cap reached without a settling source."
+        try:
+            if await self._check_records():
+                return await self._conclude("Settled by the official record.")
+        except BudgetExceeded as exc:
+            return await self._conclude(f"Budget ran short ({exc}).")
         if self.max_searches == 0 or self.ctx.meter.searches_left() == 0:
             return await self._conclude("No search budget left.")
         budget_ran_short = False
@@ -787,6 +884,10 @@ class ClaimResearch:
         else:
             proposed, confidence, explanation = "unsupported", 0.3, ""
 
+        missing = self._missing_note()
+        if missing and proposed == "wrong":
+            explanation = f"{missing} {explanation}".strip()
+
         def evidence_of(items: list[Source]) -> list[Evidence]:
             # Cite only what the judge relied on: it read each excerpt, so a
             # source whose excerpt does not back the verdict is dropped. The
@@ -877,6 +978,11 @@ class ClaimResearch:
         else:
             could_not_confirm = True
             note = "No relevant source was found within the research budget."
+        if missing and proposed != "wrong":
+            # The registry has no record of an ID the claim names: something for
+            # the author to fix, not a could-not-verify note.
+            could_not_confirm = False
+            note = f"{missing} {note}"
         confidence = min(confidence, 0.5)
         self._step(ResearchAction.STOP, "unsupported", f"{reason} {note}")
         evidence = evidence_of(supporting) + evidence_of(contradicting)
