@@ -78,6 +78,8 @@ __all__ = [
     "claim_for",
     "empty_report",
     "make_context",
+    "nvd_cve_json",
+    "rfc_record_json",
     "sample_documents",
     "sample_ledger",
     "sample_report",
@@ -284,6 +286,65 @@ class FakeFetcher:
                 url=url, final_url=url, status=200, title=url, text=page, fetched_at=FIXED_TIME
             )
         return page
+
+
+def nvd_cve_json(
+    cve_id: str | None,
+    *,
+    description: str = "",
+    score: float = 0.0,
+    severity: str = "",
+    published: str = "2024-03-29T17:15:21.150",
+    affected: Sequence[str] = (),
+) -> str:
+    """An NVD CVE API 2.0 answer for ``cve_id`` (``None``: no such CVE)."""
+    if cve_id is None:
+        return json.dumps({"resultsPerPage": 0, "totalResults": 0, "vulnerabilities": []})
+    cve = {
+        "id": cve_id,
+        "published": published,
+        "vulnStatus": "Analyzed",
+        "descriptions": [{"lang": "en", "value": description}],
+        "metrics": {
+            "cvssMetricV31": [
+                {
+                    "source": "nvd@nist.gov",
+                    "type": "Primary",
+                    "cvssData": {
+                        "version": "3.1",
+                        "baseScore": score,
+                        "baseSeverity": severity,
+                    },
+                }
+            ]
+        },
+        "configurations": [
+            {"nodes": [{"cpeMatch": [{"vulnerable": True, "criteria": c} for c in affected]}]}
+        ],
+    }
+    return json.dumps({"totalResults": 1, "vulnerabilities": [{"cve": cve}]})
+
+
+def rfc_record_json(
+    number: int,
+    *,
+    title: str,
+    status: str,
+    pub_date: str,
+    obsoleted_by: Sequence[str] = (),
+) -> str:
+    """An RFC Editor ``rfcNNNN.json`` answer."""
+    return json.dumps(
+        {
+            "doc_id": f"RFC{number:04d}",
+            "title": title,
+            "status": status,
+            "pub_date": pub_date,
+            "obsoleted_by": list(obsoleted_by),
+            "updated_by": [],
+            "obsoletes": [],
+        }
+    )
 
 
 # ---------------------------------------------------------------------------

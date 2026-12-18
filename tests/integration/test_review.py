@@ -114,3 +114,23 @@ async def test_13_each_profile_runs(profile: Profile, text: str) -> None:
     assert report.verdict_line, describe(report)
     assert report.ledger.entries, describe(report)
     assert not agents_failed(report), describe(report)
+
+
+async def test_14_cve_and_rfc_claims_are_checked_against_the_official_records() -> None:
+    env = review_env(require(ANTHROPIC_KEY, TAVILY_KEY))
+    doc, report = await review(fx.RECORDS, Profile.OPINION, env, label="cve + rfc")
+    cve_entries = entries_in(report, doc, fx.RECORD_CVE)
+    rfc_entries = entries_in(report, doc, fx.RECORD_RFC)
+    nvd = [
+        e
+        for e in cve_entries
+        if e.verdict is Verdict.WRONG
+        and any(ev.url.startswith("https://nvd.nist.gov/") for ev in e.verdict_evidence)
+    ]
+    assert nvd, describe(report)
+    assert any(
+        ev.url.startswith("https://www.rfc-editor.org/")
+        for e in rfc_entries
+        for ev in e.verdict_evidence
+    ), describe(report)
+    assert findings_in(report.must_fix, doc, fx.RECORD_CVE), describe(report)
