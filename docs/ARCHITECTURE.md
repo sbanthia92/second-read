@@ -129,7 +129,10 @@ the claim, two independent sources agree, the model says more will not help,
 the budget runs out, or after three iterations. The fact-checker's judge then
 proposes a verdict, and **code decides whether it stands**: "verified" or
 "wrong" needs a primary source, two independent sources, or one reputable
-fetched source nothing contradicts. A claim with sources that do not back it
+fetched source nothing contradicts. A claim that names a CVE ID or RFC number
+(found by regex) is first assessed against its official record from NVD or the
+RFC Editor, which counts as primary; an unknown ID is flagged, and a failed
+lookup falls back to search. A claim with sources that do not back it
 is "unsupported"; one with no adequate source is "could not verify", at lower
 severity. The rules in detail are in [design.md](design.md).
 
