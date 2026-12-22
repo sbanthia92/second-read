@@ -33,7 +33,7 @@ jobs:
 
       - name: Check the page against the style guide
         run: |
-          curl -sfL https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@c8cf4630666f399d38042551470835e44a8d28b9/scripts/check.mjs -o "$RUNNER_TEMP/sg-check.mjs"
+          curl -sfL https://cdn.jsdelivr.net/gh/sbanthia92/Style-guide@e5801587f4a073b2fa39598894ef46016979f3ea/scripts/check.mjs -o "$RUNNER_TEMP/sg-check.mjs"
           node "$RUNNER_TEMP/sg-check.mjs" site
 
       - name: Collect site files

@@ -1,6 +1,6 @@
 /* Layout only. Colors, spacing, radii, fonts and timing come from ui.css tokens. */
 
-/* A very soft lighter-navy glow behind the top of the page. */
+/* A very soft grey glow behind the top of the page. */
 body {
   background:
     radial-gradient(ellipse 80% 50% at 50% 0%, color-mix(in srgb, var(--surface) 80%, transparent), transparent 70%) no-repeat,
