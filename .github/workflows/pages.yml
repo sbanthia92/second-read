@@ -39,7 +39,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp site/index.html site/site.css _site/
+          cp site/index.html site/site.css site/favicon.svg site/og.png _site/
           cp docs/demo.gif _site/
 
       - uses: actions/configure-pages@v5
