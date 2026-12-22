@@ -122,7 +122,7 @@ can use Second Read.
 
 ## Shipped
 
-- CVE and RFC records: a claim that names a CVE ID or RFC number is checked
+- CVE and RFC records (#80): a claim that names a CVE ID or RFC number is checked
   first against NVD's public API or the RFC Editor's record (no new key), which
   counts as the primary source. An unknown ID is flagged; a failed lookup falls
   back to web search. ISO and IEEE standards are out of scope (paywalled).
