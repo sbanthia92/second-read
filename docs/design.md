@@ -113,6 +113,14 @@ checkable detail and rounds left gets one more search from a new angle (one
 model call, one search); a claim one source already contradicts does not.
 Trade-off: a little extra cost on those claims.
 
+**Official records for CVE IDs and RFC numbers.** A regex finds them, and the
+NVD or RFC Editor record is assessed before any search and counts as primary,
+so exact scores, versions and obsolete status come from the source of record.
+Only those two hosts are queried, with no key; ISO and IEEE are left out
+(paywalled). Trade-off: a claim naming an ID costs one assessment call even
+when the record does not settle it, and a very large NVD record falls back to
+search.
+
 **Excerpt support check, off by default.** `SECONDREAD_CITATION_CHECK=on` adds
 one call per claim asking whether each excerpt states or contradicts the fact.
 A strict Haiku version dropped wrong facts caught from 13/14 to 10/14; a relaxed
