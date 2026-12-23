@@ -71,7 +71,8 @@ the devil's advocate and structure reviewer. Extraction and copy edit run on
 Opus: in the 10-document evaluation two of six missed wrong facts were never
 extracted, and the copy editor on Haiku caught 63% of planted grammar errors
 against 97% for one Opus prompt; on Opus it caught 97% (0.1.7 run) and no
-planted wrong fact went unextracted.
+planted wrong fact went unextracted. Prompts that only write search queries run
+on Haiku.
 Trade-off: three settings, and about $0.04 more per review.
 
 ### 10. A seeded-error evaluation with answer keys

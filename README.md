@@ -248,6 +248,8 @@ receives no data.
   - Search queries built from your document's claims, and up to eight sentences
     quoted exactly for the originality check, go to Tavily (or, without a
     Tavily key, to Anthropic's web search), under your key and their terms.
+  - CVE IDs and RFC numbers named in your claims are looked up at NVD and the
+    RFC Editor.
   - Web pages named in search results are fetched directly from your machine.
     The fetcher refuses private and local network addresses.
 - **Storage and retention.** By default the claims extracted from each
@@ -431,7 +433,7 @@ an issue if it fails.
 ```sh
 uv run pytest -m acceptance tests/acceptance -rs
 # another version, or a local wheel
-SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.12 uv run pytest -m acceptance tests/acceptance -rs
+SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.13 uv run pytest -m acceptance tests/acceptance -rs
 ```
 
 A run is three reviews, about $1 in model calls plus about 40 Tavily

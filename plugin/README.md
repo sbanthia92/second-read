@@ -54,9 +54,10 @@ The server runs on your machine. The project's author runs no server and
 receives no data. Your document goes to Anthropic under your key. Search
 queries built from its claims, and up to eight exact sentences for the
 originality check, go to Tavily (or Anthropic's web search) under your key.
-Pages named in search results are fetched directly from your machine. See the
-[Privacy section](https://github.com/sbanthia92/second-read#privacy) for the
-full list.
+CVE IDs and RFC numbers named in its claims are looked up at NVD and the RFC
+Editor. Pages named in search results are fetched directly from your machine.
+See the [Privacy section](https://github.com/sbanthia92/second-read#privacy)
+for the full list.
 
 ## Cost
 
