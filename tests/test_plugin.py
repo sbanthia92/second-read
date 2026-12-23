@@ -32,7 +32,7 @@ def test_plugin_version_matches_package_and_pin() -> None:
     assert _server()["args"] == [f"second-read=={version}"]
 
 
-BINARY_SUFFIXES = {".png"}
+BINARY_SUFFIXES = {".png", ".pyc"}
 
 
 def test_every_user_config_reference_is_declared() -> None:

@@ -2,7 +2,7 @@
   "name": "second-read",
   "displayName": "Second Read",
   "version": "0.1.13",
-  "description": "Evidence-backed review of a draft: facts checked against the web with cited sources, the strongest counter-case, copy edits and originality notes. Runs locally on your own Anthropic key.",
+  "description": "Evidence-backed review of a draft: facts checked against the web with cited sources, the strongest counter-case, copy edits and originality notes. Also fact-checks a pull request's description and docs. Runs locally on your own Anthropic key.",
   "author": {
     "name": "Shubham Banthia",
     "url": "https://github.com/sbanthia92"
@@ -10,7 +10,7 @@
   "homepage": "https://github.com/sbanthia92/second-read",
   "repository": "https://github.com/sbanthia92/second-read",
   "license": "MIT",
-  "keywords": ["fact-check", "review", "editing", "writing", "mcp", "research"],
+  "keywords": ["fact-check", "pull-request", "review", "editing", "writing", "mcp", "research"],
   "documentationUrl": "https://github.com/sbanthia92/second-read#readme",
   "supportUrl": "https://github.com/sbanthia92/second-read/issues",
   "privacyPolicyUrl": "https://github.com/sbanthia92/second-read#privacy",

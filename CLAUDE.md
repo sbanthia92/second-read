@@ -43,7 +43,7 @@ All four checks must pass before committing. CI runs the same.
 - `secondread/cli/`, `secondread/mcp_local/`: entry points.
 - `secondread/testing/`: fakes and sample data for tests.
 - `plugin/`: the Claude Code plugin (manifest, `.mcp.json` pinning the PyPI
-  release, the `review-draft` skill); `.claude-plugin/marketplace.json` lists it.
+  release, the `review-draft` and `fact-check-pr` skills); `.claude-plugin/marketplace.json` lists it.
 - `eval/`: seeded documents with answer keys, harness, baseline, metrics.
 - `tests/` mirrors the package layout.
 
