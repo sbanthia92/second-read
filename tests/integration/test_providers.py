@@ -6,7 +6,15 @@ import asyncio
 
 import pytest
 
-from secondread.contracts import AuthError, Document, Profile, Report, ResearchAction, Verdict
+from secondread.contracts import (
+    AuthError,
+    Document,
+    Profile,
+    Report,
+    ResearchAction,
+    SearchResult,
+    Verdict,
+)
 from secondread.pipeline import run_review
 from secondread.providers.fetch import HttpFetcher
 from secondread.providers.search import make_search_client
@@ -18,6 +26,7 @@ from secondread.registry import (
     build_registry_from_env,
     resolve_env_config,
 )
+from secondread.testing.fakes import FakeSearch
 from tests.integration import fixtures as fx
 from tests.integration.helpers import (
     ANTHROPIC_KEY,
@@ -110,24 +119,40 @@ async def test_08b_search_outage_gives_an_incomplete_review_with_a_reason() -> N
 
 
 async def test_09_fetcher_opens_a_real_page_and_the_review_cites_it() -> None:
-    env = review_env(require(ANTHROPIC_KEY, TAVILY_KEY))
+    """The search result is fixed and has no snippet, so only the fetched page can
+    back the claim. With live search the review may rightly cite other results'
+    snippets (some sites refuse the fetcher), which says nothing about fetching."""
+    env = review_env(require(ANTHROPIC_KEY))
     async with HttpFetcher() as fetcher:
         page = await fetcher.fetch(STABLE_PAGE)
     assert page.status == 200
     assert page.title
     assert len(page.text) > 500
 
-    doc, report = await review(fx.TRUE_CLAIM, Profile.OPINION, env, label="true claim")
+    registry = build_registry(
+        llm_provider="anthropic",
+        llm_api_key=env[ANTHROPIC_KEY],
+        search=FakeSearch(default=[SearchResult(url=STABLE_PAGE, title="Eiffel Tower")]),
+        models={"strong": env[STRONG_MODEL_ENV]},
+    )
+    doc = Document.from_text(fx.TRUE_CLAIM)
+    try:
+        report = await run_review(
+            doc, Profile.OPINION, ignore_progress, registry=registry, budget=BUDGET
+        )
+    finally:
+        await aclose_registry(registry)
+    COST.record("fetched page", report.usage)
     entries = entries_in(report, doc, fx.TRUE_CLAIM)
     fetched = {
-        url
+        step.input
         for e in entries
         for step in e.research_trail
         if step.action is ResearchAction.FETCH_PAGE and step.evidence_urls
-        for url in (step.input, *step.evidence_urls)
     }
+    assert STABLE_PAGE in fetched, describe(report)
     cited = {ev.url for e in entries for ev in e.verdict_evidence}
-    assert fetched & cited, describe(report)
+    assert STABLE_PAGE in cited, describe(report)
 
 
 class _TunnelProxy:
