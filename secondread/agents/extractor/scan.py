@@ -6,7 +6,8 @@ DISASTER", "another humiliating defeat at Old Trafford"). These functions find
 them in code so they are always fact-checked:
 
 - ``heading_spans``: a short line on its own (blank lines around it, no
-  closing full stop) that contains a standalone number ("1980", not "Q3").
+  closing full stop) that contains a standalone number ("1980", not "Q3", and
+  not a section number: "9. Model tiers").
 - ``venue_spans``: a sentence that places something "at" a capitalised name
   ("at Old Trafford", "at the Emirates Stadium").
 
@@ -18,10 +19,12 @@ from __future__ import annotations
 
 import re
 
+from secondread.agents.extractor.lines import closing_breaks
 from secondread.contracts import Span
 
 HEADING_MAX_WORDS = 12
 _NUMBER = re.compile(r"(?<!\w)\d[\d,.%]*(?!\w)")
+_SECTION_NUMBER = re.compile(r"^\d{1,2}(?:\.\d{1,2})*[.)]\s+")
 _VENUE = re.compile(r"(?<!^)\bat\s+(?:the\s+)?[A-Z][\w'’.-]*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])[\"'”’)]*\s+(?=[A-Z\"'“‘(])")
 
@@ -35,7 +38,7 @@ def heading_spans(text: str) -> list[Span]:
         start = offset
         offset += len(line) + 1
         stripped = line.strip().lstrip("#").strip()
-        if not stripped or not _NUMBER.search(stripped):
+        if not stripped or not _NUMBER.search(_SECTION_NUMBER.sub("", stripped)):
             continue
         if stripped[-1] in ".!?,;:" or len(stripped.split()) > HEADING_MAX_WORDS:
             continue
@@ -51,13 +54,14 @@ def heading_spans(text: str) -> list[Span]:
 def _sentences(text: str) -> list[Span]:
     out: list[Span] = []
     offset = 0
-    for para in text.split("\n"):
+    for end in [*sorted(closing_breaks(text)), len(text)]:
+        block = text[offset:end]
         start = 0
-        for match in _SENTENCE_END.finditer(para):
+        for match in _SENTENCE_END.finditer(block):
             out.append(Span(start=offset + start, end=offset + match.start()))
             start = match.end()
-        out.append(Span(start=offset + start, end=offset + len(para)))
-        offset += len(para) + 1
+        out.append(Span(start=offset + start, end=end))
+        offset = end + 1
     return [s for s in out if text[s.start : s.end].strip()]
 
 

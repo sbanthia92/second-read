@@ -45,11 +45,12 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from secondread.agents.extractor.lines import closing_breaks
 from secondread.contracts.models import Claim, ClaimType, Span, utcnow
 
 log = logging.getLogger(__name__)
 
-REUSE_VERSION = "1"
+REUSE_VERSION = "2"
 """Bump when extraction or segmentation changes, so older entries are ignored."""
 
 _PARAGRAPH_RE = re.compile(r"\n[ \t]*\n")
@@ -109,17 +110,21 @@ def segment(text: str) -> list[Sentence]:
     """Split ``text`` into sentences, in order. Paragraphs are separated by a blank line.
 
     A sentence ends at ``.``, ``!`` or ``?`` (plus closing quotes or brackets)
-    followed by whitespace, or at a line break (so headings and list items are
-    sentences of their own). Abbreviations may split a sentence in two; that
+    followed by whitespace, or at a line break that ends a block (so headings and
+    list items are sentences of their own, and a hard-wrapped sentence stays
+    whole; see ``lines``). Abbreviations may split a sentence in two; that
     only means its claims are stored in two parts or re-extracted.
     """
     sentences: list[Sentence] = []
+    closing = closing_breaks(text)
     for p_start, p_end in _paragraphs(text):
         paragraph = Span(start=p_start, end=p_end)
         p_key = _digest(text[p_start:p_end])
         cut = p_start
         bounds: list[tuple[int, int]] = []
         for match in _SENTENCE_END_RE.finditer(text, p_start, p_end):
+            if match.group() == "\n" and match.start() not in closing:
+                continue
             bounds.append((cut, match.end()))
             cut = match.end()
         bounds.append((cut, p_end))

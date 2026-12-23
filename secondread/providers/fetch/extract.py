@@ -3,7 +3,8 @@
 Removes scripts, styles, navigation chrome, forms and hidden elements, then
 prefers the main content container (``<article>``, ``<main>``,
 ``role=main``) when it holds most of the text. Block elements become line
-breaks; whitespace inside a line is collapsed.
+breaks; other whitespace is collapsed, including the line breaks of the HTML
+source (outside ``<pre>``), so a sentence wrapped in the source stays whole.
 
 The output is untrusted page content. It is only extracted here, never
 interpreted; hidden elements are dropped partly because they are a common
@@ -64,6 +65,8 @@ BLOCK_TAGS = (
     "figcaption",
     "hr",
     "address",
+    "caption",
+    "center",
     "details",
     "summary",
 )
@@ -127,6 +130,10 @@ def extract_readable(markup: str | bytes, *, encoding: str | None = None) -> tup
         if not tag.decomposed:
             tag.decompose()
 
+    preformatted = {id(s) for pre in soup.find_all("pre") for s in pre.find_all(string=True)}
+    for string in soup.find_all(string=lambda s: s is not None and "\n" in s):
+        if id(string) not in preformatted:
+            string.replace_with(string.replace("\n", " "))
     for br in soup.find_all("br"):
         br.replace_with("\n")
     for tag in soup.find_all(BLOCK_TAGS):

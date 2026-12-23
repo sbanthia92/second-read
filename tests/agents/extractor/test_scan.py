@@ -46,6 +46,34 @@ def test_venue_sentences() -> None:
     assert venue_spans("They met at noon. It rained at 3pm.") == []
 
 
+def test_section_numbers_are_not_facts() -> None:
+    assert heading_spans("### 9. Three model tiers\n\n2.1) Scope\n") == []
+    assert _texts(heading_spans("3. THE 1980 DISASTER"), "3. THE 1980 DISASTER") == [
+        "3. THE 1980 DISASTER"
+    ]
+
+
+WRAPPED = (
+    "- CVE IDs and RFC numbers named in your claims are looked up at NVD and the\n  RFC Editor."
+)
+
+
+def test_a_wrapped_sentence_is_kept_whole() -> None:
+    assert _texts(venue_spans(WRAPPED), WRAPPED) == [WRAPPED]
+
+
+def test_lines_that_end_on_purpose_are_not_joined() -> None:
+    lines = [
+        "# A heading long enough to look like a wrapped line of a paragraph",
+        "They won at Wembley in a match that nobody there has ever forgotten",
+        "- a list item",
+        "Venue: at Anfield",
+        "Next line",
+    ]
+    text = "\n".join(lines)
+    assert _texts(venue_spans(text), text) == [lines[1], lines[3]]
+
+
 async def test_extractor_adds_skipped_heading_and_venue_as_factual_claims() -> None:
     doc = Document.from_text(ARTICLE)
     reply = {

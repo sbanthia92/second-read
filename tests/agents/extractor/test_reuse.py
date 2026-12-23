@@ -106,6 +106,19 @@ def test_segment_ignores_whitespace_changes_in_keys():
     assert [s.key for s in a] == [s.key for s in b]
 
 
+def test_segment_keeps_a_hard_wrapped_sentence_whole():
+    flat = "CVE IDs and RFC numbers named in your claims are looked up at NVD and the RFC Editor."
+    wrapped = flat.replace("the RFC", "the\nRFC")
+    text = f"# Lookups\n{wrapped}\n- one item\n- another item"
+    assert [s.span.text_of(text) for s in segment(text)] == [
+        "# Lookups",
+        wrapped,
+        "- one item",
+        "- another item",
+    ]
+    assert segment(wrapped)[0].key == segment(flat)[0].key
+
+
 def test_is_contextual():
     assert is_contextual("Acme Corp now employs 5,000 people.", P1_S2)
     assert not is_contextual(STANDALONE[P2_S1], P2_S1)

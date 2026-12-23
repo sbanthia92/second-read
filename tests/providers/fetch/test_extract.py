@@ -63,6 +63,24 @@ def test_falls_back_to_body_without_main_container():
     assert extract_readable(html) == ("Plain", "One\nTwo")
 
 
+def test_line_breaks_in_the_source_do_not_split_a_sentence():
+    html = (
+        "<p>CVE IDs named in your claims are looked up at <b>NVD</b> and the\nRFC Editor.</p>\n"
+        "<ul>\n<li>One</li>\n<li>Two<br>Three</li>\n</ul>\n<pre>a = 1\nb = 2</pre>"
+        "<table><caption>Scores</caption><tr>\n<td>x</td>\n<td>1</td>\n</tr></table>"
+    )
+    assert extract_readable(html)[1].split("\n") == [
+        "CVE IDs named in your claims are looked up at NVD and the RFC Editor.",
+        "One",
+        "Two",
+        "Three",
+        "a = 1",
+        "b = 2",
+        "Scores",
+        "x 1",
+    ]
+
+
 def test_small_main_container_is_ignored():
     body = "<p>" + "Real content. " * 50 + "</p>"
     html = f"<body>{body}<main><p>tiny</p></main></body>"
