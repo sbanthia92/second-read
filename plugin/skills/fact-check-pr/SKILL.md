@@ -59,29 +59,50 @@ two minutes. Then call `review_document` once with:
   measurements and plans), which the web cannot confirm."
   If the user asked for a focus, add their words.
 
-## 4. Show the result
+## 4. Show a short result
 
-The report also covers style and counter-arguments, which are not what the user
-asked for here. Show these parts, exactly as returned and in this order:
+The report is long and covers style and counter-arguments too. Do not paste it.
+Answer in this shape, with nothing before or after it:
 
-1. **Must fix**
-2. **Could not verify**
-3. **Appendix: claim ledger**, and the footer after it
+```markdown
+**2 wrong, 1 not confirmed, 5 confirmed** in PR #123
 
-**Must fix** is always shown in full. From the other two, leave out entries that
-are only about this project itself: how it behaves, its code, docs, tests,
-measurements or plans, or one of its section titles. Keep an entry that also
-states something about another product, a standard, a CVE, an RFC, a person or
-an event, and keep it when you are unsure. After the parts, say how many claims
-you left out and why, for example "Left out 9 claims about this project itself,
-which the web cannot confirm. Ask to see them." If no claim is left, say that
-the check found no outside facts to confirm, not that the facts are right.
+**Wrong**
+1. "quote from the pull request"
+   Correct: what the source says. [source title](url)
+2. ...
 
-Leave out the other sections, including the verdict line, which counts them. Say
-in one line that you did, and that the user can ask for the full report. Within
-the entries you show, do not shorten findings, add your own or change verdicts.
-If "Must fix" is empty, say that no wrong facts were found, not that everything
-is correct.
+**Could not confirm**
+- "quote": what is missing, in a few words
+
+Left out: 9 claims about this project itself. Cost: $0.39.
+Ask for the full report to see every claim with its sources.
+```
+
+- **Wrong**: every finding under "Must fix" that has a source saying otherwise.
+  Never leave one out, whatever it is about. Take the correct fact from the
+  finding, and link the source it cites.
+- A "Must fix" finding with no such source (a statistic nobody states, or a
+  claim its sources do not back) goes first under **Could not confirm**, marked
+  "needs a source".
+- **Could not confirm**: one line for each finding under "Could not verify".
+- **Confirmed**: count the claims marked verified in the claim ledger.
+- If the ledger marks outside claims as unchecked, add "N not checked" to the
+  first line.
+- **Left out**: claims only about this project itself, from "Could not verify"
+  and the ledger: how it behaves, its code, docs, tests, measurements or plans,
+  or one of its section titles. Do not count them on the first line. Keep a
+  claim that also states something about another product, a standard, a CVE, an
+  RFC, a person or an event, and keep it when you are unsure.
+- Leave out a part that is empty. With nothing wrong, start with "No wrong
+  facts found", and never say that everything is correct. If only claims about
+  this project were found, say that there were no outside facts to confirm.
+- Shorten the wording, never the verdict: do not turn "could not confirm" into
+  right or wrong, and do not add findings of your own.
+- The cost is the "Model cost" in the report's footer. If the footer has
+  notices, such as a check that failed or ran out of budget, say so in one line.
+
+If the user asks for the full report, show it exactly as returned.
 
 If the tool returns an error, show the error message and stop; do not check the
 facts yourself instead.

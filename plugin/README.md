@@ -63,9 +63,10 @@ about two minutes.
 It checks the title, the description, and the paragraphs, list items and table
 rows the pull request changes in documentation files (Markdown, MDX,
 reStructuredText, AsciiDoc and plain text). It skips code, including code blocks
-in docs. You get the wrong facts, the claims it could not verify, and each
-claim with its sources. It is not a code review, and it posts nothing on the
-pull request.
+in docs. You get a short result: each wrong fact with the correct one and its
+source, one line for each claim it could not confirm, and the cost. Ask for the
+full report to see every claim. It is not a code review, and it posts nothing on
+the pull request.
 
 - **Good at:** versions, dates, figures, and what named products and standards
   do. CVE IDs and RFC numbers are checked against the official NVD and RFC
