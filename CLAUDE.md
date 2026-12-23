@@ -70,7 +70,8 @@ All four checks must pass before committing. CI runs the same.
 - **Fact-check findings must cite retrieved evidence.** Code, not the model,
   decides verdicts (see `secondread/agents/factcheck/research.py`): verified or
   wrong needs a primary source, two independent sources, or one reputable
-  fetched source nothing contradicts.
+  fetched source nothing contradicts. The one exception is a statistic no source
+  states (`needs_a_source`): flagged "unsupported" with nothing to cite.
 
 ## Releasing
 

@@ -84,27 +84,33 @@ _TASK_ASSESS = (
     "that appears in the sources and likely leads to the primary source."
 )
 
+_CITE_RULE = (
+    " For each cited excerpt give its label as 'id' (e.g. E1) and 'shows': the one point "
+    "of your argument that excerpt itself states, in at most 15 words. Cite an excerpt "
+    "only if it states such a point; do not cite one that is merely on the topic."
+)
+
 _TASK_REBUT = {
     Profile.OPINION: (
         "Write the strongest opposing case as a list of rebuttals. Each rebuttal must "
         "list target_claim_ids using ONLY claim IDs shown in <claims>, cite gathered "
-        "evidence by label (e.g. E1) in evidence_ids when it supports the rebuttal, "
+        "evidence in 'evidence' when it supports the rebuttal, "
         "rate strength 1 (weak) to 5 (devastating), and set target to 'fact' only if "
         "it disputes the factual content of the claim itself, otherwise "
         "'interpretation'. Do not dispute facts already verified by the fact-checker "
         "unless the evidence directly contradicts them. A rebuttal with no supporting "
         "evidence is allowed but must say so honestly. Use angle 'counter_evidence' "
-        "unless another fits better. Return at most 6 rebuttals, strongest first."
+        "unless another fits better. Return at most 6 rebuttals, strongest first." + _CITE_RULE
     ),
     Profile.DESIGN_DOC: (
         "Argue against the design as a list of rebuttals. Cover alternatives not "
         "considered (angle 'alternative'), unstated assumptions (angle 'assumption') "
         "and unhandled failure modes (angle 'failure_mode'). Each rebuttal must list "
         "target_claim_ids using ONLY claim IDs shown in <claims>, cite gathered evidence "
-        "by label (e.g. E1) in evidence_ids when it supports the rebuttal, rate strength "
+        "in 'evidence' when it supports the rebuttal, rate strength "
         "1 (weak) to 5 (devastating), and set target to 'fact' only if it disputes a "
         "stated fact, otherwise 'interpretation'. A rebuttal with no supporting "
-        "evidence is allowed. Return at most 6 rebuttals, strongest first."
+        "evidence is allowed. Return at most 6 rebuttals, strongest first." + _CITE_RULE
     ),
 }
 

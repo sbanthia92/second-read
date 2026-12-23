@@ -99,7 +99,7 @@ def _draft(
     return {
         "target_claim_ids": targets,
         "argument": argument,
-        "evidence_ids": evidence_ids or [],
+        "evidence": [{"id": e, "shows": "the point it backs"} for e in evidence_ids or []],
         "strength": strength,
         "target": target,
         "angle": angle,
@@ -877,3 +877,18 @@ async def test_a_cached_search_costs_no_search_budget(tmp_path: Path) -> None:
     assert inner.queries == ["pressing teams tire"]  # the provider was not asked again
     assert ctx.meter.used.search_calls == 0
     assert session.usage.search_calls == 0
+
+
+async def test_cited_excerpts_carry_the_point_they_show_and_pointless_ones_are_dropped():
+    draft = _draft(["claim_thesis"])
+    draft["evidence"] = [{"id": "E1", "shows": "pressing fades"}]
+    llm, search, fetcher = _fakes(rebut=_rebut(draft))
+    ctx = make_context(ledger=sample_ledger(), llm=llm, search=search, fetcher=fetcher)
+    [finding] = (await DevilsAdvocateAgent().run(ctx)).findings
+    assert [e.shows for e in finding.evidence] == ["pressing fades"]
+
+    draft["evidence"] = [{"id": "E1", "shows": ""}]
+    llm, search, fetcher = _fakes(rebut=_rebut(draft))
+    ctx = make_context(ledger=sample_ledger(), llm=llm, search=search, fetcher=fetcher)
+    [finding] = (await DevilsAdvocateAgent().run(ctx)).findings
+    assert finding.evidence == [] and finding.severity is Severity.CONSIDER

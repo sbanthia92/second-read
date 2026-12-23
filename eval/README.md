@@ -156,7 +156,7 @@ Pooled over documents per run, then mean ± stdev across repeats.
 | True facts verified | `true_fact` controls covered by a claim marked verified / all controls. Shows whether the pipeline confirms true claims rather than just leaving them alone |
 | Precision (matched + judge) | (matched items + unmatched items the judge calls real) / (matched + judged) |
 | Precision (matched only) | matched items / all items (lower bound, no judge) |
-| Citation validity | cited (url, excerpt) pairs the judge says support the statement / judged pairs; malformed ones count as unsupported |
+| Citation validity | cited (url, excerpt, shows) entries the judge says support the point the source is labelled with (`shows`), or the whole statement when unlabelled / judged pairs; malformed ones count as unsupported |
 | Citations well-formed | non-empty excerpt and absolute http(s) URL |
 | Rebuttal strength | judge score 1–5 of the best matched rebuttal (up to 3 tried) vs the known strongest rebuttal |
 | Conflict accuracy | resolved / (resolved + violated); `not_triggered` conflicts are excluded and reported as "Conflicts triggered" |

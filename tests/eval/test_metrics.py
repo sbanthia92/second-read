@@ -7,6 +7,7 @@ from eval.items import ItemKind, Role, report_items
 from eval.metrics import (
     ConflictStatus,
     check_conflict,
+    citations,
     evidence_wellformed,
     item_matches,
     score_report,
@@ -279,3 +280,15 @@ def test_evidence_free_rebuttal() -> None:
     assert check_conflict(d, _report(ledger)).status is ConflictStatus.RESOLVED
     ledger.findings["da1"] = high.model_copy(update={"evidence": [ev()]})
     assert check_conflict(d, _report(ledger)).status is ConflictStatus.NOT_TRIGGERED
+
+
+def test_a_labelled_source_is_judged_on_the_point_it_shows() -> None:
+    labelled = ev().model_copy(update={"shows": "the default is 10"})
+    finding = Finding(
+        agent="factcheck", severity=Severity.FACTUAL_ERROR, message="Wrong.", evidence=[labelled]
+    )
+    report = Report(
+        document_id="tiny", profile=Profile.OPINION, verdict_line="v", must_fix=[finding]
+    )
+    [(statement, _)] = citations(tiny_seeded(), report)
+    assert statement.startswith('Cited to show: "the default is 10".') and "Wrong." in statement

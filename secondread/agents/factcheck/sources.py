@@ -163,7 +163,24 @@ _NUMBER_WORDS = (
     r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|"
     r"forty|fifty|hundred|thousand|million|billion|half|third|quarter|twice|percent"
 )
-_CHECKABLE_DETAIL = re.compile(rf"\d|\b({_NUMBER_WORDS})\b", re.IGNORECASE)
+_CHECKABLE_DETAIL = re.compile(
+    rf"\d|\b({_NUMBER_WORDS}|thirds|quarters|majority|doubled?|tripled?|halved?)\b"
+    # "Most former players rank them ...", but not advice ("most teams should ...").
+    r"|^\s*most\b(?!.*\b(should|must|ought)\b)",
+    re.IGNORECASE,
+)
+_COUNT = rf"(?:\d[\d.,]*|{_NUMBER_WORDS})"
+_STATISTIC = re.compile(
+    rf"\d\s?%|\b{_COUNT}[ -]per ?cent\b"
+    rf"|\b{_COUNT} (?:in|out of) (?:every )?{_COUNT}\b"
+    rf"|\b{_COUNT} times (?:as|more|less|fewer|faster|slower|better|worse|higher|lower|larger)\b"
+    r"|\btwice as\b|(?<!first )(?<!second )\bhalf of\b|\ban average of\b"
+    r"|\b(?:a|one|two|three) (?:third|quarter)s?\b",
+    re.IGNORECASE,
+)
+_FIRST_PERSON = re.compile(r"\bI\b(?!/)|\b(?:[Ww]e|[Oo]urs?|us|[Mm]y)\b")
+_FORECAST = re.compile(r"\bwill\b", re.IGNORECASE)
+_LINK = re.compile(r"https?://|\]\(")
 
 
 def has_checkable_detail(text: str) -> bool:
@@ -173,6 +190,29 @@ def has_checkable_detail(text: str) -> bool:
     Euro 2008 by passing teams to death"), not just claims typed as factual.
     """
     return bool(_CHECKABLE_DETAIL.search(text))
+
+
+def is_statistic(text: str) -> bool:
+    """True if ``text`` states a rate, share, ratio or multiple.
+
+    "Nine out of ten", "70%", "three times faster": figures someone must have
+    measured, so a source should exist. Dates, scores and plain counts are not
+    statistics here.
+    """
+    return bool(_STATISTIC.search(text))
+
+
+def needs_a_source(text: str, passage: str = "") -> bool:
+    """True if ``text`` is a statistic the draft should source but does not.
+
+    The author's own measurements ("our error rate fell 40%") are left out, as
+    no web source could confirm them; a forecast ("will cut our costs by 40%")
+    is not a measurement and still needs a basis. A ``passage`` that links to
+    something is left out too: the author gave a source.
+    """
+    if not is_statistic(text) or _LINK.search(passage):
+        return False
+    return not _FIRST_PERSON.search(text) or bool(_FORECAST.search(text))
 
 
 def find_in_page(text: str, claim: str, query: str = "") -> list[str]:
@@ -253,6 +293,59 @@ def located_quote(quote: str, source_text: str) -> str | None:
     if best is not None and best[0] >= QUOTE_MIN_OVERLAP:
         return best[1][:MAX_EXCERPT_CHARS]
     return None
+
+
+SHORT_EXCERPT_TERMS = 3
+"""An excerpt with at most this many words of substance rarely names its subject."""
+CONTEXT_SENTENCES = 3
+MAX_CONTEXT_ADDED = 300
+
+
+def _word_terms(text: str) -> set[str]:
+    return {t for t in _terms(text) if not any(ch.isdigit() for ch in t)}
+
+
+def with_context(excerpt: str, source_text: str, claim: str) -> str:
+    """``excerpt``, led by the sentences before it when it is too short to stand alone.
+
+    "The default is 10." does not say what defaults to 10. Up to
+    ``CONTEXT_SENTENCES`` preceding sentences (or table rows) of the page are
+    put in front, stopping at the first that names more of the claim's subject.
+    The result is still contiguous page text. The excerpt is returned as it is
+    when it is long enough, nothing nearby names the subject, or the same words
+    occur in several places and it is not clear which one is meant.
+    """
+    own = _word_terms(excerpt)
+    missing = _word_terms(claim) - own
+    if len(own) > SHORT_EXCERPT_TERMS or not missing:
+        return excerpt
+    units = [u for u in (" ".join(raw.split()) for raw in _SENTENCE.split(source_text)) if u]
+    wanted = _norm(excerpt)
+    options: list[tuple[int, str]] = []
+    for index, unit in enumerate(units):
+        if wanted not in _norm(unit):
+            continue
+        text, gained = unit, len(missing & _word_terms(unit))
+        for before in reversed(units[max(0, index - CONTEXT_SENTENCES) : index]):
+            if gained:
+                break
+            text = f"{before} {text}"
+            gained = len(missing & _word_terms(before))
+        if len(text) > len(excerpt) + MAX_CONTEXT_ADDED or len(text) > MAX_EXCERPT_CHARS:
+            gained = 0
+        options.append((gained, text))
+    best = max((gained for gained, _ in options), default=0)
+    winners = {text for gained, text in options if gained == best}
+    return winners.pop() if best and len(winners) == 1 else excerpt
+
+
+MAX_SHOWS_CHARS = 160
+
+
+def checked_shows(shows: str, evidence: Evidence) -> str:
+    """The model's ``shows`` label, or empty if it states a number the source does not."""
+    shows = " ".join(shows.split())[:MAX_SHOWS_CHARS]
+    return shows if _numbers(shows) <= _numbers(f"{evidence.excerpt} {evidence.title}") else ""
 
 
 @dataclass

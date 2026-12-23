@@ -45,7 +45,8 @@ Document ──► extractor ──► ClaimLedger ──► plan ──► agen
   `standalone` restates the claim with pronouns and references resolved, so
   it can be researched out of context; `checkable_text` is `standalone or
   text`.
-- **`Evidence`**: `url`, `title`, `excerpt`, `retrieved_at`, `is_primary`.
+- **`Evidence`**: `url`, `title`, `excerpt`, `retrieved_at`, `is_primary`,
+  `shows` (the one point the excerpt is cited for; may be empty).
 - **`Verdict`**: verified, wrong, unsupported, unchecked. Verified is rejected
   without evidence.
 - **`Rebuttal`**: `target_claim_ids` (at least one), `argument`, `evidence`,

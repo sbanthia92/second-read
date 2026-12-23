@@ -98,6 +98,14 @@ class PartVerdict(BaseModel):
     verdict: Literal["verified", "wrong", "unsupported"]
 
 
+class Citation(BaseModel):
+    """One source the judge relied on, and the point its excerpt backs."""
+
+    url: str
+    shows: str = ""
+    """What the excerpt itself states, in a few words. Empty: it backs nothing."""
+
+
 class Judgment(BaseModel):
     """Reply to ``factcheck.judge``: the final verdict proposal for one claim."""
 
@@ -106,7 +114,9 @@ class Judgment(BaseModel):
     explanation: str = ""
     correction: str | None = None
     """For wrong claims: what the evidence says instead."""
-    evidence_urls: list[str] = Field(default_factory=list)
+    citations: list[Citation] = Field(default_factory=list)
+    """The sources relied on. One that is left out, or has an empty ``shows``,
+    is not cited."""
     parts: list[PartVerdict] = Field(default_factory=list)
     """A verdict for each checkable part of the claim (number, date, name,
     place, cause, sequence). The claim is verified only if every part is."""

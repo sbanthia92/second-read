@@ -124,6 +124,8 @@ class SourceView:
     href: str | None
     excerpt: str
     is_primary: bool
+    shows: str = ""
+    """The point this source is cited for, or empty."""
 
 
 @dataclass(frozen=True)
@@ -333,6 +335,7 @@ def _source(evidence: Evidence) -> SourceView:
         href=safe_url(evidence.url),
         excerpt=one_line(evidence.excerpt, MAX_EXCERPT_CHARS),
         is_primary=evidence.is_primary,
+        shows=one_line(evidence.shows),
     )
 
 

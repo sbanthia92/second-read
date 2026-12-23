@@ -155,11 +155,15 @@ class Evidence(_Model):
     ``excerpt`` is quoted from the fetched page (or the search snippet when the
     page was not fetched). ``is_primary`` marks a primary source (the original
     dataset, filing, transcript or publication) as opposed to reporting on it.
+    ``shows`` says in a few words which point this excerpt is cited for: a
+    finding often has several parts and each source usually backs only one.
+    It is written by the model, so it is empty when code could not accept it.
     """
 
     url: str
     title: str
     excerpt: str
+    shows: str = ""
     retrieved_at: datetime = Field(default_factory=utcnow)
     is_primary: bool = False
 

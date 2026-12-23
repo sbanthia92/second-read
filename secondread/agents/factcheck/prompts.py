@@ -156,11 +156,14 @@ Evidence about a different event, season, person or organisation than the one \
 the claim (read with its surrounding passage) is about does not count for or \
 against it.
 Prefer primary sources when sources disagree. Give a confidence from 0 to 1, \
-a one or two sentence explanation, and in "evidence_urls" the URLs of the \
-evidence you relied on. List a URL only if its excerpt, as shown, itself \
-backs your verdict; leave out any whose excerpt is off-topic, about a \
-different event, or does not bear on the claim, even if it was labelled as \
-supporting or contradicting.
+a one or two sentence explanation, and in "citations" the evidence you relied \
+on. For each give its "url" and "shows": the one point that excerpt itself \
+states, in at most 15 words (for example "the default is 10"). An excerpt may \
+back only one part of the claim: say just that part, never the whole claim and \
+nothing the excerpt does not state. Leave out any whose excerpt is off-topic, \
+about a different event, or does not bear on the claim, even if it was labelled \
+as supporting or contradicting. If several say the same thing, keep the best \
+two. If none bears on the claim, return an empty list.
 
 {_UNTRUSTED_RULES}"""
 

@@ -134,7 +134,8 @@ fetched source nothing contradicts. A claim that names a CVE ID or RFC number
 (found by regex) is first assessed against its official record from NVD or the
 RFC Editor, which counts as primary; an unknown ID is flagged, and a failed
 lookup falls back to search. A claim with sources that do not back it
-is "unsupported"; one with no adequate source is "could not verify", at lower
+is "unsupported", and so is a statistic no source states and the draft does not
+link to; any other claim with no adequate source is "could not verify", at lower
 severity. The rules in detail are in [design.md](design.md).
 
 ## Trust and failure
@@ -171,7 +172,8 @@ report. A failing progress send is logged and skipped.
   extraction cache, sentence-level claim reuse and the review cache reduce it
   for re-reviews; their effect on agreement is not yet measured.
 - **Citation fit.** An excerpt can be relevant without supporting its finding
-  (0.72-0.77 judged supportive on the smoke set).
+  (0.66-0.77 judged supportive on the smoke set, before each source was labelled
+  with the point it shows; not yet measured since).
 - **Unsupported claims.** Statistics and quotes no source backs are caught
   less often than contradicted ones.
 - **Sources.** Web pages only; PDFs are not read.
