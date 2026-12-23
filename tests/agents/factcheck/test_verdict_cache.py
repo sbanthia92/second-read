@@ -81,7 +81,7 @@ def _verifying_llm() -> FakeLLM:
                 src(PL_URL, "supports", "Liverpool: played 38, won 32, points 99.", primary=True),
                 src(NEWS_URL, "supports", NEWS_TEXT),
             ),
-            "factcheck.judge": judge("verified", 0.95, evidence_urls=[PL_URL]),
+            "factcheck.judge": judge("verified", 0.95, cites=[PL_URL]),
         }
     )
 

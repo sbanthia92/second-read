@@ -31,8 +31,10 @@ from secondread.report import (
     render_text,
     safe_url,
 )
+from secondread.report.markdown import _source_line as markdown_source
 from secondread.report.markdown import md
-from secondread.report.view import MAX_QUOTE_CHARS, clean, one_line
+from secondread.report.text import _source_line as text_source
+from secondread.report.view import MAX_QUOTE_CHARS, SourceView, clean, one_line
 from secondread.testing.fakes import (
     FIXED_TIME,
     OPINION_DOC,
@@ -77,6 +79,7 @@ def _hostile_report() -> tuple[Report, Document]:
         url="javascript:alert(document.cookie)",
         title="<img src=x onerror=alert(1)>",
         excerpt="](http://evil.example) <script>alert('ev')</script>",
+        shows="](http://evil.example) <script>alert('show')</script>",
         retrieved_at=FIXED_TIME,
     )
     quote_url = Evidence(
@@ -413,3 +416,16 @@ def test_reuse_line_is_last_in_every_format_and_absent_without_reuse() -> None:
     assert html.index(line) > html.index("Second Read")
     for render in (render_markdown, render_text, render_html):
         assert "Reused from recent reviews" not in render(plain, OPINION_DOC)
+
+
+def test_a_source_says_what_it_shows() -> None:
+    source = SourceView(
+        title="Docs",
+        url="https://a.example",
+        href="https://a.example",
+        excerpt="It is 10.",
+        is_primary=False,
+        shows="the *default* is 10",
+    )
+    assert "shows: the \\*default\\* is 10: “It is 10.”" in markdown_source(source)
+    assert 'shows: the *default* is 10: "It is 10."' in text_source(source, "")

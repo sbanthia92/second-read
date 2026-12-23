@@ -29,9 +29,15 @@ remote server under "Later: hosted version".
    0.72-0.77 of cited excerpts judged supportive. Done: evidence is limited to
    the sources the judge relied on, and a source whose quote is not on the page
    is dropped instead of citing another passage. An excerpt support check
-   (`SECONDREAD_CITATION_CHECK`) did not raise the judged rate and is off. Still
-   open: find out why a quarter of excerpts are judged unsupportive (the judge
-   itself is not yet checked against hand labels), then fix that cause.
+   (`SECONDREAD_CITATION_CHECK`) did not raise the judged rate and is off.
+   Cause found by reading the 66 of 193 citations that failed in a smoke run of
+   18 December 2026: roughly 50 stated one part of a claim with several, about
+   10 were too short to name their subject, and about 6 were off topic. Each
+   source now says which point it shows, short excerpts carry the sentence
+   before them, sources the judge turned down no longer come back, and the
+   judge always runs. Next: measure it (scores before this change judged each
+   excerpt against the whole finding, so they do not compare), and check the
+   judge against hand labels.
 4. **Steadier results between runs.** Measured in December 2026: two runs
    agree on about 90% of the verdicts they share, and 4-12 claims per pair are
    extracted by only one run. On fixed claims the judge is steady (46 of 46)
@@ -43,9 +49,10 @@ remote server under "Later: hosted version".
    says in the report what it reused, and can be bypassed or cleared.
    Next: measure the effect on two-run agreement.
 5. **Catch more unsupported claims.** The evaluation caught 2 of 4 planted
-   unsupported claims, where a single prompt caught all 4. Flag specific
-   statistics and quotations that no source backs, even when nothing
-   contradicts them.
+   unsupported claims, where a single prompt caught all 4; the December 2026
+   smoke run caught 3 of 3. Done: statistics are checked first, and one with no
+   source is "unsupported" (must fix) instead of "could not verify". Next:
+   measure false alarms, and do the same for quotations.
 6. **Stronger rebuttals.** Judged rebuttal quality was 3.75 out of 5, against
    4.5 for a single prompt. Give the devil's advocate more room on the top
    claims and judge its drafts before reporting them.

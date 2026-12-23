@@ -38,7 +38,11 @@ from secondread.agents.factcheck.research import (
     surrounding_context,
 )
 from secondread.agents.factcheck.schemas import DebateReply, TriageReply
-from secondread.agents.factcheck.sources import Source, has_checkable_detail
+from secondread.agents.factcheck.sources import (
+    Source,
+    has_checkable_detail,
+    is_statistic,
+)
 from secondread.contracts import (
     REUSED_VERDICT_INPUT,
     AddResearchStep,
@@ -254,6 +258,9 @@ class FactCheckAgent:
             deep_ids = set(plan.deep_research_claim_ids)
         else:
             deep_ids = {c.id for c in claims[: min(self.default_deep_claims, self.max_claims)]}
+        # Statistics first, so an invented figure in a long draft is not the one
+        # left out by the cap. The order is otherwise unchanged.
+        claims.sort(key=lambda c: not is_statistic(c.checkable_text))
         selected: list[Claim] = []
         skipped: list[Claim] = []
         for index, claim in enumerate(claims):

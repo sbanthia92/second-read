@@ -100,7 +100,10 @@ _SYSTEM_REAL = (
 _SYSTEM_CITATION = (
     "You are checking citations. Decide whether the evidence excerpt, on its own, "
     "supports the statement (the reviewer's verdict or argument). Topical but "
-    "non-supporting excerpts do not count. " + _UNTRUSTED + " Reply with JSON: "
+    "non-supporting excerpts do not count. A statement that starts with 'Cited to show' "
+    "names the one point the excerpt is cited for: answer true only if the excerpt (its "
+    "title may name the subject) states that point AND the point bears on the finding, "
+    "verdict or argument it is used in. " + _UNTRUSTED + " Reply with JSON: "
     '{"supports": bool, "reason": str}.'
 )
 

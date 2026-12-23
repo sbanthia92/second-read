@@ -252,16 +252,20 @@ def citations(seeded: SeededDocument, report: Report) -> list[tuple[str, Evidenc
 
     Sources come from findings and rebuttals the report shows, then from
     ledger verdicts (verified or wrong claims). A (url, excerpt) pair cited
-    twice is scored once, for the first statement.
+    twice is scored once, for the first statement. A source labelled with the
+    point it is cited for (``Evidence.shows``) is judged on that point, since a
+    finding often has several parts and one excerpt rarely states them all.
     """
     text = seeded.text
     pairs: list[tuple[str, Evidence]] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
 
     def add(statement: str, evidence: Evidence) -> None:
-        key = (evidence.url, evidence.excerpt)
+        key = (evidence.url, evidence.excerpt, evidence.shows)
         if key not in seen:
             seen.add(key)
+            if evidence.shows:
+                statement = f'Cited to show: "{evidence.shows}". Used in: {statement}'
             pairs.append((statement, evidence))
 
     for item in report_items(report):

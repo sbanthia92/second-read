@@ -106,7 +106,10 @@ def src(url: str, stance: str, quote: str = "", primary: bool = False) -> dict[s
     return {"url": url, "stance": stance, "quote": quote, "is_primary": primary}
 
 
-def judge(verdict: str, confidence: float = 0.9, **extra: Any) -> dict[str, Any]:
+def judge(
+    verdict: str, confidence: float = 0.9, cites: list[str] | None = None, **extra: Any
+) -> dict[str, Any]:
+    extra["citations"] = [{"url": u, "shows": "the point it backs"} for u in cites or []]
     return {"verdict": verdict, "confidence": confidence, "explanation": "ok", **extra}
 
 
@@ -149,7 +152,7 @@ async def test_verified_with_primary_source():
                 src(PL_URL, "supports", "Liverpool: played 38, won 32, points 99.", primary=True),
                 src(NEWS_URL, "supports", NEWS_TEXT),
             ),
-            "factcheck.judge": judge("verified", 0.95, evidence_urls=[PL_URL]),
+            "factcheck.judge": judge("verified", 0.95, cites=[PL_URL]),
         }
     )
     search = FakeSearch(
@@ -199,7 +202,7 @@ async def _points_verdict(judge_urls: list[str]) -> SetVerdict:
                 src(PL_URL, "supports", "Liverpool: played 38, won 32, points 99.", primary=True),
                 src(NEWS_URL, "supports", NEWS_TEXT),
             ),
-            "factcheck.judge": judge("verified", 0.95, evidence_urls=judge_urls),
+            "factcheck.judge": judge("verified", 0.95, cites=judge_urls),
         }
     )
     search = FakeSearch(
@@ -621,7 +624,7 @@ async def test_fetch_failure_falls_back_to_snippet_which_cannot_be_primary():
     result = await FactCheckAgent().run(ctx)
     verdict = verdicts(result)["c_points"]
     assert verdict.verdict is Verdict.UNSUPPORTED
-    assert verdict.evidence[0].excerpt == "points 99"  # verbatim from the snippet
+    assert verdict.evidence[0].excerpt == "Liverpool: points 99."  # the snippet sentence
     assert not verdict.evidence[0].is_primary
 
 

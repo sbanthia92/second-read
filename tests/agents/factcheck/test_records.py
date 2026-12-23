@@ -172,7 +172,7 @@ async def test_real_cve_that_matches_is_verified_from_nvd_without_a_search():
             "factcheck.assess": assess(
                 src(XZ_PAGE, "supports", "CVSS 3.1 base score: 10.0 (CRITICAL)")
             ),
-            "factcheck.judge": judge("verified", evidence_urls=[XZ_PAGE]),
+            "factcheck.judge": judge("verified", cites=[XZ_PAGE]),
         }
     )
     search = FakeSearch()
@@ -198,7 +198,7 @@ async def test_real_cve_with_the_wrong_score_is_flagged_citing_nvd():
                 src(XZ_PAGE, "contradicts", "CVSS 3.1 base score: 10.0 (CRITICAL)")
             ),
             "factcheck.judge": judge(
-                "wrong", evidence_urls=[XZ_PAGE], correction="NVD scores it 10.0 (CRITICAL)."
+                "wrong", cites=[XZ_PAGE], correction="NVD scores it 10.0 (CRITICAL)."
             ),
         }
     )
@@ -251,7 +251,7 @@ async def test_nvd_timeout_falls_back_to_search():
             "factcheck.queries": {"queries": [f"{XZ} CVSS score"]},
             "factcheck.retry": {"queries": []},
             "factcheck.assess": assess(src(NEWS_URL, "supports", news)),
-            "factcheck.judge": judge("verified", evidence_urls=[NEWS_URL]),
+            "factcheck.judge": judge("verified", cites=[NEWS_URL]),
         }
     )
     search = FakeSearch({"cvss": [SearchResult(url=NEWS_URL, title="News", snippet="", rank=1)]})
@@ -274,7 +274,7 @@ async def test_obsolete_rfc_cited_as_current_is_flagged_citing_the_rfc_editor():
             "factcheck.assess": assess(
                 src(RFC_PAGE, "contradicts", "Obsoleted by: RFC 7230, RFC 7231.")
             ),
-            "factcheck.judge": judge("wrong", evidence_urls=[RFC_PAGE]),
+            "factcheck.judge": judge("wrong", cites=[RFC_PAGE]),
         }
     )
     search = FakeSearch()

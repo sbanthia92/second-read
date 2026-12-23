@@ -39,6 +39,7 @@ from secondread.agents.factcheck.schemas import (
 )
 from secondread.agents.factcheck.sources import (
     Source,
+    checked_shows,
     contested_numbers,
     correction_backed,
     find_in_page,
@@ -47,12 +48,14 @@ from secondread.agents.factcheck.sources import (
     is_reputable,
     located_quote,
     looks_like_injection,
+    needs_a_source,
     primary_hint,
     relevant,
     reputably_contradicted,
     reputably_supported,
     settles,
     shared_terms,
+    with_context,
 )
 from secondread.contracts import (
     MAX_RESEARCH_ITERATIONS,
@@ -121,7 +124,7 @@ RECORD_QUERY = "official record"
 _OUT_QUERIES = 300
 _OUT_RETRY = 200
 _OUT_ASSESS = 1_000
-_OUT_JUDGE = 900
+_OUT_JUDGE = 1_200
 _OUT_SUPPORT_PER_SOURCE = 60
 MAX_OPEN_PARTS = 8
 
@@ -238,9 +241,12 @@ class ClaimResearch:
         tag: str,
         max_output: int,
         tier: ModelTier = ModelTier.MID,
+        *,
+        reserved: bool = False,
     ) -> _T:
+        """One metered call. ``reserved`` skips the claim's own allowance (never the job's)."""
         estimate = estimate_tokens(messages, max_output)
-        if self.tokens_used + estimate > self.max_tokens:
+        if not reserved and self.tokens_used + estimate > self.max_tokens:
             raise BudgetExceeded("claim token budget exhausted")
         self.ctx.meter.require_tokens(estimate)
         response = await self.ctx.llm.complete(
@@ -825,6 +831,10 @@ class ClaimResearch:
                     Judgment,
                     prompts.TAG_JUDGE,
                     _OUT_JUDGE,
+                    # Research may have spent the claim's allowance. The verdict
+                    # still needs its judge: skipping it gave verdicts with no
+                    # part-by-part check and every source cited.
+                    reserved=True,
                 )
             except BudgetExceeded:
                 judgment = None
@@ -888,17 +898,19 @@ class ClaimResearch:
         if missing and proposed == "wrong":
             explanation = f"{missing} {explanation}".strip()
 
-        def evidence_of(items: list[Source]) -> list[Evidence]:
+        shows = {c.url: c.shows for c in judgment.citations if c.shows.strip()} if judgment else {}
+
+        def evidence_of(items: list[Source], *, needed: bool = True) -> list[Evidence]:
             # Cite only what the judge relied on: it read each excerpt, so a
             # source whose excerpt does not back the verdict is dropped. The
             # verdict rules above still see every source, so this never loosens
-            # them. If the judge named nothing we showed it, keep everything.
-            items_evidence = [s.evidence for s in items if s.evidence is not None]
-            if judgment is None:
-                return items_evidence
-            relied_on = set(judgment.evidence_urls)
-            cited = [e for e in items_evidence if e.url in relied_on]
-            return cited or items_evidence
+            # them. ``needed``: the verdict rests on these sources, so if the
+            # judge named none of them, all are kept rather than citing nothing.
+            found = [s for s in items if s.evidence is not None]
+            cited = [s for s in found if s.url in shows]
+            if not cited and (judgment is None or needed):
+                cited = found
+            return [self._cite(s, shows.get(s.url, "")) for s in cited]
 
         if proposed == "verified" and sup_settled:
             self._step(ResearchAction.STOP, "verified", reason, [s.url for s in supporting])
@@ -955,6 +967,7 @@ class ClaimResearch:
         # written (a finding the author should act on), or we simply could not
         # confirm it (a lower-severity note: absence of evidence is not error).
         could_not_confirm = stale
+        unsourced = False
         if stale:
             note = explanation
         elif proposed == "wrong":
@@ -978,14 +991,22 @@ class ClaimResearch:
         else:
             could_not_confirm = True
             note = "No relevant source was found within the research budget."
+            # Only when pages were really read: a failed search says nothing.
+            unsourced = any(s.passages for s in sources) and needs_a_source(
+                self.claim.checkable_text, self.context
+            )
         if missing and proposed != "wrong":
             # The registry has no record of an ID the claim names: something for
             # the author to fix, not a could-not-verify note.
-            could_not_confirm = False
+            could_not_confirm = unsourced = False
             note = f"{missing} {note}"
         confidence = min(confidence, 0.5)
         self._step(ResearchAction.STOP, "unsupported", f"{reason} {note}")
-        evidence = evidence_of(supporting) + evidence_of(contradicting)
+        # Only the side the judge leaned to is kept when it named no source there;
+        # sources it turned down on the other side must not come back as citations.
+        leaning = judgment.verdict if judgment is not None else ""
+        evidence = evidence_of(supporting, needed=leaning == "verified")
+        evidence += evidence_of(contradicting, needed=leaning == "wrong")
         evidence.sort(key=lambda e: not e.is_primary)
         return self._finish(
             Verdict.UNSUPPORTED,
@@ -994,7 +1015,20 @@ class ClaimResearch:
             note.strip(),
             None,
             could_not_confirm=could_not_confirm,
+            unsourced=unsourced,
         )
+
+    def _cite(self, source: Source, shows: str) -> Evidence:
+        """The source's evidence as the report cites it: readable, and labelled."""
+        assert source.evidence is not None
+        evidence = source.evidence.model_copy(
+            update={
+                "excerpt": with_context(
+                    source.evidence.excerpt, source.text, self.claim.checkable_text
+                )
+            }
+        )
+        return evidence.model_copy(update={"shows": checked_shows(shows, evidence)})
 
     def fail(self, exc: BaseException) -> ClaimOutcome:
         """Degrade after a provider failure: keep the trail, mark the claim unchecked."""
@@ -1017,6 +1051,7 @@ class ClaimResearch:
         correction: str | None,
         *,
         could_not_confirm: bool = False,
+        unsourced: bool = False,
     ) -> ClaimOutcome:
         note = _clip(note)
         self.outcome.updates.append(
@@ -1037,6 +1072,24 @@ class ClaimResearch:
                     message=_clip(f"Retrieved evidence contradicts this claim. {note}"),
                     evidence=evidence,
                     suggestion=_clip(correction) if correction else NO_CORRECTION,
+                    claim_ids=[self.claim.id],
+                )
+            )
+        elif verdict is Verdict.UNSUPPORTED and unsourced:
+            # A share, ratio or multiple that no source states and the draft
+            # does not source: the author has to fix it even though nothing
+            # contradicts it. Still "could not confirm", so it is never cached.
+            self.outcome.findings.append(
+                Finding(
+                    agent=AgentName.FACTCHECK,
+                    severity=Severity.UNSUPPORTED,
+                    span=self.claim.span,
+                    message=(
+                        "This statistic has no source: the search found none that states it, "
+                        "and the draft does not link to one."
+                    ),
+                    evidence=evidence,
+                    suggestion="Add the source for this figure, or cut or soften it.",
                     claim_ids=[self.claim.id],
                 )
             )

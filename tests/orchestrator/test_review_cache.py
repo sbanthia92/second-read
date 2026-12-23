@@ -48,7 +48,7 @@ def _llm() -> FakeLLM:
             "verdict": "verified",
             "confidence": 0.95,
             "explanation": "ok",
-            "evidence_urls": [PL_URL],
+            "citations": [{"url": PL_URL, "shows": "99 points"}],
         },
     }
     return FakeLLM(scripted)

@@ -60,13 +60,21 @@ class Angle(StrEnum):
     FAILURE_MODE = "failure_mode"
 
 
+class CitedEvidence(BaseModel):
+    """One gathered excerpt a rebuttal cites, and the point it backs."""
+
+    id: str
+    """Evidence label from the prompt, e.g. ``"E1"``."""
+    shows: str = ""
+    """What the excerpt itself states, in a few words. Empty: it is not cited."""
+
+
 class RebuttalDraft(BaseModel):
     """One rebuttal as proposed by the model, before repair and validation."""
 
     target_claim_ids: list[str] = Field(default_factory=list)
     argument: str
-    evidence_ids: list[str] = Field(default_factory=list)
-    """Evidence labels from the prompt, e.g. ``["E1", "E3"]``."""
+    evidence: list[CitedEvidence] = Field(default_factory=list)
     strength: int = 3
     target: RebuttalTarget = RebuttalTarget.INTERPRETATION
     angle: Angle = Angle.COUNTER_EVIDENCE

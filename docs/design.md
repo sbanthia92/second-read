@@ -128,6 +128,25 @@ Sonnet version kept 13/14 but did not raise citation support (0.72 vs 0.77,
 overlapping intervals). Trade-off: about $0.05 per document for no measured
 gain, so it stays off.
 
+**Each source says what it shows.** A claim often has several parts and one
+excerpt rarely states them all, so a list of sources under a finding looked
+unsupportive even when it was sound. The judge and the devil's advocate name the
+one point each excerpt states; a source with no such point is not cited, and
+code blanks a label holding a number the source does not. Trade-off: the label
+is the model's wording, and citation support is now judged against it, so older
+scores do not compare.
+
+**The final judge is outside the claim's token allowance.** Research that spent
+the allowance used to skip the judge, so 6 claims in one smoke run got verdicts
+with no part-by-part check. The job's budget still applies. Trade-off: one more
+call on those claims.
+
+**A statistic with no source is a must-fix.** A share, ratio or multiple that
+nothing found states, in a passage that links to nothing, is "unsupported"
+rather than "could not verify". The author's own measurements are left out.
+Trade-off: a true but obscure figure can be flagged, which is why the message
+asks for a source and does not call it wrong.
+
 ### Orchestration
 
 **A shared claim ledger instead of agents passing text.** Findings tie to claim

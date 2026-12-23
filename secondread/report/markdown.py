@@ -37,6 +37,8 @@ def _source_line(source: SourceView) -> str:
         head = f"{md(source.title)} (link removed: unsafe URL {md(source.url)})"
     if source.is_primary:
         head += " (primary source)"
+    if source.shows:
+        head += f", shows: {md(source.shows)}"
     if source.excerpt:
         head += f": “{md(source.excerpt)}”"
     return f"- {head}"

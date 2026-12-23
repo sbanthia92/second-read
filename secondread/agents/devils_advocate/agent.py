@@ -61,6 +61,7 @@ from secondread.agents.devils_advocate.text import (
     normalize,
     urls_in,
 )
+from secondread.agents.factcheck.sources import checked_shows, with_context
 from secondread.contracts import (
     MAX_RESEARCH_ITERATIONS,
     AddRebuttal,
@@ -424,7 +425,7 @@ class DevilsAdvocateAgent:
                 Assessment,
                 max_tokens=1_200,
             )
-            found = self._verified_evidence(assessment, sources, evidence)
+            found = self._verified_evidence(assessment, sources, evidence, claim)
             for item in found:
                 evidence.append(item)
                 s.gathered.append(_Gathered(f"E{len(s.gathered) + 1}", item, claim.id))
@@ -506,7 +507,7 @@ class DevilsAdvocateAgent:
 
     @staticmethod
     def _verified_evidence(
-        assessment: Assessment, sources: list[_Source], existing: list[Evidence]
+        assessment: Assessment, sources: list[_Source], existing: list[Evidence], claim: Claim
     ) -> list[Evidence]:
         by_label = {x.view.label: x for x in sources}
         have = {(e.url, normalize(e.excerpt)) for e in existing}
@@ -518,6 +519,7 @@ class DevilsAdvocateAgent:
             excerpt = locate_excerpt(item.excerpt, source.full_text)
             if excerpt is None:
                 continue  # not in the source: invented or misquoted
+            excerpt = with_context(excerpt, source.full_text, claim.checkable_text)
             key = (source.view.url, normalize(excerpt))
             if key in have:
                 continue
@@ -555,7 +557,7 @@ class DevilsAdvocateAgent:
                 ctx.profile, ctx.document.text, targets, context_lines, views, ctx.focus
             ),
             RebuttalSet,
-            max_tokens=3_000,
+            max_tokens=3_500,
         )
         built = [r for r in (self._build(ctx, d, s.gathered) for d in reply.rebuttals) if r]
         built.sort(key=lambda pair: -pair[0].strength)
@@ -569,10 +571,14 @@ class DevilsAdvocateAgent:
             return None
         by_label = {g.label: g for g in gathered}
         cited: list[_Gathered] = []
-        for raw in draft.evidence_ids:
-            g = by_label.get(_clean_label(raw))
-            if g is not None and g not in cited:
-                cited.append(g)
+        evidence: list[Evidence] = []
+        for item in draft.evidence:
+            g = by_label.get(_clean_label(item.id))
+            if g is None or g in cited or not item.shows.strip():
+                continue
+            cited.append(g)
+            shows = checked_shows(item.shows, g.evidence)
+            evidence.append(g.evidence.model_copy(update={"shows": shows}))
         target_ids = self.repair_targets(ctx, draft.target_claim_ids)
         if not target_ids:
             target_ids = list(dict.fromkeys(g.claim_id for g in cited))
@@ -582,7 +588,7 @@ class DevilsAdvocateAgent:
             id=new_id("reb"),
             target_claim_ids=target_ids,
             argument=argument,
-            evidence=[g.evidence for g in cited],
+            evidence=evidence,
             strength=max(1, min(5, draft.strength)),
             target=draft.target,
         )
@@ -646,7 +652,8 @@ class DevilsAdvocateAgent:
         own: list[EvidenceView] = []
         for rebuttal in entry.rebuttals:
             for ev in rebuttal.evidence:
-                if all(ev != v.evidence for v in own):
+                # The same excerpt can back two rebuttals under different labels.
+                if all((ev.url, ev.excerpt) != (v.evidence.url, v.evidence.excerpt) for v in own):
                     own.append(EvidenceView(f"E{len(own) + 1}", ev))
         opposing = [EvidenceView(f"O{i + 1}", ev) for i, ev in enumerate(opposing_evidence)]
         verdict = entry.verdict.value + (f" ({entry.verdict_note})" if entry.verdict_note else "")
