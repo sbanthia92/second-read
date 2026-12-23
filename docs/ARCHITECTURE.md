@@ -23,6 +23,7 @@ kept; by default, extracted claims and a 24-hour cache of searches, pages and
 verdicts stay on the user's machine (see the README's Privacy section).
 Document text goes to Anthropic; claim-derived search queries, and up to eight
 sentences for the originality check, go to Tavily, all under the user's keys.
+CVE IDs and RFC numbers are looked up at NVD and the RFC Editor, with no key.
 
 Non-goals: writing or rewriting for the user, granular public tools,
 paying for inference, guaranteed plagiarism detection, and auto-publishing.
