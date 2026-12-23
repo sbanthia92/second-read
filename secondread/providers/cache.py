@@ -65,7 +65,7 @@ __all__ = [
     "peek_search",
 ]
 
-CACHE_VERSION = "1"
+CACHE_VERSION = "2"
 """Bump when the stored shape changes, so older entries are ignored."""
 DEFAULT_SEARCH_HOURS = 24.0
 """How long search results and fetched pages are reused."""

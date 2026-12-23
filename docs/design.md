@@ -104,6 +104,14 @@ headings and "at a named place" sentences, at most six per document. Why: a
 Trade-off: a right correction no excerpt states verbatim is lost, and
 time-sensitivity is the model's call.
 
+**A wrapped line does not end a sentence.** Hard-wrapped drafts and HTML source
+break lines mid-sentence, which cut claims and cited excerpts in half ("...are
+looked up at NVD and the") and made true claims look unconfirmed. In a draft, a
+line of 40 characters or more inside a paragraph is read as wrapped; in a page,
+only block elements, `<br>` and `<pre>` break lines. Trade-off: two deliberate
+long lines with no full stop are read as one, and plain-text pages and `<pre>`
+blocks are still split at every line.
+
 **Part-by-part verification.** Confirming one detail says nothing about the
 rest of the sentence, so every material part must be verified. Trade-off: extra
 judge output and more unverified claims.

@@ -28,7 +28,7 @@ from secondread.contracts import Agent, AgentResult, ReviewContext, Usage
 
 log = logging.getLogger(__name__)
 
-CACHE_VERSION = "1"
+CACHE_VERSION = "2"
 """Bump when extraction changes, so older entries are not reused."""
 
 REUSED_NOTE = "claims reused from an earlier review of the same text"
