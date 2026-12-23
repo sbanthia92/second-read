@@ -63,15 +63,16 @@ about two minutes.
 It checks the title, the description, and the paragraphs, list items and table
 rows the pull request changes in documentation files (Markdown, MDX,
 reStructuredText, AsciiDoc and plain text). It skips code, including code blocks
-in docs. You get the wrong facts, the claims it could not verify, and every
+in docs. You get the wrong facts, the claims it could not verify, and each
 claim with its sources. It is not a code review, and it posts nothing on the
 pull request.
 
 - **Good at:** versions, dates, figures, and what named products and standards
   do. CVE IDs and RFC numbers are checked against the official NVD and RFC
   Editor records.
-- **Cannot check:** claims about the pull request's own code ("this makes
-  startup faster"), because the web cannot confirm them.
+- **Cannot check:** claims about the project itself ("this makes startup
+  faster"), because the web cannot confirm them. It leaves them out and says how
+  many. If a pull request states nothing else, it asks before spending money.
 - **Private repositories** need the [GitHub CLI](https://cli.github.com),
   signed in with `gh auth login`. Public ones work without it.
 - **Large pull requests:** one check covers about 4,000 words. Above that, it

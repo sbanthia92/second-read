@@ -58,6 +58,11 @@ _LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _TABLE_RULE = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_SECTION_NUMBER = re.compile(r"^(#{1,6}\s+)\d{1,2}(?:\.\d{1,2})*[.)]\s+")
+_RULE = re.compile(r"^\s*([-=~^*_+#.])\1{2,}\s*$")
+_QUOTE_MARK = re.compile(r"^\s*(?:>\s?)+")
+MIN_WRAPPED_CHARS = 40
+"""A shorter line was ended on purpose ("Owner: Ana"), not wrapped."""
 
 Fetch = Callable[[str, str], str]
 """``fetch(path, accept)`` returns the body of a GitHub API GET."""
@@ -233,6 +238,35 @@ def _is_row(line: str) -> bool:
     return line.lstrip().startswith("|")
 
 
+def unwrap(text: str) -> str:
+    """Join hard-wrapped lines, so every sentence is on one line.
+
+    The review reads a line break as the end of a sentence, so a wrapped one
+    would be checked as two halves. Headings, list items, table rows, rules and
+    deliberate breaks stay on their own lines. Section numbers are dropped from
+    headings ("9. Model tiers"), because a number there reads as a fact.
+    """
+    out: list[str] = []
+    can_join = False
+    for raw in text.split("\n"):
+        line = _SECTION_NUMBER.sub(r"\1", raw)
+        alone = (
+            not line.strip()
+            or _is_row(line)
+            or _HEADING.match(line) is not None
+            or _RULE.match(line) is not None
+        )
+        quoted = _QUOTE_MARK.match(line) is not None
+        joins = can_join and not alone and not _LIST_ITEM.match(line)
+        if joins and quoted == (_QUOTE_MARK.match(out[-1]) is not None):
+            out[-1] = f"{out[-1].rstrip()} {_QUOTE_MARK.sub('', line).strip()}"
+        else:
+            out.append(line)
+        hard_break = line.endswith(("  ", "\\"))
+        can_join = not alone and not hard_break and len(line.strip()) >= MIN_WRAPPED_CHARS
+    return "\n".join(out)
+
+
 def changed_blocks(text: str, added: set[int]) -> str:
     """The paragraphs, list items and table rows of ``text`` that hold an added line.
 
@@ -301,8 +335,8 @@ def changed_blocks(text: str, added: set[int]) -> str:
 def clean_description(body: str) -> str:
     """The description without template comments, images and code blocks."""
     text = _IMAGE.sub("", _COMMENT.sub("", body.replace("\r\n", "\n")))
-    text = "\n".join(line.rstrip() for line in without_code_blocks(text.split("\n")))
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = "\n".join(without_code_blocks(text.split("\n")))
+    return re.sub(r"\n(?:[ \t]*\n){2,}", "\n\n", text).strip()
 
 
 def _one_line(text: str) -> str:
@@ -314,7 +348,7 @@ def collect(ref: PrRef, pr: dict[str, Any], fetch: Fetch) -> PrText:
     result = PrText(title=_one_line(pr.get("title") or f"Pull request {ref.number}"))
     description = clean_description(pr.get("body") or "")
     if description:
-        result.sections.append(Section("Pull request description", description))
+        result.sections.append(Section("Pull request description", unwrap(description)))
     head = pr["head"]["sha"]
     for item in list_files(ref, fetch):
         path: str = item["filename"]
@@ -333,7 +367,7 @@ def collect(ref: PrRef, pr: dict[str, Any], fetch: Fetch) -> PrText:
             continue
         blocks = changed_blocks(text.replace("\r\n", "\n"), added_lines(patch))
         if blocks:
-            result.sections.append(Section(name, blocks))
+            result.sections.append(Section(name, unwrap(blocks)))
     return result
 
 

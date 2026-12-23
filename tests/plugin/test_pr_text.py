@@ -12,6 +12,8 @@ from typing import Any
 
 import pytest
 
+from secondread.agents.extractor.scan import venue_spans
+
 SCRIPT = (
     Path(__file__).resolve().parents[2]
     / "plugin"
@@ -167,6 +169,32 @@ def test_reads_every_page_of_files_and_quotes_paths() -> None:
     files = [_file(f"src/{i}.py") for i in range(100)] + [_file("docs/a b#1.md")]
     text = pr_text.collect(REF, _pr(), _fetch(files, {"docs/a%20b%231.md": README}))
     assert [s.name for s in text.sections] == ["Pull request description", "docs/a b#1.md"]
+
+
+def test_unwraps_sentences_but_keeps_deliberate_lines() -> None:
+    kept = [
+        "- second item that is long enough to look like a wrapped line",
+        "- third",
+        "",
+        "Owner: Ana",
+        "Date: 2024",
+        "",
+        "a long line that ends with a deliberate markdown break  ",
+        "next",
+        "",
+        "| a long table row that must stay on a line of its own | x |",
+        "| b | y |",
+    ]
+    assert pr_text.unwrap("\n".join(kept)).split("\n") == kept
+    assert pr_text.unwrap("### 9. Three model tiers") == "### Three model tiers"
+    quote = "> a quoted line that is long enough to have been wrapped"
+    assert pr_text.unwrap(f"{quote}\n> and its end") == f"{quote} and its end"
+
+
+def test_wrapped_sentences_reach_the_review_whole() -> None:
+    sentence = "CVE IDs and RFC numbers named in claims are looked up at NVD and the\nRFC Editor."
+    text = pr_text.collect(REF, _pr(sentence), _fetch([], {})).render()
+    assert [text[s.start : s.end] for s in venue_spans(text)] == [sentence.replace("\n", " ")]
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, pr: dict[str, Any], fetch: Any, *args: str) -> int:
