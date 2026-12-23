@@ -6,8 +6,13 @@ report: facts checked against the web with the page that backs each verdict,
 the strongest counter-case to your argument, copy edits that keep your voice,
 and sentences that closely match text found online.
 
-This plugin bundles the Second Read MCP server and a `/second-read:review-draft`
-command. It works in Claude Code only.
+This plugin bundles the Second Read MCP server and two commands:
+
+- `/second-read:review-draft` reviews a draft.
+- `/second-read:fact-check-pr` checks the facts in a pull request's description
+  and changed docs, not the code.
+
+It works in Claude Code only.
 
 ## Install
 
@@ -48,6 +53,30 @@ later, run `/plugin`, pick Second Read and open its configuration.
 You can also just ask: "Fact-check my draft in drafts/post.md". A review takes
 about two minutes.
 
+### Fact-check a pull request
+
+```text
+/second-read:fact-check-pr https://github.com/owner/repo/pull/123
+/second-read:fact-check-pr owner/repo#123 focus: check the version numbers
+```
+
+It checks the title, the description, and the paragraphs, list items and table
+rows the pull request changes in documentation files (Markdown, MDX,
+reStructuredText, AsciiDoc and plain text). It skips code, including code blocks
+in docs. You get the wrong facts, the claims it could not verify, and every
+claim with its sources. It is not a code review, and it posts nothing on the
+pull request.
+
+- **Good at:** versions, dates, figures, and what named products and standards
+  do. CVE IDs and RFC numbers are checked against the official NVD and RFC
+  Editor records.
+- **Cannot check:** claims about the pull request's own code ("this makes
+  startup faster"), because the web cannot confirm them.
+- **Private repositories** need the [GitHub CLI](https://cli.github.com),
+  signed in with `gh auth login`. Public ones work without it.
+- **Large pull requests:** one check covers about 4,000 words. Above that, it
+  asks which files to check.
+
 ## What leaves your machine
 
 The server runs on your machine. The project's author runs no server and
@@ -56,6 +85,8 @@ queries built from its claims, and up to eight exact sentences for the
 originality check, go to Tavily (or Anthropic's web search) under your key.
 CVE IDs and RFC numbers named in its claims are looked up at NVD and the RFC
 Editor. Pages named in search results are fetched directly from your machine.
+`/second-read:fact-check-pr` reads the pull request from GitHub and then sends
+its text the same way as any document, private repositories included.
 See the [Privacy section](https://github.com/sbanthia92/second-read#privacy)
 for the full list.
 
@@ -64,4 +95,5 @@ for the full list.
 A review of a 500-700-word draft costs about $0.55 in Anthropic model tokens at
 list prices, plus about 30 searches billed on your Tavily plan (or per search
 on your Anthropic account without Tavily). Each report's footer shows that
-review's model cost.
+review's model cost. A pull request check runs the same review, so it costs
+about the same for the same amount of text.

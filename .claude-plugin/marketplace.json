@@ -9,7 +9,7 @@
     {
       "name": "second-read",
       "source": "./plugin",
-      "description": "Fact-check and review a draft with cited sources, a counter-case, copy edits and originality notes."
+      "description": "Fact-check and review a draft with cited sources, a counter-case, copy edits and originality notes. Also fact-checks a pull request's description and docs."
     }
   ]
 }

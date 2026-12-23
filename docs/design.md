@@ -122,6 +122,14 @@ Only those two hosts are queried, with no key; ISO and IEEE are left out
 when the record does not settle it, and a very large NVD record falls back to
 search.
 
+**Pull request checks are a plugin command, not a server feature.**
+`/second-read:fact-check-pr` runs a script that picks the text (description,
+plus whole changed paragraphs, list items and table rows in docs), then calls
+`review_document` as is. The server needs no GitHub access or token, and code,
+not the model, decides what is checked. Trade-off: it works only in Claude Code,
+and the review still pays for the counter-case and copy edits that the command
+does not show.
+
 **Excerpt support check, off by default.** `SECONDREAD_CITATION_CHECK=on` adds
 one call per claim asking whether each excerpt states or contradicts the fact.
 A strict Haiku version dropped wrong facts caught from 13/14 to 10/14; a relaxed

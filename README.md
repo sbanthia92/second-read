@@ -26,7 +26,8 @@ sources. You give it an article, a blog post or a design doc. It returns one
 report:
 
 - **Facts checked against the web.** Each claim is looked up, and every
-  "this is wrong" comes with the page that says so.
+  "this is wrong" comes with the page that says so. CVE IDs and RFC numbers are
+  checked against the official NVD and RFC Editor records.
 - **The strongest counter-case.** A devil's advocate builds the best argument
   against your piece from sources it retrieves.
 - **Copy edits.** Grammar and clarity fixes that keep your voice.
@@ -96,7 +97,11 @@ The easiest route. You need [uv](https://docs.astral.sh/uv/). In Claude Code:
 Claude Code asks for your Anthropic key and, optionally, your Tavily key, and
 keeps both in your system's secure credential store. Then run
 `/second-read:review-draft` with pasted text, a file path or a public URL, or
-just ask Claude to fact-check your draft. See [`plugin/README.md`](plugin/README.md).
+just ask Claude to fact-check your draft.
+
+To check the facts in a pull request's description and changed docs (not its
+code), run `/second-read:fact-check-pr` with the PR link. See
+[`plugin/README.md`](plugin/README.md).
 
 ## Install: Claude Code (manual)
 
@@ -250,6 +255,8 @@ receives no data.
     Tavily key, to Anthropic's web search), under your key and their terms.
   - CVE IDs and RFC numbers named in your claims are looked up at NVD and the
     RFC Editor.
+  - The plugin's `/second-read:fact-check-pr` reads the pull request from
+    GitHub, through your `gh` sign-in if you have one. It posts nothing there.
   - Web pages named in search results are fetched directly from your machine.
     The fetcher refuses private and local network addresses.
 - **Storage and retention.** By default the claims extracted from each

@@ -15,7 +15,9 @@ function, `secondread.pipeline.run_review`:
 
 - an MCP server over stdio with one tool, `review_document`
   (`secondread/mcp_local/`), for Claude Code (also packaged as the plugin in
-  `plugin/`), Claude Desktop and other local MCP clients;
+  `plugin/`), Claude Desktop and other local MCP clients. The plugin's
+  `fact-check-pr` command collects a pull request's description and changed docs
+  with a small script, then calls the same tool;
 - a command line, `secondread review` (`secondread/cli/`).
 
 Nothing is hosted and no data goes to the project's author. The report is not

@@ -129,6 +129,11 @@ can use Second Read.
 
 ## Shipped
 
+- Pull request fact-check: the plugin's `/second-read:fact-check-pr` checks the
+  facts in a PR's description and changed docs, not its code. No new key and no
+  setup in the repository. A GitHub Action that runs it on every PR is left out
+  for now, because each repository would have to set it up; build it if people
+  ask.
 - CVE and RFC records (#80): a claim that names a CVE ID or RFC number is checked
   first against NVD's public API or the RFC Editor's record (no new key), which
   counts as the primary source. An unknown ID is flagged; a failed lookup falls

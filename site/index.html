@@ -79,7 +79,7 @@
         <div class="grid features">
           <article class="card reveal">
             <h3>Fact check</h3>
-            <p class="muted">Each claim is looked up on the web, and every "this is wrong" comes with the page that says so.</p>
+            <p class="muted">Each claim is looked up on the web, and every "this is wrong" comes with the page that says so. CVE IDs and RFC numbers are checked against the official records.</p>
             <div class="finding">
               <span class="tag bad">Factual error</span>
               <blockquote>In 2025 Mjällby won the Allsvenskan with 73 points, losing only once in thirty games.</blockquote>
@@ -185,6 +185,7 @@
 <pre><code>/plugin install second-read@second-read</code></pre>
           </div>
           <p class="muted">Your keys are asked once and stored securely. Then run <code>/second-read:review-draft</code>.</p>
+          <p class="muted">To check the facts in a pull request's description and docs (not its code), run <code>/second-read:fact-check-pr</code> with the PR link.</p>
           </div>
           <div class="card">
             <h3>Claude Code: manual</h3>
