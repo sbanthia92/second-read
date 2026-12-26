@@ -135,8 +135,9 @@ can use Second Read.
   unsupported or could not be verified are always checked again. Also fixed: a
   claim about "he" or "it" kept the old name when the subject was renamed in an
   earlier paragraph; and cached verdicts did not record which model gave them, so a review with
-  another model reused them. Saving not yet measured
-  (`scripts/check_review_cache.py`).
+  another model reused them. Measured on one
+  draft: $0.64 for the first review, $0.31 again unchanged, $0.37 with one
+  paragraph edited (`scripts/check_review_cache.py`).
 - Pull request fact-check: the plugin's `/second-read:fact-check-pr` checks the
   facts in a PR's description and changed docs, not its code. No new key and no
   setup in the repository. A GitHub Action that runs it on every PR is left out

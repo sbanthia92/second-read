@@ -450,7 +450,7 @@ an issue if it fails.
 ```sh
 uv run pytest -m acceptance tests/acceptance -rs
 # another version, or a local wheel
-SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.14 uv run pytest -m acceptance tests/acceptance -rs
+SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.15 uv run pytest -m acceptance tests/acceptance -rs
 ```
 
 A run is three reviews, about $1 in model calls plus about 40 Tavily
