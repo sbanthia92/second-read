@@ -257,8 +257,9 @@ it, and evals turn it off. Why: repeated work costs money, and a new search can
 surface different evidence, most of the variance left once claims are reused.
 Measured when only verdicts, searches and pages were reused (PR #60, December 9,
 2026): a second review of the same draft cost $0.40 against $0.72 (about 45%
-less), with fact-check tokens 205K to 89K and searches 22 to 6. The wider reuse
-is not yet measured.
+less), with fact-check tokens 205K to 89K and searches 22 to 6. With the wider reuse (PR #92, December 26, 2026; one draft,
+one run): $0.64 for the first review, $0.31 again unchanged (52% less) and
+$0.37 after editing one paragraph (42% less), with 39, 8 and 8 searches.
 
 **Only settled claims are reused.** An unchanged verified or wrong claim keeps
 its verdict; an unsupported or could-not-verify claim is checked again on every
