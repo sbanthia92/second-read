@@ -129,11 +129,12 @@ can use Second Read.
 
 ## Shipped
 
-- Re-check only what changed: a re-review within a day also reuses "could not
-  verify" verdicts, verified claims whose paragraph changed elsewhere, the
-  counter-evidence for unchanged claims, and copy edits for unchanged passages.
-  Also fixed: cached verdicts did not record which model gave them, so a review
-  with another model reused them. Saving not yet measured
+- Re-check only what changed: within a day, a re-review reuses the verdicts of
+  verified claims whose own sentence did not change, the counter-evidence for
+  unchanged claims, and copy edits for unchanged passages. Claims that were
+  wrong, unsupported or could not be verified are always checked again. Also
+  fixed: cached verdicts did not record which model gave them, so a review with
+  another model reused them. Saving not yet measured
   (`scripts/check_review_cache.py`).
 - Pull request fact-check: the plugin's `/second-read:fact-check-pr` checks the
   facts in a PR's description and changed docs, not its code. No new key and no

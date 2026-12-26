@@ -260,14 +260,13 @@ Measured when only verdicts, searches and pages were reused (PR #60, December 9,
 less), with fact-check tokens 205K to 89K and searches 22 to 6. The wider reuse
 is not yet measured.
 
-**What counts as changed depends on the verdict.** A verified claim is tied to
-its own sentence, plus the earlier ones it leans on; a flagged claim is tied to
-its whole paragraph, because the author often fixes a problem beside the claim
-(a source, a qualifier). "Could not verify" is reused too, unless the research
-was cut short or most of its pages could not be read: before, those claims were
-researched again on every pass even when nothing had changed. Trade-offs: a
+**Only verified claims are reused.** An unchanged verified claim keeps its
+verdict; a wrong, unsupported or could-not-verify claim is checked again on
+every review, so a report never repeats an old problem without a fresh look.
+"Changed" means the claim's own sentence, or an earlier one in the paragraph
+that it leans on. Trade-offs: a draft with many open claims saves less, and a
 later sentence that changes what a verified claim means does not trigger a new
-check, and a source published within the day is missed until the entry expires.
+check.
 
 **Copy edits are kept per passage.** Only changed paragraphs, headings and list
 items go to the model for editing, with the whole draft as context. A first

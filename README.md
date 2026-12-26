@@ -281,10 +281,9 @@ receives no data.
   only for what you changed:
   - A **verified** claim keeps its verdict until you edit its sentence, or an
     earlier sentence it depends on ("They won it").
-  - A **wrong, unsupported or could-not-verify** claim keeps its verdict until
-    you edit anything in its paragraph, so adding a source next to it checks it
-    again. If the last review ran out of budget or could not read the pages,
-    the claim is checked again anyway.
+  - **Every other claim** (wrong, unsupported or could not verify) is checked
+    again on every review, even if you changed nothing. A search or page
+    already seen in the last 24 hours is not requested again.
   - The **counter-case** keeps the evidence found for each unchanged claim and
     is rewritten from it.
   - **Copy edits** are kept for every paragraph, heading and list item you did

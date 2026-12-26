@@ -4,15 +4,13 @@ Reviews the smoke draft twice with a fresh review cache and claim store (both
 in a temporary folder, as a user's re-review would use them) and checks that
 the second review reuses the first one's fact-check work:
 
-- every claim whose first verdict was stored (verified, wrong, or unsupported
-  as written) is reused in the second review with the same verdict, and the
-  fact-checker does no research for it;
+- every claim the first review verified is reused in the second review with the
+  same verdict, and the fact-checker does no research for it;
 - verdicts of all claims are listed side by side.
 
 The second review's fact-check provider searches and tokens are reported, not
-gated: they should be about 0, apart from "could not verify" claims whose
-research was cut short or could not read its pages (not stored, so researched
-again) and reaction-round re-checks and debates, which always run.
+gated: they come from claims the first review did not verify (never stored, so
+checked again) and reaction-round re-checks and debates, which always run.
 
 A third review changes one paragraph of the draft (``edited_draft``). It shows
 what an edit costs, split by agent; nothing about it is gated except the total.
@@ -106,7 +104,7 @@ class ClaimLine:
     first: str
     second: str
     status: str
-    """reused, re-checked (could not verify), re-checked (unexpected), or new/missing."""
+    """reused, re-checked (was not verified), re-checked (unexpected), or new/missing."""
 
 
 @dataclass
@@ -279,7 +277,7 @@ def compare(first: Report, second: Report, outcome: Outcome, stored: set[str]) -
         elif b[0] is Verdict.UNCHECKED:
             status = "re-checked (unchecked)"
         else:
-            status = "re-checked (not stored: could not verify)"
+            status = "re-checked (was not verified)"
             outcome.rechecked_unverified += 1
         outcome.claims.append(
             ClaimLine(claim=text, first=first_label, second=second_label, status=status)
@@ -322,8 +320,7 @@ async def check(base: Mapping[str, str]) -> Outcome:
         outcome.reason = (
             f"all {outcome.reused} stored verdicts were reused with the same verdict"
             + (
-                f"; {outcome.rechecked_unverified} could-not-verify claim(s) were re-checked "
-                "as designed"
+                f"; {outcome.rechecked_unverified} unverified claim(s) were re-checked as designed"
                 if outcome.rechecked_unverified
                 else ""
             )
@@ -338,7 +335,7 @@ def markdown(outcome: Outcome) -> str:
         f"**{'PASS' if outcome.passed else 'FAIL'}**: {outcome.reason}.",
         "",
         f"- Stored verdicts reused: {outcome.reused} of {outcome.stored}",
-        f"- Claims re-checked because no verdict was stored (could not verify): "
+        f"- Claims re-checked because the first review did not verify them: "
         f"{outcome.rechecked_unverified}",
         f"- Model cost: **${outcome.total_usd:.3f}** (cap ${MAX_TOTAL_USD:.2f})",
         "",

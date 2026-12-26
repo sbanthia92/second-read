@@ -12,7 +12,7 @@ machine only:
 - ``CachingFetcher`` wraps a ``Fetcher``. Pages are keyed by the requested
   URL. A miss goes to the wrapped fetcher, so the SSRF guard runs on every
   fetch that is not served from the cache. Failed fetches are not stored.
-- ``VerdictCache`` stores one fact-check verdict per key; the fact-checker
+- ``VerdictCache`` stores the verdicts of verified claims; the fact-checker
   builds the key from the claim, its context, the model, the prompt version and
   the profile (see ``secondread.agents.factcheck.agent``).
 - ``ResultCache`` is the general form. The devil's advocate keeps the
@@ -442,7 +442,7 @@ class ResultCache[M: BaseModel]:
 
 
 class VerdictCache(ResultCache[CachedVerdict]):
-    """Fact-check verdicts. One verdict may be stored under several keys."""
+    """Fact-check verdicts of verified claims."""
 
     def __init__(
         self, directory: str | os.PathLike[str], *, ttl_hours: float = DEFAULT_VERDICT_HOURS

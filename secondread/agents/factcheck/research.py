@@ -177,7 +177,7 @@ class ClaimOutcome:
     verdict: Verdict | None = None
     error: str | None = None
     could_not_confirm: bool = False
-    """True for a "could not verify" verdict."""
+    """True for a "could not verify" verdict (never stored in the verdict cache)."""
 
 
 class ClaimResearch:
@@ -219,9 +219,6 @@ class ClaimResearch:
         """The reason of each failed fetch, in order (short, safe messages)."""
         self.queries_tried: list[str] = []
         self.second_attempt_used = False
-        self.cut_short = False
-        """True if a budget or a provider error stopped the research early, so an
-        open verdict may only mean "ran out", not "nothing to find"."""
         self.missing_records: list[RecordRef] = []
         """CVE IDs or RFC numbers the registry says do not exist."""
         self.open_parts: list[str] | None = None
@@ -586,7 +583,6 @@ class ClaimResearch:
             if batch:
                 await self._assess(batch, query)
         except (BudgetExceeded, ProviderError):
-            self.cut_short = True
             return False
         return True
 
@@ -599,10 +595,8 @@ class ClaimResearch:
             if await self._check_records():
                 return await self._conclude("Settled by the official record.")
         except BudgetExceeded as exc:
-            self.cut_short = True
             return await self._conclude(f"Budget ran short ({exc}).")
         if self.max_searches == 0 or self.ctx.meter.searches_left() == 0:
-            self.cut_short = True
             return await self._conclude("No search budget left.")
         budget_ran_short = False
         try:
@@ -645,7 +639,7 @@ class ClaimResearch:
                     pending.popleft()
         except BudgetExceeded as exc:
             reason = f"Budget ran short ({exc})."
-            budget_ran_short = self.cut_short = True
+            budget_ran_short = True
         if not budget_ran_short and self._worth_a_second_attempt() and await self._second_attempt():
             reason = (
                 "Settled by the evidence after a second search."
@@ -844,7 +838,6 @@ class ClaimResearch:
                 )
             except BudgetExceeded:
                 judgment = None
-                self.cut_short = True
             except ProviderError as exc:  # decide from the evidence alone
                 judgment = None
                 self.outcome.error = f"judge failed: {type(exc).__name__}"
@@ -1085,7 +1078,7 @@ class ClaimResearch:
         elif verdict is Verdict.UNSUPPORTED and unsourced:
             # A share, ratio or multiple that no source states and the draft
             # does not source: the author has to fix it even though nothing
-            # contradicts it.
+            # contradicts it. Still "could not confirm", so it is never cached.
             self.outcome.findings.append(
                 Finding(
                     agent=AgentName.FACTCHECK,
