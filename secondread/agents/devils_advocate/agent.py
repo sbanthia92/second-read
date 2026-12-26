@@ -67,6 +67,7 @@ from secondread.agents.devils_advocate.text import (
     normalize,
     urls_in,
 )
+from secondread.agents.extractor.reuse import claim_context
 from secondread.agents.factcheck.sources import checked_shows, with_context
 from secondread.contracts import (
     MAX_RESEARCH_ITERATIONS,
@@ -377,6 +378,7 @@ class DevilsAdvocateAgent:
             "counter",
             claim.text,
             claim.standalone,
+            claim_context(ctx.document.text, claim),
             ctx.profile.value,
             ctx.focus or "",
             model_id(ctx.llm, self.model_tier, (prompts.TAG_PLAN, prompts.TAG_ASSESS)),

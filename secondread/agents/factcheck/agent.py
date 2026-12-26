@@ -14,13 +14,12 @@ failures degrade the affected claims to ``unchecked`` and set
 ``AgentResult.error``, as does a run where most page fetches failed; the job
 never fails because of the fact-checker.
 
-With a ``VerdictCache`` (the review cache, issue #13), a verified claim that
-did not change reuses its verdict and skips research entirely. It counts as
-changed when its own sentence is edited, or a sentence before it in the
-paragraph that it leans on ("They won it"); see ``own_context``. The key also
-covers the model, the prompt version and the profile. Only verified claims are
-stored: every wrong, unsupported or could-not-verify claim is checked again on
-every review.
+With a ``VerdictCache`` (the review cache, issue #13), a verified or wrong claim
+that did not change reuses its verdict and skips research entirely. It counts as
+changed when its own sentence is edited, or anything from the sentence it leans
+on ("He" -> "Messi", in any paragraph) up to it; see ``claim_context``. The key
+also covers the model, the prompt version and the profile. An unsupported or
+could-not-verify claim is never stored, so it is checked again on every review.
 """
 
 from __future__ import annotations
@@ -28,17 +27,15 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
-import re
 from collections import Counter
 from pathlib import Path
 
-from secondread.agents.extractor.reuse import is_contextual, segment
+from secondread.agents.extractor.reuse import claim_context
 from secondread.agents.factcheck import prompts
 from secondread.agents.factcheck.research import (
     ClaimOutcome,
     ClaimResearch,
     estimate_tokens,
-    surrounding_context,
 )
 from secondread.agents.factcheck.schemas import DebateReply, TriageReply
 from secondread.agents.factcheck.sources import (
@@ -106,44 +103,17 @@ def prompt_version() -> str:
     return source_version(here / name for name in _PROMPT_FILES)
 
 
-_REFERS_BACK = re.compile(
-    r"\b(?:it|its|they|them|their|theirs|he|him|his|she|her|hers|this|that|these|those|"
-    r"former|latter|same|such|there|then)\b",
-    re.IGNORECASE,
-)
-
-
-def own_context(text: str, claim: Claim) -> str:
-    """The part of ``text`` that gives ``claim`` its meaning: its own sentence,
-    and, if it leans on them, the title and the sentences before it in its
-    paragraph.
-
-    It leans on them if its standalone form names something its sentence does
-    not, or if it holds a word that may refer back. Such a word often does not
-    ("said that"); treating it as if it did only costs a fresh check.
-    """
-    home = [s for s in segment(text) if s.span.overlaps(claim.span)]
-    if not home:
-        return surrounding_context(text, claim.span.start, claim.span.end)
-    start, end = home[0].span.start, home[-1].span.end
-    own = text[start:end]
-    if not (is_contextual(claim.standalone, own) or _REFERS_BACK.search(own)):
-        return " ".join(own.split())
-    title = " ".join(text.strip().split("\n", 1)[0].split())
-    return f"{title}\n{' '.join(text[home[0].paragraph.start : end].split())}"
-
-
 def verdict_key(ctx: ReviewContext, claim: Claim, *, check_support: bool) -> str:
     """The verdict cache key for ``claim`` in this review.
 
-    Research depth is left out: a verified verdict met the evidence rules,
-    however much research it took.
+    Research depth is left out: a verified or wrong verdict met the evidence
+    rules, however much research it took.
     """
     return DiskCache.key_of(
         "verdict",
         claim.text,
         claim.standalone,
-        own_context(ctx.document.text, claim),
+        claim_context(ctx.document.text, claim),
         model_id(ctx.llm, ModelTier.MID, (prompts.TAG_ASSESS, prompts.TAG_JUDGE)),
         prompt_version(),
         ctx.profile.value,
@@ -185,8 +155,8 @@ def _replay(claim: Claim, cached: CachedVerdict) -> ClaimOutcome:
 
 
 def _storable(outcome: ClaimOutcome, claim: Claim) -> CachedVerdict | None:
-    """``outcome`` as a cache entry, or None unless the claim was verified."""
-    if outcome.error or outcome.verdict is not Verdict.VERIFIED:
+    """``outcome`` as a cache entry, or None unless it was settled."""
+    if outcome.error or outcome.verdict not in (Verdict.VERIFIED, Verdict.WRONG):
         return None
     verdicts = [u for u in outcome.updates if isinstance(u, SetVerdict)]
     if not verdicts:
@@ -279,8 +249,8 @@ class FactCheckAgent:
         skipped: list[Claim] = []
         for index, claim in enumerate(claims):
             (selected if index < self.max_claims or claim.id in deep_ids else skipped).append(claim)
-        # Review cache: an unchanged claim that was verified skips research (and
-        # triage).
+        # Review cache: an unchanged claim that was verified or wrong skips
+        # research (and triage).
         keys: dict[str, str] = {}
         reused: dict[str, ClaimOutcome] = {}
         if self.verdict_cache is not None:

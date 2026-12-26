@@ -265,8 +265,8 @@ receives no data.
   folder readable only by you. When you review an edited draft, sentences you
   did not change reuse their claims, and only changed sentences go to the model
   for extraction. A claim that depends on an earlier sentence (say, "it"
-  naming a company) is reused only if the sentences before it in its
-  paragraph, back to the one it depends on, are all unchanged; edit or rename the subject, or insert a sentence in between,
+  naming a company) is reused only if everything from that sentence to the
+  claim is unchanged; edit or rename the subject, or insert a sentence in between,
   and it is extracted again. Set `SECONDREAD_CLAIM_REUSE=off` to store
   nothing, and delete the folder to remove what is kept. If you set
   `SECONDREAD_EXTRACTION_CACHE`, the claims of each whole document are kept in
@@ -279,11 +279,13 @@ receives no data.
   folders readable only by you. They are never uploaded, and nothing is shared
   between machines. A re-review within 24 hours reuses them, so you pay again
   only for what you changed:
-  - A **verified** claim keeps its verdict until you edit its sentence, or an
-    earlier sentence it depends on ("They won it").
-  - **Every other claim** (wrong, unsupported or could not verify) is checked
-    again on every review, even if you changed nothing. A search or page
-    already seen in the last 24 hours is not requested again.
+  - A **verified or wrong** claim keeps its verdict until you edit its
+    sentence, or the text that says what it is about. If "Messi is a left
+    footer" becomes "Ronaldo is a left footer", a later "He won 5 Ballon d'Ors"
+    is checked again, even in another paragraph.
+  - An **unsupported or could-not-verify** claim is checked again on every
+    review, even if you changed nothing. A search or page already seen in the
+    last 24 hours is not requested again.
   - The **counter-case** keeps the evidence found for each unchanged claim and
     is rewritten from it.
   - **Copy edits** are kept for every paragraph, heading and list item you did

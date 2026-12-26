@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from secondread.agents.factcheck import FactCheckAgent
-from secondread.agents.factcheck.agent import own_context, prompt_version, verdict_key
+from secondread.agents.factcheck.agent import prompt_version, verdict_key
 from secondread.contracts import (
     AuthError,
     ClaimLedger,
@@ -134,30 +134,62 @@ async def test_a_cached_verdict_skips_research(tmp_path: Path):
     assert_applies(result, ledger)
 
 
-async def test_a_wrong_claim_is_checked_again_every_time(tmp_path: Path):
+def _wrong_llm() -> FakeLLM:
+    return FakeLLM(
+        {
+            "factcheck.retry": NO_NEW_QUERY,
+            "factcheck.queries": {"queries": ["most goals from high press 2019-20"]},
+            "factcheck.assess": assess(
+                src(STATS_A, "contradicts", STATS_A_TEXT),
+                src(STATS_B, "contradicts", STATS_B_TEXT),
+            ),
+            "factcheck.judge": judge("wrong", 0.85, correction="Manchester City led it."),
+        }
+    )
+
+
+async def test_a_cached_wrong_verdict_keeps_its_finding_on_the_new_claim(tmp_path: Path):
     cache = VerdictCache(tmp_path)
-    for _ in range(2):
-        llm = FakeLLM(
-            {
-                "factcheck.retry": NO_NEW_QUERY,
-                "factcheck.queries": {"queries": ["most goals from high press 2019-20"]},
-                "factcheck.assess": assess(
-                    src(STATS_A, "contradicts", STATS_A_TEXT),
-                    src(STATS_B, "contradicts", STATS_B_TEXT),
-                ),
-                "factcheck.judge": judge("wrong", 0.85),
-            }
-        )
-        ctx = make_context(
-            ledger=_ledger(OPINION_DOC, GOALS, "c_goals"),
-            llm=llm,
-            search=FakeSearch({"press": [hit(STATS_A), hit(STATS_B, rank=2)]}),
-            fetcher=FakeFetcher(dict({STATS_A: STATS_A_TEXT, STATS_B: STATS_B_TEXT}.items())),
-        )
-        result = await FactCheckAgent(verdict_cache=cache).run(ctx)
-        assert verdicts(result)["c_goals"].verdict is Verdict.WRONG
-        assert llm.calls  # researched both times
-    assert _entries(tmp_path) == []
+    first = make_context(
+        ledger=_ledger(OPINION_DOC, GOALS, "c_goals"),
+        llm=_wrong_llm(),
+        search=FakeSearch({"press": [hit(STATS_A), hit(STATS_B, rank=2)]}),
+        fetcher=FakeFetcher(dict({STATS_A: STATS_A_TEXT, STATS_B: STATS_B_TEXT}.items())),
+    )
+    [original] = (await FactCheckAgent(verdict_cache=cache).run(first)).findings
+
+    ledger = _ledger(OPINION_DOC, GOALS, "c_goals_2")
+    second_llm = FakeLLM()
+    ctx = make_context(ledger=ledger, llm=second_llm)
+    result = await FactCheckAgent(verdict_cache=cache).run(ctx)
+
+    assert second_llm.calls == []
+    assert verdicts(result)["c_goals_2"].verdict is Verdict.WRONG
+    [finding] = result.findings
+    assert finding.severity is Severity.FACTUAL_ERROR
+    assert finding.claim_ids == ["c_goals_2"]
+    assert finding.span == ledger.get("c_goals_2").claim.span
+    assert finding.id != original.id
+    assert finding.suggestion == "Manchester City led it."
+    assert_applies(result, ledger)
+
+
+@pytest.mark.parametrize("gap", [" ", "\n\n"])
+def test_renaming_the_subject_changes_the_key_of_a_he_claim(gap: str):
+    """Messi won 8 Ballon d'Ors, Ronaldo 5: "He won 5" is wrong, then right."""
+    won = "He won 5 Ballon d'Ors"
+
+    def key(name: str, standalone: str) -> str:
+        doc = Document.from_text(f"{name} is a famous footballer.{gap}{won}. Fans agree.")
+        claim = claim_for(doc, won, ClaimType.FACTUAL, 0.6, id="c")
+        claim = claim.model_copy(update={"standalone": standalone})
+        return verdict_key(make_context(doc), claim, check_support=False)
+
+    messi = key("Messi", "Messi won 5 Ballon d'Ors.")
+    assert messi == key("Messi", "Messi won 5 Ballon d'Ors.")
+    assert messi != key("Ronaldo", "Ronaldo won 5 Ballon d'Ors.")
+    # Even if the extractor did not say who "he" is.
+    assert key("Messi", "") != key("Ronaldo", "")
 
 
 async def test_could_not_verify_is_checked_again_every_time(tmp_path: Path):
@@ -205,22 +237,6 @@ async def test_a_verified_verdict_is_reused_at_any_depth(tmp_path: Path):
     result = await FactCheckAgent(verdict_cache=cache, default_deep_claims=0).run(ctx)
     assert verdicts(result)["c_points"].verdict is Verdict.VERIFIED
     assert llm.calls == []
-
-
-def test_own_context_adds_earlier_sentences_only_when_the_claim_leans_on_them():
-    text = "The Cup\n\nSpain played Italy. Spain won 4-0. They scored early. Fans sang."
-    doc = Document.from_text(text)
-
-    def context(quote: str, standalone: str = "") -> str:
-        claim = claim_for(doc, quote, ClaimType.FACTUAL, 0.5, id="c").model_copy(
-            update={"standalone": standalone}
-        )
-        return own_context(text, claim)
-
-    assert context("Spain won 4-0", "Spain won 4-0.") == "Spain won 4-0."
-    leaning = "The Cup\nSpain played Italy. Spain won 4-0. They scored early."
-    assert context("They scored early", "Spain scored early.") == leaning
-    assert context("They scored early") == leaning  # a pronoun, even with no restatement
 
 
 async def test_a_claim_stopped_by_a_provider_error_is_not_cached(tmp_path: Path):

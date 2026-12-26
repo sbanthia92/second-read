@@ -142,8 +142,8 @@ severity. The rules in detail are in [design.md](design.md).
 
 **Re-reviews.** The fact-checker, devil's advocate and copy editor skip the
 parts of a draft that did not change since a review in the last day: they replay
-the stored counter-evidence, edits, or verdict (verified claims only; the rest are
-always checked again; `providers/cache.py`). Cache keys
+the stored counter-evidence, edits, or verdict (verified and wrong claims; the rest
+are always checked again; `providers/cache.py`). Cache keys
 cover the text, the model, the profile and a hash of the prompts and rules. What
 counts as changed is in [design.md](design.md#re-review).
 

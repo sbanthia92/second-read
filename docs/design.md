@@ -243,7 +243,7 @@ reduced research depth lost catches.
 **Sentence-level claim reuse.** On re-review, a sentence whose text is
 unchanged reuses its stored claims instead of re-extracting on the strong tier,
 which also keeps unchanged sentences from coming back with different claims.
-Claims that borrow terms from nearby sentences are reused only if that context
+Claims that borrow terms from earlier sentences are reused only if that context
 is unchanged. Trade-off: the context test is a heuristic, multi-sentence claims
 and scanned headings are re-extracted, reuse ignores profile and focus, and
 stored claims stay on disk until the folder is deleted.
@@ -260,13 +260,14 @@ Measured when only verdicts, searches and pages were reused (PR #60, December 9,
 less), with fact-check tokens 205K to 89K and searches 22 to 6. The wider reuse
 is not yet measured.
 
-**Only verified claims are reused.** An unchanged verified claim keeps its
-verdict; a wrong, unsupported or could-not-verify claim is checked again on
-every review, so a report never repeats an old problem without a fresh look.
-"Changed" means the claim's own sentence, or an earlier one in the paragraph
-that it leans on. Trade-offs: a draft with many open claims saves less, and a
-later sentence that changes what a verified claim means does not trigger a new
-check.
+**Only settled claims are reused.** An unchanged verified or wrong claim keeps
+its verdict; an unsupported or could-not-verify claim is checked again on every
+review. "Unchanged" covers what the claim refers to: "He won 5 Ballon d'Ors"
+leans on the nearest earlier sentence that names Messi, in any paragraph, and an
+edit anywhere from there to the claim checks it again. If the reference cannot
+be traced, everything before the claim counts. Trade-offs: a draft with many open
+claims saves less, and a later sentence that changes what a claim means does not
+trigger a new check.
 
 **Copy edits are kept per passage.** Only changed paragraphs, headings and list
 items go to the model for editing, with the whole draft as context. A first
