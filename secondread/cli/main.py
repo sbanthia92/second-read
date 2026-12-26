@@ -1,7 +1,8 @@
 """``secondread review <file-or-url>``: run a full review from the terminal.
 
-``secondread cache clear`` deletes the local review cache (searches, pages and
-verdicts reused for up to a day); ``review --no-cache`` bypasses it for one run.
+``secondread cache clear`` deletes the local review cache (searches, pages, verdicts,
+counter-evidence and copy edits reused for up to a day); ``review --no-cache``
+bypasses it for one run.
 
 Progress goes to stderr, one line per event; the markdown report (or, with
 ``--json``, the ``Report`` JSON) goes to stdout, so ``> report.md`` works.
@@ -130,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument(
         "--no-cache",
         action="store_true",
-        help="check everything afresh: do not reuse or store searches, pages or verdicts",
+        help="check everything afresh: do not reuse or store results of recent reviews",
     )
     # Hidden: run on the offline demo registry (no keys, no network).
     review.add_argument("--fake", action="store_true", help=argparse.SUPPRESS)
@@ -138,13 +139,13 @@ def build_parser() -> argparse.ArgumentParser:
     cache = sub.add_parser(
         "cache",
         help="manage the local review cache",
-        description="Manage the local review cache (searches, pages and verdicts).",
+        description="Manage the local review cache (results reused from recent reviews).",
     )
     cache_sub = cache.add_subparsers(dest="action", metavar="action", parser_class=_Parser)
     clear = cache_sub.add_parser(
         "clear",
-        help="delete every cached search, page and verdict",
-        description="Delete every cached search, page and verdict.",
+        help="delete everything kept from recent reviews",
+        description="Delete every cached search, page, verdict, counter-evidence and copy edit.",
     )
     clear.add_argument(
         "--env-file",

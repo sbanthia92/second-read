@@ -766,7 +766,8 @@ class AgentResult(_Model):
     e.g. "fact-check unavailable") instead of failing the job. ``notes`` holds
     non-fatal notices (e.g. "2 quoted claims could not be located and were
     dropped"); the orchestrator may copy them into ``Report.notes``. Notes must
-    never contain document text.
+    never contain document text. ``reused`` counts the units of work (claims
+    researched, passages edited) taken from the review cache.
     """
 
     agent: str
@@ -775,6 +776,7 @@ class AgentResult(_Model):
     usage: Usage = Field(default_factory=Usage)
     error: str | None = None
     notes: list[str] = Field(default_factory=list)
+    reused: int = Field(default=0, ge=0)
 
 
 class ProgressStep(StrEnum):
@@ -815,16 +817,26 @@ class CacheSummary(_Model):
     ``cached_searches`` and ``cached_pages``: searches and page fetches served
     from the cache (all agents). ``checked_claims``: fact-checked claims whose
     verdict was not reused, so they were researched in this review.
+    ``reused_research``: claims whose counter-evidence was reused.
+    ``reused_passages``: unchanged passages whose copy edits were reused.
     """
 
     reused_verdicts: int = Field(default=0, ge=0)
     cached_searches: int = Field(default=0, ge=0)
     cached_pages: int = Field(default=0, ge=0)
     checked_claims: int = Field(default=0, ge=0)
+    reused_research: int = Field(default=0, ge=0)
+    reused_passages: int = Field(default=0, ge=0)
 
     @property
     def reused_anything(self) -> bool:
-        return bool(self.reused_verdicts or self.cached_searches or self.cached_pages)
+        return bool(
+            self.reused_verdicts
+            or self.cached_searches
+            or self.cached_pages
+            or self.reused_research
+            or self.reused_passages
+        )
 
 
 class Report(_Model):

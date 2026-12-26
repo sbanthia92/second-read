@@ -100,6 +100,7 @@ def _fake(
     ) -> tuple[Report, script.ReviewRun]:
         calls.append(label)
         assert env[REVIEW_CACHE_ENV].endswith("review")
+        assert (script.ADDED_SENTENCE in document.text) == (label == "one paragraph edited")
         if label == "first review":
             cache = VerdictCache(Path(env[REVIEW_CACHE_ENV]) / "verdicts")
             for text, (verdict, cnv, _) in script._verdicts(first).items():
@@ -138,10 +139,10 @@ async def test_passes_when_stored_verdicts_are_reused(monkeypatch: pytest.Monkey
     monkeypatch.setattr(script, "review", review)
     outcome = await script.check(KEYS)
     assert outcome.passed, outcome.reason
-    assert calls == ["first review", "second review"]
+    assert calls == ["first review", "second review", "one paragraph edited"]
     assert (outcome.stored, outcome.reused, outcome.rechecked_unverified) == (2, 2, 1)
     statuses = {line.claim: line.status for line in outcome.claims}
-    assert statuses[CLAIMS[2]] == "re-checked (not stored: could not verify)"
+    assert statuses[CLAIMS[2]] == "re-checked (was not settled)"
     text = script.markdown(outcome)
     assert "**PASS**" in text and "Stored verdicts reused: 2 of 2" in text
 
@@ -169,7 +170,7 @@ async def test_a_merged_could_not_verify_claim_is_not_expected_back(
     assert outcome.passed, outcome.reason
     assert (outcome.stored, outcome.reused, outcome.rechecked_unverified) == (1, 1, 1)
     statuses = {line.claim: line.status for line in outcome.claims}
-    assert statuses[CLAIMS[1]] == "re-checked (not stored: could not verify)"
+    assert statuses[CLAIMS[1]] == "re-checked (was not settled)"
 
 
 async def test_fails_when_a_stored_verdict_is_not_reused(monkeypatch: pytest.MonkeyPatch):
@@ -197,7 +198,7 @@ async def test_second_review_skipped_over_the_first_cost_cap(monkeypatch: pytest
     outcome = await script.check(KEYS)
     assert not outcome.passed
     assert calls == ["first review"]
-    assert "second review skipped" in outcome.reason
+    assert "later reviews skipped" in outcome.reason
 
 
 async def test_fails_over_the_total_cost_cap(monkeypatch: pytest.MonkeyPatch):

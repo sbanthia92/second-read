@@ -4,26 +4,27 @@ Reviews the smoke draft twice with a fresh review cache and claim store (both
 in a temporary folder, as a user's re-review would use them) and checks that
 the second review reuses the first one's fact-check work:
 
-- every claim whose first verdict was stored (verified, wrong, or unsupported
-  as written) is reused in the second review with the same verdict, and the
-  fact-checker does no research for it;
+- every claim the first review settled (verified or wrong) is reused in the
+  second review with the same verdict, and the fact-checker does no research for it;
 - verdicts of all claims are listed side by side.
 
 The second review's fact-check provider searches and tokens are reported, not
-gated: they should be about 0, apart from claims the first review "could not
-verify" (never stored, so researched again) and reaction-round re-checks and
-debates, which always run.
+gated: they come from claims the first review did not settle (never stored, so
+checked again) and reaction-round re-checks and debates, which always run.
 
-Conflict rules, the devil's advocate and the report always run again, so the
-second review still costs something.
+A third review changes one paragraph of the draft (``edited_draft``). It shows
+what an edit costs, split by agent; nothing about it is gated except the total.
+
+Planning, structure, the devil's advocate's final case, conflict rules and the
+report always run again, so a re-review still costs something.
 
 Usage::
 
     uv run python -m scripts.check_review_cache [--json PATH]
 
 Needs ``ANTHROPIC_API_KEY`` and ``TAVILY_API_KEY`` (environment or ``.env``).
-Uses the product's default models. Costs roughly $0.50-1.00 in model tokens
-plus up to 40 searches; the second review is skipped if the first costs more
+Uses the product's default models. Costs roughly $1.00-1.50 in model tokens
+plus up to 50 searches; the later reviews are skipped if the first costs more
 than $1.40, and the check fails over $2.00 in total. Exit status: 0 pass, 1
 fail, 2 missing keys or setup. Keys are never printed. A markdown summary is
 printed, and appended to ``$GITHUB_STEP_SUMMARY`` when set.
@@ -70,6 +71,7 @@ KEYS = ("ANTHROPIC_API_KEY", "TAVILY_API_KEY")
 SMOKE_DOC = "37-metlife-final"
 MAX_FIRST_USD = 1.40
 MAX_TOTAL_USD = 2.00
+ADDED_SENTENCE = "I still think about that often."
 REUSED_MARK = "Reused the verdict"
 FACTCHECK = AgentName.FACTCHECK.value
 
@@ -89,6 +91,8 @@ class ReviewRun:
     cached_fetches: int
     factcheck_tokens: int
     factcheck_usd: float
+    agent_usd: dict[str, float] = field(default_factory=dict)
+    """Model cost by agent ("" is the orchestrator's own calls)."""
     factcheck_tags: dict[str, int] = field(default_factory=dict)
     factcheck_provider_searches: int = 0
     """Fact-check searches in this review whose query reached the provider."""
@@ -100,7 +104,7 @@ class ClaimLine:
     first: str
     second: str
     status: str
-    """reused, re-checked (could not verify), re-checked (unexpected), or new/missing."""
+    """reused, re-checked (was not settled), re-checked (unexpected), or new/missing."""
 
 
 @dataclass
@@ -159,6 +163,15 @@ def load_smoke_document() -> tuple[Document, Profile]:
     return seeded.document, seeded.profile
 
 
+def edited_draft(document: Document) -> Document:
+    """``document`` with a sentence added to its longest paragraph."""
+    longest = max(document.text.split("\n\n"), key=len)
+    edited = f"{longest.rstrip()} {ADDED_SENTENCE}"
+    return Document.from_text(
+        document.text.replace(longest, edited, 1), source_url=document.source_url
+    )
+
+
 def _new_factcheck_searches(report: Report, since: float) -> list[str]:
     """Queries of fact-check search steps taken in this review (not replayed ones)."""
     out: list[str] = []
@@ -192,6 +205,9 @@ async def review(
     tags: dict[str, int] = {}
     for line in lines:
         tags[line.tag] = tags.get(line.tag, 0) + line.input_tokens + line.output_tokens
+    by_agent: dict[str, float] = {}
+    for line in usage.lines:
+        by_agent[line.agent] = by_agent.get(line.agent, 0.0) + (line.cost_usd or 0.0)
     fc_queries = _new_factcheck_searches(report, started)
     run = ReviewRun(
         label=label,
@@ -211,6 +227,7 @@ async def review(
             for line in lines
         ),
         factcheck_usd=sum(line.cost_usd or 0.0 for line in lines),
+        agent_usd=by_agent,
         factcheck_tags=tags,
         factcheck_provider_searches=sum(
             1 for q in fc_queries if " ".join(q.split()) in recorder.queries
@@ -260,7 +277,7 @@ def compare(first: Report, second: Report, outcome: Outcome, stored: set[str]) -
         elif b[0] is Verdict.UNCHECKED:
             status = "re-checked (unchecked)"
         else:
-            status = "re-checked (not stored: could not verify)"
+            status = "re-checked (was not settled)"
             outcome.rechecked_unverified += 1
         outcome.claims.append(
             ClaimLine(claim=text, first=first_label, second=second_label, status=status)
@@ -280,11 +297,14 @@ async def check(base: Mapping[str, str]) -> Outcome:
         if run1.model_usd > MAX_FIRST_USD:
             outcome.reason = (
                 f"first review cost ${run1.model_usd:.3f}, over the ${MAX_FIRST_USD:.2f} "
-                "limit; second review skipped"
+                "limit; later reviews skipped"
             )
             return outcome
         second, run2 = await review(document, profile, env, "second review")
         outcome.runs.append(run2)
+        if outcome.total_usd <= MAX_TOTAL_USD - run2.model_usd:
+            _, run3 = await review(edited_draft(document), profile, env, "one paragraph edited")
+            outcome.runs.append(run3)
     compare(first, second, outcome, stored)
 
     if outcome.total_usd > MAX_TOTAL_USD:
@@ -300,8 +320,7 @@ async def check(base: Mapping[str, str]) -> Outcome:
         outcome.reason = (
             f"all {outcome.reused} stored verdicts were reused with the same verdict"
             + (
-                f"; {outcome.rechecked_unverified} could-not-verify claim(s) were re-checked "
-                "as designed"
+                f"; {outcome.rechecked_unverified} unsettled claim(s) were re-checked as designed"
                 if outcome.rechecked_unverified
                 else ""
             )
@@ -316,7 +335,7 @@ def markdown(outcome: Outcome) -> str:
         f"**{'PASS' if outcome.passed else 'FAIL'}**: {outcome.reason}.",
         "",
         f"- Stored verdicts reused: {outcome.reused} of {outcome.stored}",
-        f"- Claims re-checked because no verdict was stored (could not verify): "
+        f"- Claims re-checked because the first review did not settle them: "
         f"{outcome.rechecked_unverified}",
         f"- Model cost: **${outcome.total_usd:.3f}** (cap ${MAX_TOTAL_USD:.2f})",
         "",
@@ -331,7 +350,14 @@ def markdown(outcome: Outcome) -> str:
             f"| {r.provider_fetches} ({r.cached_fetches}) "
             f"| {r.factcheck_tokens} | {r.factcheck_usd:.3f} | {r.factcheck_provider_searches} |"
         )
-    if len(outcome.runs) == 2 and outcome.runs[1].factcheck_tags:
+    for r in outcome.runs:
+        if r.agent_usd:
+            split = ", ".join(
+                f"{agent or 'orchestrator'} {usd:.3f}"
+                for agent, usd in sorted(r.agent_usd.items(), key=lambda item: -item[1])
+            )
+            rows += ["", f"Model $ by agent, {r.label}: {split}"]
+    if len(outcome.runs) >= 2 and outcome.runs[1].factcheck_tags:
         tags = ", ".join(f"{t}: {n}" for t, n in sorted(outcome.runs[1].factcheck_tags.items()))
         rows += ["", f"Second review fact-check tokens by prompt: {tags}"]
     if outcome.claims:

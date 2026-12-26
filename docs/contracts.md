@@ -86,7 +86,8 @@ Document ──► extractor ──► ClaimLedger ──► plan ──► agen
   `contracts/pricing.py` and is None when any model has no price.
 - **`AgentResult`**: `agent`, `findings`, `ledger_updates`, `usage`, `error`
   (set when the agent degraded instead of failing the job), `notes`
-  (non-fatal notices, no document text).
+  (non-fatal notices, no document text), `reused` (claims or passages taken
+  from the review cache).
 - **`ProgressEvent`**: `step` (usually a `ProgressStep`), `message`,
   `percent` 0–100.
 - **`Report`**: verdict line, `counts` (by severity label), must_fix,

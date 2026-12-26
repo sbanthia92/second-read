@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from secondread.agents.copyedit import TAG_EDIT, CopyEditAgent
 from secondread.agents.factcheck import FactCheckAgent
 from secondread.contracts import AgentName, Document, Profile, Report, SearchResult, Verdict
 from secondread.mcp_local.demo import demo_registry
@@ -13,8 +14,10 @@ from secondread.orchestrator import AgentRegistry
 from secondread.orchestrator.authwatch import AuthWatch, WatchedSearch
 from secondread.pipeline import run_review
 from secondread.providers.cache import (
+    CachedEdits,
     CachingFetcher,
     CachingSearchClient,
+    ResultCache,
     VerdictCache,
     cache_hits,
 )
@@ -31,6 +34,7 @@ QUERY = "Liverpool 2019-20 Premier League points"
 
 def _llm() -> FakeLLM:
     scripted: dict[str, Any] = {
+        TAG_EDIT: {"edits": []},
         "factcheck.retry": {"queries": []},
         "factcheck.queries": {"queries": [QUERY]},
         "factcheck.assess": {
@@ -101,6 +105,29 @@ async def test_a_re_review_reuses_the_verdict_and_says_so(tmp_path: Path):
         "*Reused from recent reviews: 1 verdict, 0 searches, 0 pages; 0 claims checked again.*"
     )
     assert second.model_dump(mode="json")["cache"]["reused_verdicts"] == 1
+
+
+async def test_an_edited_draft_pays_only_for_what_changed(tmp_path: Path):
+    def registry(llm: FakeLLM) -> AgentRegistry:
+        built = _registry(tmp_path, llm, _search())
+        built.register(CopyEditAgent(edit_cache=ResultCache(edits, CachedEdits, label="edits")))
+        return built
+
+    edits = tmp_path / "edits"
+    intro = "I grew up watching this club."
+    first = Document.from_text(f"{intro}\n\n{TEXT}")
+    await run_review(first, Profile.OPINION, lambda _e: None, registry=registry(_llm()))
+
+    llm = _llm()
+    edited = Document.from_text(f"{intro} So did my father.\n\n{TEXT}")
+    report = await run_review(edited, Profile.OPINION, lambda _e: None, registry=registry(llm))
+
+    assert not [c for c in llm.calls if c.tag.startswith("factcheck.")]
+    [call] = [c for c in llm.calls if c.tag == TAG_EDIT]
+    listed = call.messages[-1].content.split("<<<BEGIN PASSAGES", 1)[1]
+    assert "So did my father." in listed and POINTS not in listed
+    assert report.cache is not None
+    assert (report.cache.reused_verdicts, report.cache.reused_passages) == (1, 1)
 
 
 async def test_cached_searches_do_not_count_toward_the_search_budget(tmp_path: Path):

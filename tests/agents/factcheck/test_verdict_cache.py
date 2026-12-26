@@ -20,6 +20,7 @@ from secondread.contracts import (
     Verdict,
 )
 from secondread.contracts.models import utcnow
+from secondread.orchestrator.authwatch import AuthWatch, WatchedLLM
 from secondread.providers import cache as cache_module
 from secondread.providers.cache import CachingSearchClient, VerdictCache
 from secondread.testing.fakes import (
@@ -124,7 +125,7 @@ async def test_a_cached_verdict_skips_research(tmp_path: Path):
     assert llm.calls == [] and search.queries == [] and fetcher.fetched == []
     assert ctx.meter.used.search_calls == 0
     assert ctx.meter.used.total_tokens == 0
-    assert [v.claim for v in cache.stored()] == [POINTS]
+    assert {v.claim for v in cache.stored()} == {POINTS}
     # The research trail is replayed for the new claim and says it was reused.
     trail = steps(result, "c_again")
     assert trail[0].step.action is ResearchAction.SEARCH
@@ -133,25 +134,25 @@ async def test_a_cached_verdict_skips_research(tmp_path: Path):
     assert_applies(result, ledger)
 
 
+def _wrong_llm() -> FakeLLM:
+    return FakeLLM(
+        {
+            "factcheck.retry": NO_NEW_QUERY,
+            "factcheck.queries": {"queries": ["most goals from high press 2019-20"]},
+            "factcheck.assess": assess(
+                src(STATS_A, "contradicts", STATS_A_TEXT),
+                src(STATS_B, "contradicts", STATS_B_TEXT),
+            ),
+            "factcheck.judge": judge("wrong", 0.85, correction="Manchester City led it."),
+        }
+    )
+
+
 async def test_a_cached_wrong_verdict_keeps_its_finding_on_the_new_claim(tmp_path: Path):
     cache = VerdictCache(tmp_path)
-
-    def llm() -> FakeLLM:
-        return FakeLLM(
-            {
-                "factcheck.retry": NO_NEW_QUERY,
-                "factcheck.queries": {"queries": ["most goals from high press 2019-20"]},
-                "factcheck.assess": assess(
-                    src(STATS_A, "contradicts", STATS_A_TEXT),
-                    src(STATS_B, "contradicts", STATS_B_TEXT),
-                ),
-                "factcheck.judge": judge("wrong", 0.85, correction="Manchester City led it."),
-            }
-        )
-
     first = make_context(
         ledger=_ledger(OPINION_DOC, GOALS, "c_goals"),
-        llm=llm(),
+        llm=_wrong_llm(),
         search=FakeSearch({"press": [hit(STATS_A), hit(STATS_B, rank=2)]}),
         fetcher=FakeFetcher(dict({STATS_A: STATS_A_TEXT, STATS_B: STATS_B_TEXT}.items())),
     )
@@ -173,7 +174,25 @@ async def test_a_cached_wrong_verdict_keeps_its_finding_on_the_new_claim(tmp_pat
     assert_applies(result, ledger)
 
 
-async def test_could_not_verify_is_never_cached(tmp_path: Path):
+@pytest.mark.parametrize("gap", [" ", "\n\n"])
+def test_renaming_the_subject_changes_the_key_of_a_he_claim(gap: str):
+    """Messi won 8 Ballon d'Ors, Ronaldo 5: "He won 5" is wrong, then right."""
+    won = "He won 5 Ballon d'Ors"
+
+    def key(name: str, standalone: str) -> str:
+        doc = Document.from_text(f"{name} is a famous footballer.{gap}{won}. Fans agree.")
+        claim = claim_for(doc, won, ClaimType.FACTUAL, 0.6, id="c")
+        claim = claim.model_copy(update={"standalone": standalone})
+        return verdict_key(make_context(doc), claim, check_support=False)
+
+    messi = key("Messi", "Messi won 5 Ballon d'Ors.")
+    assert messi == key("Messi", "Messi won 5 Ballon d'Ors.")
+    assert messi != key("Ronaldo", "Ronaldo won 5 Ballon d'Ors.")
+    # Even if the extractor did not say who "he" is.
+    assert key("Messi", "") != key("Ronaldo", "")
+
+
+async def test_could_not_verify_is_checked_again_every_time(tmp_path: Path):
     cache = VerdictCache(tmp_path)
     for _ in range(2):
         llm = _open_claim_llm(**{"factcheck.retry": {"queries": ["second query"]}})
@@ -189,6 +208,35 @@ async def test_could_not_verify_is_never_cached(tmp_path: Path):
         assert finding.severity is Severity.CONSIDER  # "could not verify"
         assert llm.calls  # researched both times
     assert _entries(tmp_path) == []
+
+
+def _with_neighbour(sentence: str) -> Document:
+    """OPINION_DOC with ``sentence`` added to the end of the POINTS paragraph."""
+    text = OPINION_DOC.text
+    end = text.find("\n\n", text.index(POINTS))
+    end = len(text) if end < 0 else end
+    return Document.from_text(f"{text[:end]} {sentence}{text[end:]}", id="doc_neighbour")
+
+
+async def test_a_verified_claim_survives_an_edit_beside_it(tmp_path: Path):
+    cache = VerdictCache(tmp_path)
+    await _first_review(cache)
+    doc = _with_neighbour("That is my view, anyway.")
+    llm = FakeLLM()
+    ctx = make_context(doc, ledger=_ledger(doc, POINTS, "c_points"), llm=llm)
+    result = await FactCheckAgent(verdict_cache=cache).run(ctx)
+    assert verdicts(result)["c_points"].verdict is Verdict.VERIFIED
+    assert llm.calls == []
+
+
+async def test_a_verified_verdict_is_reused_at_any_depth(tmp_path: Path):
+    cache = VerdictCache(tmp_path)
+    await _first_review(cache)  # researched deep
+    llm = FakeLLM()
+    ctx = make_context(ledger=_ledger(OPINION_DOC, POINTS, "c_points"), llm=llm)
+    result = await FactCheckAgent(verdict_cache=cache, default_deep_claims=0).run(ctx)
+    assert verdicts(result)["c_points"].verdict is Verdict.VERIFIED
+    assert llm.calls == []
 
 
 async def test_a_claim_stopped_by_a_provider_error_is_not_cached(tmp_path: Path):
@@ -219,25 +267,6 @@ async def test_an_edited_claim_is_checked_again(tmp_path: Path):
     )
     await FactCheckAgent(verdict_cache=cache).run(ctx)
     assert [c.tag for c in llm.calls][:1] == ["factcheck.queries"]
-
-
-async def test_an_edit_to_the_claims_paragraph_checks_it_again(tmp_path: Path):
-    cache = VerdictCache(tmp_path)
-    await _first_review(cache)
-
-    paragraph_start = OPINION_DOC.text.rfind("\n\n", 0, OPINION_DOC.text.index(POINTS)) + 2
-    text = OPINION_DOC.text[:paragraph_start] + "Plainly, " + OPINION_DOC.text[paragraph_start:]
-    doc = Document.from_text(text, id="doc_context")
-    llm = _verifying_llm()
-    ctx = make_context(
-        doc,
-        ledger=_ledger(doc, POINTS, "c_points"),
-        llm=llm,
-        search=_points_search(),
-        fetcher=_points_fetcher(),
-    )
-    await FactCheckAgent(verdict_cache=cache).run(ctx)
-    assert llm.calls  # same claim text, new context: researched again
 
 
 async def test_an_expired_verdict_is_checked_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -296,12 +325,12 @@ class _ModelLLM(FakeLLM):
         return self.model
 
 
-def test_the_key_covers_model_profile_and_depth():
+def test_the_key_covers_model_and_profile():
     ledger = _ledger(OPINION_DOC, POINTS, "c_points")
     claim = ledger.get("c_points").claim
     base = make_context(ledger=ledger, llm=_ModelLLM("model-a"))
-    key = verdict_key(base, claim, deep=True, check_support=False)
-    assert key == verdict_key(base, claim, deep=True, check_support=False)
+    key = verdict_key(base, claim, check_support=False)
+    assert key == verdict_key(base, claim, check_support=False)
     other_model = make_context(ledger=ledger, llm=_ModelLLM("model-b"))
     other_profile = make_context(ledger=ledger, llm=_ModelLLM("model-a"))
     other_profile.profile = Profile.DESIGN_DOC
@@ -309,13 +338,12 @@ def test_the_key_covers_model_profile_and_depth():
         len(
             {
                 key,
-                verdict_key(other_model, claim, deep=True, check_support=False),
-                verdict_key(other_profile, claim, deep=True, check_support=False),
-                verdict_key(base, claim, deep=False, check_support=False),
-                verdict_key(base, claim, deep=True, check_support=True),
+                verdict_key(other_model, claim, check_support=False),
+                verdict_key(other_profile, claim, check_support=False),
+                verdict_key(base, claim, check_support=True),
             }
         )
-        == 5
+        == 4
     )
     assert len(prompt_version()) == 16
 
@@ -324,15 +352,26 @@ def test_moving_assessment_to_another_tier_changes_the_key():
     ledger = _ledger(OPINION_DOC, POINTS, "c_points")
     claim = ledger.get("c_points").claim
     base = make_context(ledger=ledger, llm=_ModelLLM("model-a"))
-    key = verdict_key(base, claim, deep=True, check_support=False)
+    key = verdict_key(base, claim, check_support=False)
     queries_moved = _ModelLLM("model-a")
     queries_moved.tag_tiers = {"factcheck.queries": "cheap"}  # type: ignore[attr-defined]
     assess_moved = _ModelLLM("model-a")
     assess_moved.tag_tiers = {"factcheck.assess": "cheap"}  # type: ignore[attr-defined]
     same = make_context(ledger=ledger, llm=queries_moved)
     other = make_context(ledger=ledger, llm=assess_moved)
-    assert verdict_key(same, claim, deep=True, check_support=False) == key
-    assert verdict_key(other, claim, deep=True, check_support=False) != key
+    assert verdict_key(same, claim, check_support=False) == key
+    assert verdict_key(other, claim, check_support=False) != key
+
+
+def test_the_key_sees_the_model_behind_the_orchestrators_wrapper():
+    ledger = _ledger(OPINION_DOC, POINTS, "c_points")
+    claim = ledger.get("c_points").claim
+    keys = set()
+    for model in ("model-a", "model-b"):
+        ctx = make_context(ledger=ledger)
+        ctx.llm = WatchedLLM(_ModelLLM(model), AuthWatch())
+        keys.add(verdict_key(ctx, claim, check_support=False))
+    assert len(keys) == 2
 
 
 async def test_a_cached_search_costs_no_search_budget(tmp_path: Path):

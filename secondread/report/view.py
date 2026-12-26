@@ -305,13 +305,16 @@ def format_reuse(cache: CacheSummary | None) -> str:
     """The footer's review-cache line, or empty when nothing was reused."""
     if cache is None or not cache.reused_anything:
         return ""
-    reused = ", ".join(
-        [
-            _count(cache.reused_verdicts, "verdict"),
-            _count(cache.cached_searches, "search").replace("searchs", "searches"),
-            _count(cache.cached_pages, "page"),
-        ]
-    )
+    parts = [_count(cache.reused_verdicts, "verdict")]
+    if cache.reused_research:
+        parts.append(f"counter-evidence for {_count(cache.reused_research, 'claim')}")
+    if cache.reused_passages:
+        parts.append(f"copy edits for {_count(cache.reused_passages, 'passage')}")
+    parts += [
+        _count(cache.cached_searches, "search").replace("searchs", "searches"),
+        _count(cache.cached_pages, "page"),
+    ]
+    reused = ", ".join(parts)
     checked = _count(cache.checked_claims, "claim")
     return f"Reused from recent reviews: {reused}; {checked} checked again."
 

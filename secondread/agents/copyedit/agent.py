@@ -8,12 +8,19 @@ quoted passage (matched exactly, or modulo whitespace, quote-mark, dash and
 case normalization). Edits that cannot be located, are no-ops, overlap an
 earlier edit or are too large to be line edits are dropped and counted in
 ``AgentResult.notes``. The agent never mutates the ledger.
+
+With a ``ResultCache`` (the review cache), a passage (paragraph, heading or
+list item) that did not change since a recent review keeps the edits suggested
+then, and the model is asked only about the others, with the whole text as
+context. If nothing changed there is no model call.
 """
 
 from __future__ import annotations
 
+import functools
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -23,7 +30,13 @@ from secondread.agents.copyedit.prompts import (
     ProposedEdit,
     build_messages,
 )
-from secondread.agents.copyedit.text import Chunk, TextLocator, quoted_spans, split_into_chunks
+from secondread.agents.copyedit.text import (
+    Chunk,
+    TextLocator,
+    passages,
+    quoted_spans,
+    split_into_chunks,
+)
 from secondread.contracts.errors import BudgetExceeded, ProviderError
 from secondread.contracts.interfaces import LLMResponse, ModelTier, ReviewContext
 from secondread.contracts.models import (
@@ -36,6 +49,14 @@ from secondread.contracts.models import (
     Span,
     Usage,
     new_id,
+)
+from secondread.providers.cache import (
+    CachedEdit,
+    CachedEdits,
+    DiskCache,
+    ResultCache,
+    model_id,
+    source_version,
 )
 
 log = logging.getLogger(__name__)
@@ -51,6 +72,17 @@ MAX_QUOTE_CHARS = 400
 
 _PROMPT_OVERHEAD_TOKENS = 700
 _OUTPUT_ALLOWANCE_TOKENS = 1_500
+
+
+_EDIT_FILES = ("prompts.py", "text.py", "agent.py")
+"""Files whose text defines the edits; any change to them retires cached edits."""
+
+
+@functools.cache
+def edit_version() -> str:
+    """A hash of the copy-edit prompt and rules (``_EDIT_FILES``)."""
+    here = Path(__file__).parent
+    return source_version(here / name for name in _EDIT_FILES)
 
 
 def estimate_tokens(text: str, style_guide: str | None = None) -> int:
@@ -70,6 +102,7 @@ class EditOutcome:
     overlapping: int = 0
     quoted: int = 0
     truncated: int = 0
+    reused_passages: int = 0
     usage: Usage = field(default_factory=Usage)
     error: str | None = None
 
@@ -99,7 +132,8 @@ class CopyEditAgent:
 
     Implements the ``Agent`` protocol with ``name == AgentName.COPYEDIT``.
     Uses ``ctx.style_guide`` when present. Long documents are processed in
-    chunks of ``max_chunk_chars``. Never raises for provider or budget
+    chunks of ``max_chunk_chars``. ``edit_cache`` reuses the edits of unchanged
+    passages. Never raises for provider or budget
     failures: returns the edits found so far with ``AgentResult.error`` set.
     """
 
@@ -109,12 +143,14 @@ class CopyEditAgent:
         max_chunk_chars: int = DEFAULT_MAX_CHUNK_CHARS,
         max_edits: int = DEFAULT_MAX_EDITS,
         model_tier: ModelTier = ModelTier.CHEAP,
+        edit_cache: ResultCache[CachedEdits] | None = None,
     ) -> None:
         if max_chunk_chars <= 0 or max_edits <= 0:
             raise ValueError("max_chunk_chars and max_edits must be positive")
         self.max_chunk_chars = max_chunk_chars
         self.max_edits = max_edits
         self.model_tier = model_tier
+        self.edit_cache = edit_cache
 
     @property
     def name(self) -> str:
@@ -141,6 +177,7 @@ class CopyEditAgent:
             usage=outcome.usage,
             error=outcome.error,
             notes=outcome.notes(),
+            reused=outcome.reused_passages,
         )
 
     async def edit(self, ctx: ReviewContext) -> EditOutcome:
@@ -150,6 +187,7 @@ class CopyEditAgent:
         chunks = [c for c in split_into_chunks(doc.text, self.max_chunk_chars) if c.text.strip()]
         taken: list[Span] = []
         quotations = quoted_spans(doc.text)
+        blocks = passages(doc.text) if self.edit_cache is not None else []
         for i, chunk in enumerate(chunks, start=1):
             if len(chunks) > 1:
                 self._emit(
@@ -157,8 +195,21 @@ class CopyEditAgent:
                     f"Copy editing part {i} of {len(chunks)}",
                     100.0 * (i - 1) / len(chunks),
                 )
+            # Passages cut by a chunk boundary are always edited afresh.
+            window = Span(start=chunk.start, end=chunk.end)
+            mine = [b for b in blocks if window.contains(b)]
+            fresh = [b for b in mine if not self._reuse(ctx, b, taken, outcome)]
+            targets: list[Span] | None = None
+            if len(fresh) < len(mine):
+                targets = fresh + [
+                    Span(start=max(b.start, window.start), end=min(b.end, window.end))
+                    for b in blocks
+                    if b.overlaps(window) and not window.contains(b)
+                ]
+                if not targets:
+                    continue
             try:
-                response = await self._call(ctx, chunk, i, len(chunks))
+                response = await self._call(ctx, chunk, i, len(chunks), targets)
             except BudgetExceeded as exc:
                 outcome.error = f"budget exhausted: {exc}"
                 break
@@ -171,10 +222,15 @@ class CopyEditAgent:
                 outcome.error = outcome.error or "copy edit returned malformed output"
                 continue
             locator = TextLocator(chunk.text)
+            found: list[Finding] = []
             for item in parsed.edits:
-                finding = self._to_finding(ctx, item, chunk, locator, taken, outcome, quotations)
+                finding = self._to_finding(
+                    ctx, item, chunk, locator, taken, outcome, quotations, targets
+                )
                 if finding is not None:
-                    outcome.findings.append(finding)
+                    found.append(finding)
+            outcome.findings.extend(found)
+            self._store(ctx, fresh, found)
 
         outcome.findings.sort(key=lambda f: f.span.start if f.span else 0)
         if len(outcome.findings) > self.max_edits:
@@ -185,9 +241,69 @@ class CopyEditAgent:
                 raise AssertionError("copy-edit finding without a valid span")
         return outcome
 
+    # -- reuse -------------------------------------------------------------
+
+    def _key(self, ctx: ReviewContext, passage: Span) -> str:
+        return DiskCache.key_of(
+            "copyedit",
+            passage.text_of(ctx.document.text),
+            ctx.style_guide or "",
+            ctx.focus or "",
+            model_id(ctx.llm, self.model_tier, (TAG_EDIT,)),
+            edit_version(),
+        )
+
+    def _reuse(
+        self, ctx: ReviewContext, passage: Span, taken: list[Span], outcome: EditOutcome
+    ) -> bool:
+        """Place the stored edits for ``passage``, if any review stored them."""
+        if self.edit_cache is None:
+            return False
+        cached = self.edit_cache.get(self._key(ctx, passage))
+        if cached is None:
+            return False
+        spans = [
+            Span(start=passage.start + e.start, end=passage.start + e.end)
+            for e in cached.edits
+            if e.start < e.end
+        ]
+        if len(spans) != len(cached.edits) or not all(passage.contains(s) for s in spans):
+            return False  # corrupt entry: edit afresh
+        for span, edit in zip(spans, cached.edits, strict=True):
+            taken.append(span)
+            outcome.findings.append(self._finding(ctx, span, edit.message, edit.suggestion))
+        outcome.reused_passages += 1
+        return True
+
+    def _store(self, ctx: ReviewContext, fresh: list[Span], found: list[Finding]) -> None:
+        """Keep the edits of each freshly edited passage, including "none"."""
+        if self.edit_cache is None:
+            return
+        for passage in fresh:
+            touching = [f for f in found if f.span is not None and f.span.overlaps(passage)]
+            edits = [
+                CachedEdit(
+                    start=f.span.start - passage.start,
+                    end=f.span.end - passage.start,
+                    message=f.message,
+                    suggestion=f.suggestion or "",
+                )
+                for f in touching
+                if f.span is not None and passage.contains(f.span)
+            ]
+            if len(edits) == len(touching):  # else an edit spans two passages
+                self.edit_cache.put(self._key(ctx, passage), CachedEdits(edits=edits))
+
     # -- steps -------------------------------------------------------------
 
-    async def _call(self, ctx: ReviewContext, chunk: Chunk, part: int, parts: int) -> LLMResponse:
+    async def _call(
+        self,
+        ctx: ReviewContext,
+        chunk: Chunk,
+        part: int,
+        parts: int,
+        targets: list[Span] | None = None,
+    ) -> LLMResponse:
         ctx.meter.require_tokens(estimate_tokens(chunk.text, ctx.style_guide))
         response = await ctx.llm.complete(
             build_messages(
@@ -196,6 +312,9 @@ class CopyEditAgent:
                 parts=parts,
                 style_guide=ctx.style_guide,
                 focus=ctx.focus,
+                targets=(
+                    [t.text_of(ctx.document.text) for t in targets] if targets is not None else None
+                ),
             ),
             schema=CopyEditOutput,
             model_tier=self.model_tier,
@@ -214,6 +333,7 @@ class CopyEditAgent:
         taken: list[Span],
         outcome: EditOutcome,
         quotations: list[Span],
+        targets: list[Span] | None = None,
     ) -> Finding | None:
         quote = item.quote.strip()
         if len(quote) > MAX_QUOTE_CHARS or len(item.suggestion) > 2 * MAX_QUOTE_CHARS:
@@ -226,6 +346,10 @@ class CopyEditAgent:
             outcome.unlocated += 1
             return None
         spans = [Span(start=s.start + chunk.start, end=s.end + chunk.start) for s in located.spans]
+        if targets is not None:
+            spans = [s for s in spans if any(t.contains(s) for t in targets)]
+            if not spans:
+                return None  # an edit outside the passages asked for: those are reused
         # A repeated quote maps to its first occurrence not already edited.
         span = next((s for s in spans if not any(s.overlaps(t) for t in taken)), None)
         if span is None:
@@ -242,12 +366,15 @@ class CopyEditAgent:
             return None
         taken.append(span)
         reason = item.reason.strip() or "Suggested wording change."
+        return self._finding(ctx, span, f"{item.category.capitalize()}: {reason}", suggestion)
+
+    def _finding(self, ctx: ReviewContext, span: Span, message: str, suggestion: str) -> Finding:
         return Finding(
             id=new_id("find"),
             agent=self.name,
             severity=Severity.STYLE,
             span=span,
-            message=f"{item.category.capitalize()}: {reason}",
+            message=message,
             suggestion=suggestion,
             claim_ids=[e.claim.id for e in ctx.ledger.claims_overlapping(span)],
         )

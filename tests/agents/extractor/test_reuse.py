@@ -14,11 +14,11 @@ from secondread.agents.extractor.prompts import build_messages
 from secondread.agents.extractor.reuse import (
     REUSE_VERSION,
     ClaimReuseStore,
-    is_contextual,
+    claim_context,
     segment,
 )
-from secondread.contracts import AddClaim, Claim, Document, Message
-from secondread.testing.fakes import FakeLLM, make_context
+from secondread.contracts import AddClaim, Claim, ClaimType, Document, Message
+from secondread.testing.fakes import FakeLLM, claim_for, make_context
 
 P1_S1 = "Acme Corp was founded in Ohio in 1990."
 P1_S2 = "It now employs 5,000 people."
@@ -119,11 +119,30 @@ def test_segment_keeps_a_hard_wrapped_sentence_whole():
     assert segment(wrapped)[0].key == segment(flat)[0].key
 
 
-def test_is_contextual():
-    assert is_contextual("Acme Corp now employs 5,000 people.", P1_S2)
-    assert not is_contextual(STANDALONE[P2_S1], P2_S1)
-    assert not is_contextual("", P1_S2)
-    assert is_contextual("The figure was 12 in 2019.", "The figure was 12.")
+def _context(text: str, quote: str, standalone: str = "") -> str:
+    claim = claim_for(Document.from_text(text), quote, ClaimType.FACTUAL, 0.5, id="c")
+    return claim_context(text, claim.model_copy(update={"standalone": standalone}))
+
+
+def test_claim_context_reaches_back_to_the_sentence_a_claim_leans_on():
+    text = (
+        "Football is popular. Messi's left foot is famous.\n\nFans adore him.\n\n"
+        "He won 5 titles. The bridge opened in 1932. It is long."
+    )
+    # Self-contained: only its own sentence.
+    opened = "The bridge opened in 1932."
+    assert _context(text, opened, opened) == opened
+    # The name comes from another paragraph.
+    assert _context(text, "He won 5 titles", "Messi won 5 titles.") == (
+        "Messi's left foot is famous. Fans adore him. He won 5 titles."
+    )
+    # A common noun can be the reference too.
+    assert _context(text, "It is long", "The bridge is long.") == f"{opened} It is long."
+    # Unresolved, or a name found nowhere: everything before it counts.
+    for standalone in ("", "He won 5 titles.", "Lionel won 5 titles."):
+        assert _context(text, "He won 5 titles", standalone).startswith("Football is popular.")
+    # Different wording that refers to nothing earlier changes nothing.
+    assert _context(text, opened, "The bridge was inaugurated in 1932.") == opened
 
 
 # -- the cases the issue lists ------------------------------------------------
@@ -266,6 +285,28 @@ async def test_pronoun_sentence_re_extracted_when_a_sentence_before_it_is_delete
     # "He adds..." borrowed "Ronaldo"; the deletion breaks the run of unchanged
     # sentences before it, so it is re-extracted (cautious by design).
     assert targets_of(llm) == [ASSISTS]
+
+
+async def test_subject_renamed_in_an_earlier_paragraph(store):
+    intro, foot = "Football is popular.", "Messi is a left footer."
+    won = "He won 5 Ballon d'Ors."
+    text = f"{intro}\n\n{foot}\n\n{won}\n"
+    said = {intro: intro, foot: foot, won: "Messi won 5 Ballon d'Ors."}
+    await extract(text, store, said)
+
+    # An edit above the sentence that names Messi changes nothing for "He".
+    new_intro = "Football is loved."
+    _, llm, _ = await extract(text.replace(intro, new_intro), store, {**said, new_intro: new_intro})
+    assert targets_of(llm) == [new_intro]
+
+    renamed = text.replace("Messi", "Ronaldo")
+    now = {
+        "Ronaldo is a left footer.": "Ronaldo is a left footer.",
+        won: "Ronaldo won 5 Ballon d'Ors.",
+    }
+    second, llm, _ = await extract(renamed, store, {intro: intro, **now})
+    assert targets_of(llm) == list(now)
+    assert by_text(second)[won].standalone == now[won]
 
 
 async def test_sentence_without_claims_is_reused_only_in_an_unchanged_paragraph(store):

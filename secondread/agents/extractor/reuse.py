@@ -7,24 +7,21 @@ few sentences change each time. This module keeps each claim with the sentence
 it was quoted from, so the next review re-extracts only what changed:
 
 - After a successful extraction, every sentence's claims are stored under a
-  hash of the sentence, with offsets relative to the sentence and a hash of its
-  paragraph. A sentence with no claims is stored too.
+  hash of the sentence, with offsets relative to the sentence. A sentence with
+  no claims is stored too, and reused only while its paragraph is unchanged.
 - On the next review, a sentence whose hash is stored reuses its claims if
-  either its paragraph is unchanged, or every stored claim is
-  **self-contained**: its standalone restatement adds no name or number that
-  the sentence itself lacks. A claim whose restatement resolved a pronoun or
-  reference from another sentence ("they" -> "Spain") is **contextual**. It
-  is reused while its whole paragraph is unchanged, or else when every name
-  and number it borrowed still appears in the unchanged sentences just before
-  it in the paragraph: the run of earlier sentences that are the same, in the
-  same order, as when it was stored, with no edited, new or deleted sentence
-  in between. Rename the subject, or insert a sentence between the subject and
-  the pronoun, and it is re-extracted; edit a sentence after it, and it is
-  reused. A sentence stored with no claims is reused only while its paragraph
-  is unchanged.
+  what they lean on is unchanged too. A claim is **self-contained** if its
+  standalone restatement takes nothing from another sentence. Otherwise ("He
+  won 5" restated as "Messi won 5") it leans on the text from the nearest
+  earlier sentence that supplies what it borrowed, in any paragraph, up to the
+  claim. Rename the subject there, or edit, insert or delete a sentence in
+  between, and the claim is re-extracted; edit anything above or after, and it
+  is reused. If the source cannot be found, it leans on everything before it
+  (see ``leans_from``).
 - Every other sentence is re-extracted, with the full draft as context.
 
-Only claims are reused: search, fetching and verdicts always run fresh.
+The fact-checker and devil's advocate use the same rule (``claim_context``) to
+decide whether a claim still means what it did.
 Entries live in one file per sentence hash, written atomically with owner-only
 permissions (directory 0700, files 0600). A file that does not parse, or was
 written by another ``REUSE_VERSION``, is ignored. Claims that span more than
@@ -50,12 +47,26 @@ from secondread.contracts.models import Claim, ClaimType, Span, utcnow
 
 log = logging.getLogger(__name__)
 
-REUSE_VERSION = "2"
+REUSE_VERSION = "3"
 """Bump when extraction or segmentation changes, so older entries are ignored."""
 
 _PARAGRAPH_RE = re.compile(r"\n[ \t]*\n")
 _SENTENCE_END_RE = re.compile(r"[.!?]+[\"'”’)\]]*(?=\s)|\n")
 _TERM_RE = re.compile(r"[A-Za-z0-9][\w'’-]*")
+_POSSESSIVE_RE = re.compile(r"['’]s?$")
+_REFERS_BACK_RE = re.compile(
+    r"\b(?:it|its|they|them|their|theirs|he|him|his|she|her|hers|this|that|these|those|"
+    r"former|latter|same|such|there|then)\b",
+    re.IGNORECASE,
+)
+_UNRESOLVED_RE = re.compile(
+    r"\W*(?:it|its|they|their|he|his|she|her|this|that|these|those)\b", re.IGNORECASE
+)
+"""A restatement that still opens with a pronoun."""
+_MIN_WORD_CHARS = 4
+"""Shorter lowercase words ("the", "won") say nothing about what a claim refers to."""
+DOCUMENT_START = "^"
+"""Stands for the start of the document in ``StoredClaim.leans_on``."""
 
 
 # ---------------------------------------------------------------------------
@@ -142,8 +153,12 @@ def segment(text: str) -> list[Sentence]:
     return sentences
 
 
+def _term(word: str) -> str:
+    return _POSSESSIVE_RE.sub("", word).casefold()
+
+
 def _terms(text: str) -> set[str]:
-    return {t.casefold() for t in _TERM_RE.findall(text)}
+    return {_term(t) for t in _TERM_RE.findall(text)}
 
 
 def borrowed_terms(standalone: str, sentence_text: str) -> set[str]:
@@ -151,22 +166,51 @@ def borrowed_terms(standalone: str, sentence_text: str) -> set[str]:
     ``standalone`` that the sentence itself lacks, casefolded."""
     own = _terms(sentence_text)
     return {
-        term.casefold()
+        _term(term)
         for term in _TERM_RE.findall(standalone)
-        if (term[0].isupper() or any(ch.isdigit() for ch in term)) and term.casefold() not in own
+        if (term[0].isupper() or any(ch.isdigit() for ch in term)) and _term(term) not in own
     }
 
 
-def is_contextual(standalone: str, sentence_text: str) -> bool:
-    """True if ``standalone`` names something (a capitalized word or a number) the
-    sentence itself does not: the restatement drew on another sentence."""
-    return bool(borrowed_terms(standalone, sentence_text))
+def leans_from(
+    text: str, sentences: Sequence[Sentence], index: int, own: str, standalone: str
+) -> int | None:
+    """Where the text a claim leans on starts, for a claim in ``sentences[index]``.
+
+    ``own`` is the text of the claim's sentence. Returns ``index`` for a
+    self-contained claim, an earlier index when the sentences from there on
+    supply everything its restatement borrowed, and None when it leans on
+    something that cannot be traced: then everything before it counts.
+    """
+    if not standalone.strip():
+        return None if _REFERS_BACK_RE.search(own) else index
+    if _UNRESOLVED_RE.match(standalone):
+        return None
+    names = borrowed_terms(standalone, own)
+    # Common nouns can be borrowed too ("it" -> "the bridge"). One that appears
+    # nowhere earlier is the extractor's own wording, not a reference.
+    earlier = _terms(text[: sentences[index].span.start])
+    words = {t for t in _terms(standalone) - _terms(own) if len(t) >= _MIN_WORD_CHARS}
+    needed = names | (words & earlier)
+    start = index
+    while needed and start > 0:
+        start -= 1
+        needed -= _terms(sentences[start].span.text_of(text))
+    return None if needed else start
 
 
-def _earlier_in_paragraph(sentences: Sequence[Sentence], index: int) -> list[Sentence]:
-    """The sentences before ``sentences[index]`` in its paragraph, in order."""
-    here = sentences[index]
-    return [s for s in sentences[:index] if s.paragraph == here.paragraph]
+def claim_context(text: str, claim: Claim) -> str:
+    """The part of ``text`` that gives ``claim`` its meaning: its own sentence,
+    from the sentence it leans on (see ``leans_from``). If this text and the
+    claim are unchanged, so is what the claim says."""
+    sentences = segment(text)
+    home = [i for i, s in enumerate(sentences) if s.span.overlaps(claim.span)]
+    if not home:
+        return _norm(text)
+    end = sentences[home[-1]].span.end
+    own = text[sentences[home[0]].span.start : end]
+    start = leans_from(text, sentences, home[0], own, claim.standalone)
+    return _norm(text[0 if start is None else sentences[start].span.start : end])
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +228,9 @@ class StoredClaim(BaseModel):
     type: ClaimType
     importance: float = Field(ge=0.0, le=1.0)
     standalone: str = ""
-    contextual: bool = False
+    leans_on: list[str] = Field(default_factory=list)
+    """Keys of the sentences the claim leans on, in order, up to the one just
+    before it; led by ``DOCUMENT_START`` if it leans on everything before it."""
 
 
 class SentenceEntry(BaseModel):
@@ -194,8 +240,6 @@ class SentenceEntry(BaseModel):
 
     version: str = REUSE_VERSION
     paragraph: str
-    before: list[str] = Field(default_factory=list)
-    """Keys of the sentences before this one in its paragraph, in order."""
     claims: list[StoredClaim] = Field(default_factory=list)
     saved_at: str = ""
 
@@ -230,49 +274,18 @@ class ReusePlan:
         return bool(touched) and all(s.span in fresh for s in touched)
 
 
-def _unchanged_run(entry: SentenceEntry, earlier: Sequence[Sentence]) -> list[Sentence]:
-    """The sentences just before this one that match, in order, the ones stored
-    before it: from the nearest back to the first edited, new or deleted one."""
-    run: list[Sentence] = []
-    stored = entry.before
-    for offset in range(1, min(len(earlier), len(stored)) + 1):
-        if earlier[-offset].key != stored[-offset]:
-            break
-        run.append(earlier[-offset])
-    return run
-
-
-def _sources_hold(
-    entry: SentenceEntry, sentence: Sentence, earlier: Sequence[Sentence], text: str
-) -> bool:
-    """True if every name or number the contextual claims borrowed still appears
-    in the unchanged run of sentences just before ``sentence``."""
-    sentence_text = sentence.span.text_of(text)
-    needed: set[str] = set()
-    for c in entry.claims:
-        if c.contextual:
-            needed |= borrowed_terms(c.standalone, sentence_text)
-    if not needed:
-        return True
-    available: set[str] = set()
-    for s in _unchanged_run(entry, earlier):
-        available |= _terms(s.span.text_of(text))
-    return needed <= available
-
-
 def _reusable(
-    entry: SentenceEntry, sentence: Sentence, text: str, earlier: Sequence[Sentence] = ()
+    entry: SentenceEntry, sentence: Sentence, earlier: Sequence[str]
 ) -> list[ReusedClaim] | None:
     """The entry's claims placed in ``text``, or None if they may not be reused.
 
-    ``earlier`` is the sentences before ``sentence`` in its paragraph now.
+    ``earlier`` is ``DOCUMENT_START`` and the keys of the sentences before
+    ``sentence`` now.
     """
-    if entry.paragraph != sentence.paragraph_key:
-        if not entry.claims:
-            return None
-        if any(c.contextual for c in entry.claims) and not _sources_hold(
-            entry, sentence, earlier, text
-        ):
+    if not entry.claims and entry.paragraph != sentence.paragraph_key:
+        return None
+    for c in entry.claims:
+        if c.leans_on and list(earlier[-len(c.leans_on) :]) != c.leans_on:
             return None
     length = sentence.span.end - sentence.span.start
     placed: list[ReusedClaim] = []
@@ -310,13 +323,10 @@ class ClaimReuseStore:
     def plan(self, text: str) -> ReusePlan:
         """Which claims of ``text`` can be reused and which sentences need extraction."""
         plan = ReusePlan(sentences=segment(text))
+        keys = [DOCUMENT_START, *(s.key for s in plan.sentences)]
         for i, sentence in enumerate(plan.sentences):
             entry = self._load(sentence.key)
-            placed = (
-                _reusable(entry, sentence, text, _earlier_in_paragraph(plan.sentences, i))
-                if entry is not None
-                else None
-            )
+            placed = _reusable(entry, sentence, keys[: i + 1]) if entry is not None else None
             if placed is None:
                 plan.fresh.append(sentence)
             else:
@@ -330,14 +340,16 @@ class ClaimReuseStore:
         A claim that does not lie inside a single sentence is not stored, and
         neither is any sentence it touches (it will be re-extracted next time).
         """
+        keys = [DOCUMENT_START, *(s.key for s in sentences)]
         by_sentence: dict[Span, list[StoredClaim]] = {s.span: [] for s in sentences}
         spanning: set[Span] = set()
         for claim in claims:
-            home = next((s for s in sentences if s.contains(claim.span)), None)
-            if home is None:
+            index = next((i for i, s in enumerate(sentences) if s.contains(claim.span)), None)
+            if index is None:
                 spanning.update(s.span for s in sentences if s.span.overlaps(claim.span))
                 continue
-            sentence_text = home.span.text_of(text)
+            home = sentences[index]
+            start = leans_from(text, sentences, index, home.span.text_of(text), claim.standalone)
             by_sentence[home.span].append(
                 StoredClaim(
                     start=claim.span.start - home.span.start,
@@ -345,17 +357,16 @@ class ClaimReuseStore:
                     type=claim.type,
                     importance=claim.importance,
                     standalone=claim.standalone,
-                    contextual=is_contextual(claim.standalone, sentence_text),
+                    leans_on=keys[0 if start is None else start + 1 : index + 1],
                 )
             )
         written = 0
         stamp = utcnow().isoformat()
-        for i, sentence in enumerate(sentences):
+        for sentence in sentences:
             if sentence.span in spanning:
                 continue
             entry = SentenceEntry(
                 paragraph=sentence.paragraph_key,
-                before=[s.key for s in _earlier_in_paragraph(sentences, i)],
                 claims=by_sentence[sentence.span],
                 saved_at=stamp,
             )

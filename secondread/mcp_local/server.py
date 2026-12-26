@@ -184,8 +184,8 @@ def create_server(
         use_cache: Annotated[
             bool,
             Field(
-                description="Reuse searches, pages and verdicts from a review of the same "
-                "claims in the last day (default true). Set false to check everything afresh."
+                description="Reuse results from a review in the last day for the parts of the "
+                "draft that did not change (default true). Set false to check everything afresh."
             ),
         ] = True,
     ) -> str:

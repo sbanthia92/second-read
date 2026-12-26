@@ -21,8 +21,8 @@ function, `secondread.pipeline.run_review`:
 - a command line, `secondread review` (`secondread/cli/`).
 
 Nothing is hosted and no data goes to the project's author. The report is not
-kept; by default, extracted claims and a 24-hour cache of searches, pages and
-verdicts stay on the user's machine (see the README's Privacy section).
+kept; by default, extracted claims and a 24-hour cache of searches, pages, verdicts,
+counter-evidence and copy edits stay on the user's machine (see the README's Privacy section).
 Document text goes to Anthropic; claim-derived search queries, and up to eight
 sentences for the originality check, go to Tavily, all under the user's keys.
 CVE IDs and RFC numbers are looked up at NVD and the RFC Editor, with no key.
@@ -139,6 +139,13 @@ lookup falls back to search. A claim with sources that do not back it
 is "unsupported", and so is a statistic no source states and the draft does not
 link to; any other claim with no adequate source is "could not verify", at lower
 severity. The rules in detail are in [design.md](design.md).
+
+**Re-reviews.** The fact-checker, devil's advocate and copy editor skip the
+parts of a draft that did not change since a review in the last day: they replay
+the stored counter-evidence, edits, or verdict (verified and wrong claims; the rest
+are always checked again; `providers/cache.py`). Cache keys
+cover the text, the model, the profile and a hash of the prompts and rules. What
+counts as changed is in [design.md](design.md#re-review).
 
 ## Trust and failure
 

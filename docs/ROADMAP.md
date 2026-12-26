@@ -129,6 +129,14 @@ can use Second Read.
 
 ## Shipped
 
+- Re-check only what changed: within a day, a re-review reuses the verdicts of
+  verified and wrong claims that did not change, the counter-evidence for
+  unchanged claims, and copy edits for unchanged passages. Claims that were
+  unsupported or could not be verified are always checked again. Also fixed: a
+  claim about "he" or "it" kept the old name when the subject was renamed in an
+  earlier paragraph; and cached verdicts did not record which model gave them, so a review with
+  another model reused them. Saving not yet measured
+  (`scripts/check_review_cache.py`).
 - Pull request fact-check: the plugin's `/second-read:fact-check-pr` checks the
   facts in a PR's description and changed docs, not its code. No new key and no
   setup in the repository. A GitHub Action that runs it on every PR is left out

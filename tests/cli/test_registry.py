@@ -515,6 +515,13 @@ async def test_review_cache_wraps_search_fetch_and_fact_check(tmp_path: Path) ->
         assert factcheck.verdict_cache is not None
         assert factcheck.verdict_cache.cache.directory == tmp_path / "review" / "verdicts"
         assert factcheck.verdict_cache.cache.ttl == timedelta(hours=12)
+        advocate = registry.get(AgentName.DEVILS_ADVOCATE)
+        assert isinstance(advocate, DevilsAdvocateAgent) and advocate.research_cache is not None
+        assert advocate.research_cache.cache.directory == tmp_path / "review" / "counter"
+        copyedit = registry.get(AgentName.COPYEDIT)
+        assert isinstance(copyedit, CopyEditAgent) and copyedit.edit_cache is not None
+        assert copyedit.edit_cache.cache.directory == tmp_path / "review" / "edits"
+        assert copyedit.edit_cache.cache.ttl == timedelta(hours=12)
         _assert_no_keys(repr(search) + repr(fetcher))
         assert not (tmp_path / "review").exists()  # created on first store only
     finally:
@@ -658,11 +665,16 @@ async def test_without_review_cache_unwraps_and_leaves_the_original(tmp_path: Pa
         assert isinstance(bare.fetcher, HttpFetcher)
         factcheck = bare.get(AgentName.FACTCHECK)
         assert isinstance(factcheck, FactCheckAgent) and factcheck.verdict_cache is None
+        advocate, copyedit = bare.get(AgentName.DEVILS_ADVOCATE), bare.get(AgentName.COPYEDIT)
+        assert isinstance(advocate, DevilsAdvocateAgent) and advocate.research_cache is None
+        assert isinstance(copyedit, CopyEditAgent) and copyedit.edit_cache is None
         assert bare.words_per_deep_claim == registry.words_per_deep_claim
         # The original keeps its caches (the MCP server reuses it).
         assert isinstance(registry.search, CachingSearchClient)
         original = registry.get(AgentName.FACTCHECK)
         assert isinstance(original, FactCheckAgent) and original.verdict_cache is not None
+        kept = registry.get(AgentName.COPYEDIT)
+        assert isinstance(kept, CopyEditAgent) and kept.edit_cache is not None
     finally:
         await aclose_registry(registry)
 
