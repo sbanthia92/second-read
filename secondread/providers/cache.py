@@ -1,4 +1,4 @@
-"""Local review cache: search results, fetched pages and fact-check verdicts (issue #13).
+"""Local review cache: searches, pages, verdicts, counter-evidence and copy edits (issue #13).
 
 Reviewing the same draft again used to re-run every search, page fetch and
 verdict, even for claims that had not changed. That cost money, and a new
@@ -15,6 +15,10 @@ machine only:
 - ``VerdictCache`` stores one fact-check verdict per key; the fact-checker
   builds the key from the claim, its context, the model, the prompt version and
   the profile (see ``secondread.agents.factcheck.agent``).
+- ``ResultCache`` is the general form. The devil's advocate keeps the
+  counter-evidence it gathered for a claim in one (``CachedResearch``) and the
+  copy editor its edits to a passage in another (``CachedEdits``), so a
+  re-review pays only for what changed in the draft.
 
 Entries are JSON files named by a SHA-256 hash of their key, written
 atomically with owner-only permissions (directories 0700, files 0600). An entry
@@ -32,6 +36,7 @@ import json
 import logging
 import os
 import tempfile
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -43,6 +48,7 @@ from secondread.contracts import (
     FetchedPage,
     Fetcher,
     Finding,
+    ModelTier,
     ResearchStep,
     SearchClient,
     SearchResult,
@@ -56,13 +62,19 @@ __all__ = [
     "CACHE_VERSION",
     "DEFAULT_SEARCH_HOURS",
     "DEFAULT_VERDICT_HOURS",
+    "CachedEdit",
+    "CachedEdits",
+    "CachedResearch",
     "CachedVerdict",
     "CachingFetcher",
     "CachingSearchClient",
     "DiskCache",
+    "ResultCache",
     "VerdictCache",
     "cache_hits",
+    "model_id",
     "peek_search",
+    "source_version",
 ]
 
 CACHE_VERSION = "2"
@@ -174,6 +186,44 @@ def peek_search(search: object, query: str, k: int) -> list[SearchResult] | None
 
 _WRAPPED_ATTRS = ("inner", "_inner")
 _MAX_WRAPPERS = 8
+
+
+def model_id(llm: object, tier: ModelTier, tags: Iterable[str]) -> str:
+    """Which model (and effort) answers the prompts ``tags``, for a cache key.
+
+    ``tier`` is the tier the caller asks for; an adapter may move a prompt to
+    another one (``tag_tiers``). Follows ``inner``/``_inner`` through wrappers
+    such as the orchestrator's auth watch, which do not expose the model.
+    """
+    current = llm
+    for _ in range(_MAX_WRAPPERS):
+        if hasattr(current, "model_for"):
+            break
+        inner = next((getattr(current, a) for a in _WRAPPED_ATTRS if hasattr(current, a)), None)
+        if inner is None:
+            break
+        current = inner
+    model_for = getattr(current, "model_for", None)
+    tiers = getattr(current, "tag_tiers", {})
+    efforts = getattr(current, "tag_effort", {})
+    answers = []
+    for tag in tags:
+        used = tiers.get(tag, tier)
+        model = model_for(used) if callable(model_for) else ""
+        answers.append(f"{tag}={used}:{model}:{efforts.get(tag, '')}")
+    return f"{type(current).__name__}:{','.join(answers)}"
+
+
+def source_version(files: Iterable[Path]) -> str:
+    """A hash of ``files``. In a cache key, it retires every entry when the
+    prompts or rules those files define are edited."""
+    digest = hashlib.sha256()
+    for path in files:
+        try:
+            digest.update(path.read_bytes())
+        except OSError:
+            digest.update(path.name.encode())
+    return digest.hexdigest()[:16]
 
 
 def cache_hits(client: object) -> int:
@@ -321,36 +371,80 @@ class CachedVerdict(BaseModel):
     saved_at: datetime = Field(default_factory=utcnow)
 
 
-class VerdictCache:
-    """Fact-check verdicts keyed by a caller-built key (see ``DiskCache.key_of``)."""
+class CachedResearch(BaseModel):
+    """The counter-evidence the devil's advocate gathered for one claim."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence: list[Evidence] = Field(default_factory=list)
+    steps: list[ResearchStep] = Field(default_factory=list)
+    saved_at: datetime = Field(default_factory=utcnow)
+
+
+class CachedEdit(BaseModel):
+    """One copy edit, with offsets relative to its passage."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    message: str
+    suggestion: str
+
+
+class CachedEdits(BaseModel):
+    """Every copy edit suggested for one passage; often none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    edits: list[CachedEdit] = Field(default_factory=list)
+
+
+class ResultCache[M: BaseModel]:
+    """``model`` values keyed by a caller-built key (see ``DiskCache.key_of``)."""
 
     def __init__(
-        self, directory: str | os.PathLike[str], *, ttl_hours: float = DEFAULT_VERDICT_HOURS
+        self,
+        directory: str | os.PathLike[str],
+        model: type[M],
+        *,
+        label: str,
+        ttl_hours: float = DEFAULT_VERDICT_HOURS,
     ) -> None:
-        self.cache = DiskCache(directory, ttl=timedelta(hours=ttl_hours), label="verdict")
+        self.model = model
+        self.cache = DiskCache(directory, ttl=timedelta(hours=ttl_hours), label=label)
 
-    def get(self, key: str) -> CachedVerdict | None:
-        """The verdict stored under ``key`` if it is fresh, else None."""
+    def get(self, key: str) -> M | None:
+        """The value stored under ``key`` if it is fresh, else None."""
         raw = self.cache.get(key)
         if raw is None:
             return None
         try:
-            return CachedVerdict.model_validate(raw)
+            return self.model.model_validate(raw)
         except ValidationError:
-            log.info("verdict cache: ignoring unreadable entry (ValidationError)")
+            log.info("%s cache: ignoring unreadable entry (ValidationError)", self.cache.label)
             return None
 
-    def put(self, key: str, verdict: CachedVerdict) -> bool:
-        """Store ``verdict`` under ``key``."""
-        return self.cache.put(key, verdict.model_dump(mode="json"))
+    def put(self, key: str, value: M) -> bool:
+        """Store ``value`` under ``key``."""
+        return self.cache.put(key, value.model_dump(mode="json"))
 
-    def stored(self) -> list[CachedVerdict]:
-        """Every fresh, readable verdict in the cache (for checks and inspection)."""
-        out: list[CachedVerdict] = []
+    def stored(self) -> list[M]:
+        """Every fresh, readable value in the cache (for checks and inspection)."""
+        out: list[M] = []
         if not self.cache.directory.is_dir():
             return out
         for path in sorted(self.cache.directory.glob("*.json")):
-            verdict = self.get(path.stem)
-            if verdict is not None:
-                out.append(verdict)
+            value = self.get(path.stem)
+            if value is not None:
+                out.append(value)
         return out
+
+
+class VerdictCache(ResultCache[CachedVerdict]):
+    """Fact-check verdicts. One verdict may be stored under several keys."""
+
+    def __init__(
+        self, directory: str | os.PathLike[str], *, ttl_hours: float = DEFAULT_VERDICT_HOURS
+    ) -> None:
+        super().__init__(directory, CachedVerdict, label="verdict", ttl_hours=ttl_hours)

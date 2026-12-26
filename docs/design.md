@@ -248,14 +248,31 @@ is unchanged. Trade-off: the context test is a heuristic, multi-sentence claims
 and scanned headings are re-extracted, reuse ignores profile and focus, and
 stored claims stay on disk until the folder is deleted.
 
-**Review cache.** A re-review reuses search results, fetched pages and
-fact-check verdicts for unchanged claims for 24 hours by default, from
-owner-only local files. "Could not verify" verdicts are never stored, conflict
-rules and the report always re-run, and the report says what was reused.
-`--no-cache` or `use_cache: false` bypass it, and evals turn it off. Why:
-repeated searches cost money, and a new search can surface different evidence,
-most of the variance left once claims are reused. Measured on PR #60's cache check run (December 9, 2026): a second review of the same draft cost $0.40 against $0.72 (about 45% less), with fact-check tokens 205K to 89K and searches 22 to 6. Trade-off: the same limits as
-claim reuse for deciding what is unchanged.
+**Review cache.** For 24 hours by default, a re-review reuses search results,
+fetched pages, verdicts, counter-evidence and copy edits for the parts of the
+draft that did not change, from owner-only local files. Structure, the plan,
+the counter-case's final write-up, conflict rules and the report always re-run,
+and the report says what was reused. `--no-cache` or `use_cache: false` bypass
+it, and evals turn it off. Why: repeated work costs money, and a new search can
+surface different evidence, most of the variance left once claims are reused.
+Measured when only verdicts, searches and pages were reused (PR #60, December 9,
+2026): a second review of the same draft cost $0.40 against $0.72 (about 45%
+less), with fact-check tokens 205K to 89K and searches 22 to 6. The wider reuse
+is not yet measured.
+
+**What counts as changed depends on the verdict.** A verified claim is tied to
+its own sentence, plus the earlier ones it leans on; a flagged claim is tied to
+its whole paragraph, because the author often fixes a problem beside the claim
+(a source, a qualifier). "Could not verify" is reused too, unless the research
+was cut short or most of its pages could not be read: before, those claims were
+researched again on every pass even when nothing had changed. Trade-offs: a
+later sentence that changes what a verified claim means does not trigger a new
+check, and a source published within the day is missed until the entry expires.
+
+**Copy edits are kept per passage.** Only changed paragraphs, headings and list
+items go to the model for editing, with the whole draft as context. A first
+review sends the same prompt as before. Trade-off: a consistency fix that spans
+changed and unchanged passages can be missed.
 
 ### Product shape
 

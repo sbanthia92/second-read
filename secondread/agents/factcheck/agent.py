@@ -14,11 +14,20 @@ failures degrade the affected claims to ``unchecked`` and set
 ``AgentResult.error``, as does a run where most page fetches failed; the job
 never fails because of the fact-checker.
 
-With a ``VerdictCache`` (the review cache, issue #13), a claim whose text,
-surrounding context, model, prompt version, profile and research depth match
-a stored verdict reuses it and skips research entirely. After research, every
-verdict except "could not verify" and unchecked ones is stored. Edit the
-claim or its paragraph and it is checked again.
+With a ``VerdictCache`` (the review cache, issue #13), a claim that did not
+change reuses its stored verdict and skips research entirely. The key covers
+the claim, its context, the model, the prompt version and the profile. What
+counts as a change depends on the verdict (see ``lookup_keys``):
+
+- **Verified:** the claim's own sentence, plus the sentences before it in the
+  paragraph if it leans on them ("They won it"). Editing another sentence does
+  not buy a second check of a fact that already held.
+- **Wrong, unsupported, could not verify:** anything in the paragraph. The
+  author may have fixed the problem next to the claim (a source link, a
+  qualifier), so any edit there checks it again.
+
+Unchecked claims, errors, and "could not verify" from research that was cut
+short or mostly could not read its pages are never stored.
 """
 
 from __future__ import annotations
@@ -26,10 +35,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
-import hashlib
+import re
 from collections import Counter
 from pathlib import Path
 
+from secondread.agents.extractor.reuse import is_contextual, segment
 from secondread.agents.factcheck import prompts
 from secondread.agents.factcheck.research import (
     ClaimOutcome,
@@ -66,7 +76,13 @@ from secondread.contracts import (
     Verdict,
     new_id,
 )
-from secondread.providers.cache import CachedVerdict, DiskCache, VerdictCache
+from secondread.providers.cache import (
+    CachedVerdict,
+    DiskCache,
+    VerdictCache,
+    model_id,
+    source_version,
+)
 
 DEFAULT_MAX_CLAIMS = 20
 DEFAULT_DEEP_CLAIMS = 5
@@ -93,46 +109,93 @@ _PROMPT_FILES = ("prompts.py", "schemas.py", "research.py", "sources.py", "agent
 @functools.cache
 def prompt_version() -> str:
     """A hash of the fact-check prompts and verdict rules (``_PROMPT_FILES``)."""
-    digest = hashlib.sha256()
     here = Path(__file__).parent
-    for name in _PROMPT_FILES:
-        try:
-            digest.update((here / name).read_bytes())
-        except OSError:
-            digest.update(name.encode())
-    return digest.hexdigest()[:16]
+    return source_version(here / name for name in _PROMPT_FILES)
 
 
-def _model_id(llm: object) -> str:
-    """Which model (and assessment effort) judges claims, for the verdict cache key."""
-    model_for = getattr(llm, "model_for", None)
-    model = model_for(ModelTier.MID) if callable(model_for) else ""
-    effort = getattr(llm, "tag_effort", {}).get(prompts.TAG_ASSESS, "")
-    key = f"{type(llm).__name__}:{model}:{effort}"
-    # Prompts moved to another tier change who judges, so they change the key.
-    tag_tiers = getattr(llm, "tag_tiers", {})
-    moved = sorted(
-        f"{tag}={model_for(tier) if callable(model_for) else tier}"
-        for tag, tier in tag_tiers.items()
-        if tag in (prompts.TAG_ASSESS, prompts.TAG_JUDGE)
-    )
-    return f"{key}:{','.join(moved)}" if moved else key
+_REFERS_BACK = re.compile(
+    r"\b(?:it|its|they|them|their|theirs|he|him|his|she|her|hers|this|that|these|those|"
+    r"former|latter|same|such|there|then)\b",
+    re.IGNORECASE,
+)
 
 
-def verdict_key(ctx: ReviewContext, claim: Claim, *, deep: bool, check_support: bool) -> str:
-    """The verdict cache key for ``claim`` in this review."""
-    context = surrounding_context(ctx.document.text, claim.span.start, claim.span.end)
+def own_context(text: str, claim: Claim) -> str:
+    """The part of ``text`` that gives ``claim`` its meaning: its own sentence,
+    and, if it leans on them, the title and the sentences before it in its
+    paragraph.
+
+    It leans on them if its standalone form names something its sentence does
+    not, or if it holds a word that may refer back. Such a word often does not
+    ("said that"); treating it as if it did only costs a fresh check.
+    """
+    home = [s for s in segment(text) if s.span.overlaps(claim.span)]
+    if not home:
+        return surrounding_context(text, claim.span.start, claim.span.end)
+    start, end = home[0].span.start, home[-1].span.end
+    own = text[start:end]
+    if not (is_contextual(claim.standalone, own) or _REFERS_BACK.search(own)):
+        return " ".join(own.split())
+    title = " ".join(text.strip().split("\n", 1)[0].split())
+    return f"{title}\n{' '.join(text[home[0].paragraph.start : end].split())}"
+
+
+def verdict_key(
+    ctx: ReviewContext,
+    claim: Claim,
+    *,
+    deep: bool | None,
+    check_support: bool,
+    context: str | None = None,
+) -> str:
+    """The verdict cache key for ``claim`` in this review.
+
+    ``deep`` is the research depth, or None for a verdict that holds at any
+    depth. ``context`` defaults to the claim's paragraph and the title.
+    """
+    if context is None:
+        context = surrounding_context(ctx.document.text, claim.span.start, claim.span.end)
     return DiskCache.key_of(
         "verdict",
         claim.text,
         claim.standalone,
         context,
-        _model_id(ctx.llm),
+        model_id(ctx.llm, ModelTier.MID, (prompts.TAG_ASSESS, prompts.TAG_JUDGE)),
         prompt_version(),
         ctx.profile.value,
         deep,
         check_support,
     )
+
+
+def _own_key(ctx: ReviewContext, claim: Claim, *, check_support: bool) -> str:
+    context = "own\n" + own_context(ctx.document.text, claim)
+    return verdict_key(ctx, claim, deep=None, check_support=check_support, context=context)
+
+
+def lookup_keys(ctx: ReviewContext, claim: Claim, *, deep: bool, check_support: bool) -> list[str]:
+    """Every key a usable verdict for ``claim`` may be stored under.
+
+    A verified or wrong verdict met the evidence rules, so the depth it took
+    does not matter. An open one counts only if its research was at least as
+    deep as this review's plan asks for.
+    """
+    key = functools.partial(verdict_key, ctx, claim, check_support=check_support)
+    keys = [key(deep=None), key(deep=True)]
+    if not deep:
+        keys.append(key(deep=False))
+    return [*keys, _own_key(ctx, claim, check_support=check_support)]
+
+
+def storage_keys(
+    ctx: ReviewContext, claim: Claim, verdict: Verdict, *, deep: bool, check_support: bool
+) -> list[str]:
+    """The keys to store ``verdict`` under (see ``lookup_keys``)."""
+    settled = verdict in (Verdict.VERIFIED, Verdict.WRONG)
+    keys = [verdict_key(ctx, claim, deep=None if settled else deep, check_support=check_support)]
+    if verdict is Verdict.VERIFIED:
+        keys.append(_own_key(ctx, claim, check_support=check_support))
+    return keys
 
 
 def _replay(claim: Claim, cached: CachedVerdict) -> ClaimOutcome:
@@ -168,10 +231,15 @@ def _replay(claim: Claim, cached: CachedVerdict) -> ClaimOutcome:
     return outcome
 
 
-def _storable(outcome: ClaimOutcome, claim: Claim) -> CachedVerdict | None:
-    """``outcome`` as a cache entry, or None if it must not be reused."""
-    if outcome.error or outcome.could_not_confirm:
+def _storable(research: ClaimResearch) -> CachedVerdict | None:
+    """The research's outcome as a cache entry, or None if it must not be reused."""
+    outcome, claim = research.outcome, research.claim
+    if outcome.error:
         return None
+    if outcome.could_not_confirm and (
+        research.cut_short or len(research.fetch_failures) > research.fetches * FETCH_FAILURE_SHARE
+    ):
+        return None  # it may be confirmed next time: more budget, pages that load
     if outcome.verdict not in (Verdict.VERIFIED, Verdict.WRONG, Verdict.UNSUPPORTED):
         return None
     verdicts = [u for u in outcome.updates if isinstance(u, SetVerdict)]
@@ -265,20 +333,18 @@ class FactCheckAgent:
         skipped: list[Claim] = []
         for index, claim in enumerate(claims):
             (selected if index < self.max_claims or claim.id in deep_ids else skipped).append(claim)
-        # Review cache: a stored verdict for the same claim in the same context
-        # skips research (and triage) for that claim.
-        keys: dict[str, str] = {}
+        # Review cache: a stored verdict for an unchanged claim skips research
+        # (and triage) for that claim.
         reused: dict[str, ClaimOutcome] = {}
         if self.verdict_cache is not None:
             for claim in selected:
-                key = verdict_key(
+                for key in lookup_keys(
                     ctx, claim, deep=claim.id in deep_ids, check_support=self.check_citations
-                )
-                cached = self.verdict_cache.get(key)
-                if cached is None:
-                    keys[claim.id] = key
-                else:
-                    reused[claim.id] = _replay(claim, cached)
+                ):
+                    cached = self.verdict_cache.get(key)
+                    if cached is not None:
+                        reused[claim.id] = _replay(claim, cached)
+                        break
             if reused:
                 ctx.emit_progress(
                     ProgressEvent(
@@ -355,10 +421,17 @@ class FactCheckAgent:
 
         if self.verdict_cache is not None:
             for research in researches:
-                entry = _storable(research.outcome, research.claim)
-                stored_key = keys.get(research.claim.id)
-                if entry is not None and stored_key is not None:
-                    self.verdict_cache.put(stored_key, entry)
+                entry = _storable(research)
+                if entry is None:
+                    continue
+                for key in storage_keys(
+                    ctx,
+                    research.claim,
+                    entry.verdict,
+                    deep=research.deep,
+                    check_support=self.check_citations,
+                ):
+                    self.verdict_cache.put(key, entry)
 
         updates: list[LedgerUpdate] = []
         findings = []

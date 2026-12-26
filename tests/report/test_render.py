@@ -401,6 +401,10 @@ def test_reuse_line_wording() -> None:
     assert format_reuse(
         CacheSummary(reused_verdicts=2, cached_searches=5, cached_pages=0, checked_claims=1)
     ) == ("Reused from recent reviews: 2 verdicts, 5 searches, 0 pages; 1 claim checked again.")
+    assert format_reuse(CacheSummary(reused_research=1, reused_passages=4)) == (
+        "Reused from recent reviews: 0 verdicts, counter-evidence for 1 claim, copy edits for "
+        "4 passages, 0 searches, 0 pages; 0 claims checked again."
+    )
 
 
 def test_reuse_line_is_last_in_every_format_and_absent_without_reuse() -> None:

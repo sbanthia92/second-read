@@ -18,9 +18,9 @@ local MCP server (``secondread.mcp_local.wiring``) call. It reads:
 | ``SECONDREAD_CITATION_CHECK`` | ``on`` / ``off``: check each cited excerpt (default off) |
 | ``SECONDREAD_EXTRACTION_CACHE`` | directory: reuse claims for a re-review of the same text |
 | ``SECONDREAD_CLAIM_REUSE`` | ``off`` or a directory: reuse claims of unchanged sentences |
-| ``SECONDREAD_REVIEW_CACHE`` | ``off`` or a directory: reuse searches, pages and verdicts |
+| ``SECONDREAD_REVIEW_CACHE`` | ``off`` or a directory: reuse the results of recent reviews |
 | ``SECONDREAD_SEARCH_CACHE_HOURS`` | hours to reuse searches and pages (default 24) |
-| ``SECONDREAD_VERDICT_CACHE_HOURS`` | hours to reuse fact-check verdicts (default 24) |
+| ``SECONDREAD_VERDICT_CACHE_HOURS`` | hours to reuse verdicts, counter-evidence and copy edits |
 | ``SECONDREAD_PROMPT_CACHE`` | ``on`` / ``off``: cache system prompts (default on) |
 
 The model provider is Anthropic. Search uses Tavily when ``TAVILY_API_KEY``
@@ -70,8 +70,11 @@ from secondread.orchestrator.planning import WORDS_PER_DEEP_CLAIM
 from secondread.providers.cache import (
     DEFAULT_SEARCH_HOURS,
     DEFAULT_VERDICT_HOURS,
+    CachedEdits,
+    CachedResearch,
     CachingFetcher,
     CachingSearchClient,
+    ResultCache,
     VerdictCache,
 )
 
@@ -212,7 +215,7 @@ def default_claim_reuse_dir(env: Mapping[str, str]) -> str | None:
 REVIEW_CACHE_ENV = "SECONDREAD_REVIEW_CACHE"
 REVIEW_CACHE_SUBDIR = ("secondread", "review")
 """Default review cache: ``$XDG_CACHE_HOME/secondread/review``, else
-``~/.cache/secondread/review``, with ``search``, ``pages`` and ``verdicts`` inside."""
+``~/.cache/secondread/review``, with one folder per ``REVIEW_CACHE_PARTS`` inside."""
 SEARCH_CACHE_HOURS_ENV = "SECONDREAD_SEARCH_CACHE_HOURS"
 VERDICT_CACHE_HOURS_ENV = "SECONDREAD_VERDICT_CACHE_HOURS"
 
@@ -234,16 +237,17 @@ def review_cache_dir(env: Mapping[str, str]) -> str | None:
     return default_review_cache_dir(env)
 
 
-REVIEW_CACHE_PARTS = ("search", "pages", "verdicts")
-"""The review cache's subfolders: searches, fetched pages and verdicts."""
+REVIEW_CACHE_PARTS = ("search", "pages", "verdicts", "counter", "edits")
+"""The review cache's subfolders: searches, fetched pages, verdicts, the devil's
+advocate's counter-evidence and copy edits."""
 
 
 def clear_review_cache(directory: str | os.PathLike[str]) -> int:
     """Delete the review cache's entries under ``directory``; returns how many.
 
     Only ``*.json`` entries (and leftover temporary files) inside the
-    ``search``, ``pages`` and ``verdicts`` subfolders are removed, then those
-    subfolders if they are empty: never anything else, even when the setting
+    ``REVIEW_CACHE_PARTS`` subfolders are removed, then those subfolders if
+    they are empty: never anything else, even when the setting
     points at a folder that holds other files.
     """
     removed = 0
@@ -261,8 +265,8 @@ def clear_review_cache(directory: str | os.PathLike[str]) -> int:
 
 
 def without_review_cache(registry: AgentRegistry) -> AgentRegistry:
-    """``registry`` with the review cache bypassed: no cached searches, pages or
-    verdicts are read, and nothing new is stored."""
+    """``registry`` with the review cache bypassed: nothing cached is read, and
+    nothing new is stored."""
     search = registry.search
     if isinstance(search, CachingSearchClient):
         search = search.inner
@@ -274,6 +278,12 @@ def without_review_cache(registry: AgentRegistry) -> AgentRegistry:
         if isinstance(agent, FactCheckAgent) and agent.verdict_cache is not None:
             agent = copy.copy(agent)
             agent.verdict_cache = None
+        elif isinstance(agent, DevilsAdvocateAgent) and agent.research_cache is not None:
+            agent = copy.copy(agent)
+            agent.research_cache = None
+        elif isinstance(agent, CopyEditAgent) and agent.edit_cache is not None:
+            agent = copy.copy(agent)
+            agent.edit_cache = None
         agents[name] = agent
     return AgentRegistry(
         llm=registry.llm,
@@ -506,7 +516,7 @@ def default_agents(
     check_citations: bool = CITATION_CHECK_DEFAULT,
     extraction_cache: str | None = None,
     claim_reuse: str | None = None,
-    verdict_cache: str | None = None,
+    review_cache: str | None = None,
     verdict_cache_hours: float = DEFAULT_VERDICT_HOURS,
 ) -> list[Agent]:
     """The six real agents with their default settings.
@@ -514,9 +524,10 @@ def default_agents(
     ``extraction_cache`` (a directory) wraps the extractor in
     ``CachingExtractor``, so a re-review of the same text reuses its claims.
     ``claim_reuse`` (a directory) lets the extractor reuse the claims of
-    unchanged sentences (``ClaimReuseStore``). ``verdict_cache`` (a directory)
-    lets the fact-checker reuse verdicts for unchanged claims for
-    ``verdict_cache_hours`` (``VerdictCache``). All are off here;
+    unchanged sentences (``ClaimReuseStore``). ``review_cache`` (a directory)
+    lets the fact-checker reuse verdicts, the devil's advocate counter-evidence
+    and the copy editor edits for the unchanged parts of a draft, for
+    ``verdict_cache_hours``. All are off here;
     ``build_registry_from_env`` turns claim reuse and the review cache on by
     default.
     """
@@ -524,19 +535,23 @@ def default_agents(
     extractor: Agent = ExtractorAgent(model_tier=AGENT_TIERS["extractor"], reuse=store)
     if extraction_cache:
         extractor = CachingExtractor(extractor, extraction_cache)
+    verdicts: VerdictCache | None = None
+    research: ResultCache[CachedResearch] | None = None
+    edits: ResultCache[CachedEdits] | None = None
+    if review_cache:
+        root, hours = Path(review_cache), verdict_cache_hours
+        verdicts = VerdictCache(root / "verdicts", ttl_hours=hours)
+        research = ResultCache(root / "counter", CachedResearch, label="counter", ttl_hours=hours)
+        edits = ResultCache(root / "edits", CachedEdits, label="edits", ttl_hours=hours)
     return [
         extractor,
         FactCheckAgent(
             memory_first=memory_first,
             check_citations=check_citations,
-            verdict_cache=(
-                VerdictCache(verdict_cache, ttl_hours=verdict_cache_hours)
-                if verdict_cache
-                else None
-            ),
+            verdict_cache=verdicts,
         ),
-        DevilsAdvocateAgent(model_tier=advocate_tier),
-        CopyEditAgent(model_tier=AGENT_TIERS["copyedit"]),
+        DevilsAdvocateAgent(model_tier=advocate_tier, research_cache=research),
+        CopyEditAgent(model_tier=AGENT_TIERS["copyedit"], edit_cache=edits),
         StructureAgent(),
         OriginalityAgent(recognise_quotes=True),
     ]
@@ -639,9 +654,7 @@ def build_registry_from_env(env: Mapping[str, str] | None = None) -> AgentRegist
             check_citations=config.check_citations,
             extraction_cache=config.extraction_cache,
             claim_reuse=config.claim_reuse,
-            verdict_cache=(
-                os.path.join(config.review_cache, "verdicts") if config.review_cache else None
-            ),
+            review_cache=config.review_cache,
             verdict_cache_hours=config.verdict_cache_hours,
         ),
         words_per_deep_claim=WORDS_PER_DEEP_CLAIM if config.deep_by_length else None,

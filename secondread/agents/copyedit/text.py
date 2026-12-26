@@ -5,6 +5,7 @@
   quotes and locate them here). Adapted from the extractor's locator; this
   copy has no elision matching, because a copy-edit span must cover exactly
   the quoted passage.
+- ``passages``: the paragraphs, headings and list items of a text.
 - ``split_into_chunks``: contiguous, gap-free chunks for long documents.
 - ``headings`` / ``title_span``: markdown heading spans, used to anchor
   structure findings about missing content.
@@ -21,6 +22,7 @@ import secrets
 from dataclasses import dataclass
 from enum import StrEnum
 
+from secondread.agents.extractor.lines import closing_breaks
 from secondread.contracts.models import Span
 
 # ---------------------------------------------------------------------------
@@ -203,6 +205,23 @@ def split_into_chunks(text: str, max_chars: int) -> list[Chunk]:
         chunks.append(Chunk(start=start, end=end, text=text[start:end]))
         start = end
     return chunks
+
+
+def passages(text: str) -> list[Span]:
+    """The blocks of ``text`` in order: paragraphs, headings, list items, table rows.
+
+    A hard-wrapped paragraph stays whole (see ``closing_breaks``).
+    """
+    out: list[Span] = []
+    start = 0
+    for end in [*sorted(closing_breaks(text)), len(text)]:
+        block = text[start:end]
+        body = block.strip()
+        if body:
+            lead = start + len(block) - len(block.lstrip())
+            out.append(Span(start=lead, end=lead + len(body)))
+        start = end + 1
+    return out
 
 
 # ---------------------------------------------------------------------------

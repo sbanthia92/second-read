@@ -25,6 +25,10 @@ Flow of ``run``:
    rebuttals are kept, with empty ``evidence``, so the orchestrator can
    downgrade them.
 
+With a ``ResultCache`` (the review cache), a claim whose words did not change
+since a recent review reuses the counter-evidence gathered for it and skips
+step 2. Step 3 always runs, because it reads the whole draft.
+
 Failures never raise: ``ProviderError`` and ``BudgetExceeded`` end the run
 with ``AgentResult.error`` set and whatever partial output exists. A search
 outage or an exhausted search budget stops research but still lets the agent
@@ -34,10 +38,12 @@ write (evidence-free) rebuttals if tokens remain.
 from __future__ import annotations
 
 import contextlib
+import functools
 import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import TypeVar
 
 from pydantic import BaseModel
@@ -94,7 +100,14 @@ from secondread.contracts import (
     new_id,
     utcnow,
 )
-from secondread.providers.cache import peek_search
+from secondread.providers.cache import (
+    CachedResearch,
+    DiskCache,
+    ResultCache,
+    model_id,
+    peek_search,
+    source_version,
+)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -108,6 +121,18 @@ _ANGLE_PREFIX = {
 }
 _NO_EVIDENCE_NOTE = " (No retrieved source supports this; treat it as a point to consider.)"
 _SUGGESTION = "Acknowledge and answer this objection, or narrow the claim."
+
+
+_RESEARCH_FILES = ("prompts.py", "schemas.py", "text.py", "agent.py")
+"""Files whose text defines how counter-evidence is gathered; any edit to them
+retires all cached research."""
+
+
+@functools.cache
+def research_version() -> str:
+    """A hash of the research prompts and rules (``_RESEARCH_FILES``)."""
+    here = Path(__file__).parent
+    return source_version(here / name for name in _RESEARCH_FILES)
 
 
 def rebuttal_severity(rebuttal: Rebuttal) -> Severity:
@@ -147,6 +172,10 @@ class _Session:
     started: float = field(default_factory=time.monotonic)
     updates: list[LedgerUpdate] = field(default_factory=list)
     gathered: list[_Gathered] = field(default_factory=list)
+    fetch_failures: int = 0
+
+    def gather(self, evidence: Evidence, claim_id: str) -> None:
+        self.gathered.append(_Gathered(f"E{len(self.gathered) + 1}", evidence, claim_id))
 
     def charge(self, usage: Usage) -> None:
         self.usage = self.usage + usage
@@ -184,6 +213,7 @@ class _Session:
         try:
             return await self.ctx.fetcher.fetch(url)
         except (FetchError, ProviderError):
+            self.fetch_failures += 1
             return None
         finally:
             self.charge(Usage(fetch_calls=1))
@@ -235,7 +265,8 @@ class DevilsAdvocateAgent:
     ``max_claims`` caps how many thesis/supporting claims get researched,
     ``max_rebuttals`` how many rebuttals are kept, ``search_k`` the hits per
     search, and ``snippet_sources`` how many extra hits (snippet only) are
-    shown to the model alongside the fetched page.
+    shown to the model alongside the fetched page. ``research_cache`` reuses the
+    counter-evidence of unchanged claims.
     """
 
     def __init__(
@@ -246,7 +277,9 @@ class DevilsAdvocateAgent:
         search_k: int = 5,
         snippet_sources: int = 2,
         model_tier: ModelTier = ModelTier.STRONG,
+        research_cache: ResultCache[CachedResearch] | None = None,
     ) -> None:
+        self.research_cache = research_cache
         self.max_claims = max_claims
         self.max_rebuttals = max_rebuttals
         self.search_k = search_k
@@ -268,19 +301,23 @@ class DevilsAdvocateAgent:
             return AgentResult(agent=NAME, usage=s.final_usage())
 
         error: str | None = None
+        reused = 0
         for index, claim in enumerate(targets):
             s.progress(
                 f"Devil's advocate: researching claim {index + 1} of {len(targets)}",
                 100.0 * index / (len(targets) + 1),
             )
             iterations, claim_budget = self._iterations_for(ctx, claim, len(targets) - index)
+            if self._reuse(s, claim, iterations):
+                reused += 1
+                continue
             try:
                 await self._research(s, claim, iterations, claim_budget)
             except (BudgetExceeded, _SearchUnavailable) as exc:
                 error = _error_text(exc)
                 break
             except ProviderError as exc:
-                return self._result(s, [], _error_text(exc))
+                return self._result(s, [], _error_text(exc), reused)
 
         s.progress(
             "Devil's advocate: writing the counter-case", 100.0 * len(targets) / (1 + len(targets))
@@ -288,12 +325,16 @@ class DevilsAdvocateAgent:
         try:
             rebuttals = await self._rebut(s, targets)
         except (ProviderError, BudgetExceeded) as exc:
-            return self._result(s, [], error or _error_text(exc))
+            return self._result(s, [], error or _error_text(exc), reused)
         s.progress("Devil's advocate: done", 100.0)
-        return self._result(s, rebuttals, error)
+        return self._result(s, rebuttals, error, reused)
 
     def _result(
-        self, s: _Session, rebuttals: list[tuple[Rebuttal, Angle]], error: str | None
+        self,
+        s: _Session,
+        rebuttals: list[tuple[Rebuttal, Angle]],
+        error: str | None,
+        reused: int = 0,
     ) -> AgentResult:
         findings: list[Finding] = []
         updates: list[LedgerUpdate] = list(s.updates)
@@ -306,6 +347,7 @@ class DevilsAdvocateAgent:
             ledger_updates=updates,
             usage=s.final_usage(),
             error=error,
+            reused=reused,
         )
 
     def _targets(self, ctx: ReviewContext) -> list[Claim]:
@@ -328,6 +370,55 @@ class DevilsAdvocateAgent:
             iterations = 1  # budget running short: a single search per claim
         return iterations, budget
 
+    # ------------------------------------------------------- reused research
+
+    def _research_key(self, ctx: ReviewContext, claim: Claim, iterations: int) -> str:
+        return DiskCache.key_of(
+            "counter",
+            claim.text,
+            claim.standalone,
+            ctx.profile.value,
+            ctx.focus or "",
+            model_id(ctx.llm, self.model_tier, (prompts.TAG_PLAN, prompts.TAG_ASSESS)),
+            research_version(),
+            iterations,
+        )
+
+    def _reuse(self, s: _Session, claim: Claim, iterations: int) -> bool:
+        """Replay stored counter-evidence for ``claim``, if research at least as
+        deep as ``iterations`` was stored. Returns whether it was."""
+        if self.research_cache is None:
+            return False
+        for depth in range(iterations, MAX_RESEARCH_ITERATIONS + 1):
+            cached = self.research_cache.get(self._research_key(s.ctx, claim, depth))
+            if cached is None:
+                continue
+            s.updates.extend(AddResearchStep(claim_id=claim.id, step=x) for x in cached.steps)
+            for item in cached.evidence:
+                s.gather(item, claim.id)
+            s.step(
+                claim.id,
+                1,
+                ResearchAction.STOP,
+                claim.id,
+                "Reused the counter-evidence gathered for the same claim on "
+                f"{cached.saved_at:%Y-%m-%d %H:%M} UTC.",
+                [e.url for e in cached.evidence],
+            )
+            return True
+        return False
+
+    def _store(
+        self, s: _Session, claim: Claim, iterations: int, evidence: list[Evidence], first_step: int
+    ) -> None:
+        if self.research_cache is None:
+            return
+        steps = [u.step for u in s.updates[first_step:] if isinstance(u, AddResearchStep)]
+        self.research_cache.put(
+            self._research_key(s.ctx, claim, iterations),
+            CachedResearch(evidence=evidence, steps=steps),
+        )
+
     # ------------------------------------------------------------- research
 
     async def _research(
@@ -335,6 +426,7 @@ class DevilsAdvocateAgent:
     ) -> None:
         ctx = s.ctx
         tokens_at_start = s.usage.total_tokens
+        first_step, failures_at_start = len(s.updates), s.fetch_failures
         plan = await s.llm(
             prompts.TAG_PLAN,
             prompts.plan_messages(ctx.profile, ctx.document.text, claim, ctx.focus),
@@ -428,7 +520,7 @@ class DevilsAdvocateAgent:
             found = self._verified_evidence(assessment, sources, evidence, claim)
             for item in found:
                 evidence.append(item)
-                s.gathered.append(_Gathered(f"E{len(s.gathered) + 1}", item, claim.id))
+                s.gather(item, claim.id)
             summary = assessment.summary.strip() or f"{len(found)} counter-evidence excerpts"
             notes.append(f"Iteration {iteration}: {summary[:300]}")
             s.step(
@@ -471,6 +563,9 @@ class DevilsAdvocateAgent:
             f"{stop_reason}; {len(evidence)} counter-evidence excerpts",
             [e.url for e in evidence],
         )
+        if evidence or s.fetch_failures == failures_at_start:
+            # Finding nothing is a result too, unless a page could not be read.
+            self._store(s, claim, iterations, evidence, first_step)
 
     def _page_source(
         self,

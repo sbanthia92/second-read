@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
@@ -117,6 +117,8 @@ class _Job:
     plan: ExecutionPlan | None = None
     notes: list[str] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
+    reused: dict[str, int] = field(default_factory=dict)
+    """Agent name -> units of work it reused from the review cache."""
     ok: set[str] = field(default_factory=set)
     """Agents that returned a result (possibly with ``error``) this job."""
     unfinished: list[str] = field(default_factory=list)
@@ -160,9 +162,17 @@ def _error_note(name: str, error: str) -> str:
     return text if text.lower().startswith(lead.lower()) else f"{lead}: {text}"
 
 
-def cache_summary(ledger: ClaimLedger, *, cached_searches: int, cached_pages: int) -> CacheSummary:
-    """What the review reused from the review cache, from the ledger and the
-    cache's hit counts (``secondread.providers.cache``)."""
+def cache_summary(
+    ledger: ClaimLedger,
+    *,
+    cached_searches: int,
+    cached_pages: int,
+    by_agent: Mapping[str, int] | None = None,
+) -> CacheSummary:
+    """What the review reused from the review cache, from the ledger, the
+    cache's hit counts (``secondread.providers.cache``) and what each agent
+    says it reused (``AgentResult.reused``)."""
+    by_agent = by_agent or {}
     reused = checked = 0
     for entry in ledger.entries.values():
         steps = [s for s in entry.research_trail if s.agent == AgentName.FACTCHECK]
@@ -177,6 +187,8 @@ def cache_summary(ledger: ClaimLedger, *, cached_searches: int, cached_pages: in
         cached_searches=max(0, cached_searches),
         cached_pages=max(0, cached_pages),
         checked_claims=checked,
+        reused_research=by_agent.get(AgentName.DEVILS_ADVOCATE.value, 0),
+        reused_passages=by_agent.get(AgentName.COPYEDIT.value, 0),
     )
 
 
@@ -237,6 +249,7 @@ class Orchestrator:
             report.ledger,
             cached_searches=cache_hits(self.registry.search) - search_hits,
             cached_pages=cache_hits(self.registry.fetcher) - page_hits,
+            by_agent=job.reused,
         )
         if summary.reused_anything:
             report.cache = summary
@@ -333,6 +346,7 @@ class Orchestrator:
             job.degraded = True
             return None
         job.ok.add(name)
+        job.reused[name] = outcome.reused
         job.usage = job.usage + outcome.usage
         skipped = self._apply(job.ledger, outcome)
         if skipped:

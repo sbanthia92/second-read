@@ -496,7 +496,7 @@ def test_no_cache_turns_the_review_cache_off_for_the_run(draft: Path) -> None:
 
 
 def _fill_cache(root: Path) -> None:
-    for part in ("search", "pages", "verdicts"):
+    for part in ("search", "pages", "verdicts", "counter", "edits"):
         (root / part).mkdir(parents=True)
         (root / part / "a.json").write_text("{}", "utf-8")
         (root / part / ".tmp-x.json").write_text("{", "utf-8")
@@ -509,7 +509,7 @@ def test_cache_clear_removes_only_cache_entries(tmp_path: Path) -> None:
     _fill_cache(root)
     code, out, err = cli(["cache", "clear"], Harness(), {"HOME": str(tmp_path / "home")})
     assert (code, err) == (0, "")
-    assert out == f"Removed 6 cached entries from {root}\n"
+    assert out == f"Removed 10 cached entries from {root}\n"
     assert not (root / "pages").exists() and not (root / "verdicts").exists()
     assert (root / "keep.txt").exists()
     assert (root / "search" / "notes.txt").exists()  # its folder stays, with it

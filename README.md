@@ -189,7 +189,7 @@ cache.
 | `url` | one of `content` / `url` | A public web page to fetch and review |
 | `profile` | no | `auto` (default), `opinion` or `design_doc` |
 | `focus` | no | A steer, e.g. "check the financial figures" |
-| `use_cache` | no | `true` (default) reuses a recent review's searches, pages and verdicts; `false` checks everything afresh |
+| `use_cache` | no | `true` (default) reuses a recent review's results for the parts of the draft that did not change; `false` checks everything afresh |
 
 It returns the report as markdown and sends progress updates while it works.
 
@@ -221,9 +221,9 @@ file (the server reads `.env` from its working directory, or the file named by
 | `SECONDREAD_CITATION_CHECK` | `on` to re-check every cited excerpt with an extra model call (default `off`) |
 | `SECONDREAD_EXTRACTION_CACHE` | A directory: re-reviews of identical text reuse the same claims (default off; stores claims on disk) |
 | `SECONDREAD_CLAIM_REUSE` | `off` to extract every sentence afresh on a re-review, or a directory for the stored claims (default on, in `~/.cache/secondread/claims`; see below) |
-| `SECONDREAD_REVIEW_CACHE` | `off` to search, fetch and fact-check afresh on every review, or a directory for the review cache (default on, in `~/.cache/secondread/review`; see below) |
+| `SECONDREAD_REVIEW_CACHE` | `off` to check everything afresh on every review, or a directory for the review cache (default on, in `~/.cache/secondread/review`; see below) |
 | `SECONDREAD_SEARCH_CACHE_HOURS` | how long search results and fetched pages are reused (default `24`) |
-| `SECONDREAD_VERDICT_CACHE_HOURS` | how long fact-check verdicts are reused (default `24`) |
+| `SECONDREAD_VERDICT_CACHE_HOURS` | how long verdicts, counter-evidence and copy edits are reused (default `24`) |
 | `SECONDREAD_PROMPT_CACHE` | `off` to stop caching the repeated instructions (default `on`) |
 | `SECONDREAD_MAX_WORDS` | Document size cap (default 20000) |
 | `SECONDREAD_FAKE=1` | Demo mode for the MCP server: no keys, no model calls (the command line has no demo mode) |
@@ -273,24 +273,33 @@ receives no data.
   that directory too, so a re-review of identical text reuses them. The report
   is returned to your client and is not kept by Second Read. Logs go to your
   terminal and never contain keys or document text.
-- **Review cache.** By default search results, fetched page text and
-  fact-check verdicts are also kept on your machine, in
+- **Review cache.** By default search results, fetched page text, fact-check
+  verdicts, counter-evidence and copy edits are also kept on your machine, in
   `~/.cache/secondread/review` (or `$XDG_CACHE_HOME/secondread/review`), in
   folders readable only by you. They are never uploaded, and nothing is shared
-  between machines. A re-review within 24 hours reuses them: a claim whose
-  wording, paragraph, model, prompts and review profile are all unchanged
-  keeps its verdict without new searches, and a search or page seen before is
-  not requested again. Claims the last review could not verify are always
-  checked again, and the report's conflict rules always run again. Edit a
-  claim or its paragraph and it is checked afresh. Set
-  `SECONDREAD_REVIEW_CACHE=off` to store nothing, and change how long entries
-  last with `SECONDREAD_SEARCH_CACHE_HOURS` and
+  between machines. A re-review within 24 hours reuses them, so you pay again
+  only for what you changed:
+  - A **verified** claim keeps its verdict until you edit its sentence, or an
+    earlier sentence it depends on ("They won it").
+  - A **wrong, unsupported or could-not-verify** claim keeps its verdict until
+    you edit anything in its paragraph, so adding a source next to it checks it
+    again. If the last review ran out of budget or could not read the pages,
+    the claim is checked again anyway.
+  - The **counter-case** keeps the evidence found for each unchanged claim and
+    is rewritten from it.
+  - **Copy edits** are kept for every paragraph, heading and list item you did
+    not touch.
+
+  Structure, the plan and the report's conflict rules look at the whole draft,
+  so they always run again. Changing the model or the profile checks facts
+  afresh. Set `SECONDREAD_REVIEW_CACHE=off` to store nothing, and change how
+  long entries last with `SECONDREAD_SEARCH_CACHE_HOURS` and
   `SECONDREAD_VERDICT_CACHE_HOURS`. When anything was reused, the report ends
-  with one short line saying how many verdicts, searches and pages came from
-  the cache and how many claims were checked again (the JSON report has the
-  same counts under `cache`). To check everything afresh for one review, pass
-  `--no-cache` to `secondread review`, or `use_cache: false` to the MCP tool.
-  `secondread cache clear` deletes everything kept.
+  with one short line saying what came from the cache and how many claims were
+  checked again (the JSON report has the same counts under `cache`). To check
+  everything afresh for one review, pass `--no-cache` to `secondread review`,
+  or `use_cache: false` to the MCP tool. `secondread cache clear` deletes
+  everything kept.
 - **Sharing.** Nothing is shared with anyone else. The only third parties are
   the model and search providers above, which you choose by supplying their keys.
 - **Keys.** Read from your environment or a `.env` file you control, and never
