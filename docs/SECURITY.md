@@ -28,6 +28,8 @@ the areas that matter most:
 
 With the Claude Code plugin, keys are stored in Claude Code's secure
 credential store and passed to the local server only as environment variables.
+On the web page, keys stay in the browser and are sent with each review; the
+server does not store or log them.
 
 How these are handled today is described in
 [`ARCHITECTURE.md`](ARCHITECTURE.md#trust-and-failure), under "Trust and

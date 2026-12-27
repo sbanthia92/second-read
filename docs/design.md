@@ -39,6 +39,10 @@ Trade-off: setup needs `uv` and two API keys, and ChatGPT and claude.ai on the
 web cannot connect, since they accept only remote MCP servers (see
 [the planned hosted service](ROADMAP.md#planned-hosted-service)).
 
+The web page keeps the same bargain: it is hosted, but people bring their own
+keys, and it needs no accounts, database or email. Keys pass through the server for
+each review, so people must trust whoever runs it.
+
 ### 5. One public tool, not granular ones
 
 Exposing `extract_claims` or `find_counterevidence` would hand orchestration to

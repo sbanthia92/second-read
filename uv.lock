@@ -809,6 +809,9 @@ dependencies = [
     { name = "openai" },
     { name = "pdfminer-six" },
     { name = "pydantic" },
+    { name = "python-multipart" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -831,6 +834,9 @@ requires-dist = [
     { name = "openai", specifier = ">=3.22.1" },
     { name = "pdfminer-six", specifier = ">=20260107" },
     { name = "pydantic", specifier = ">=2.13.5" },
+    { name = "python-multipart", specifier = ">=0.0.32" },
+    { name = "starlette", specifier = ">=1.7.0" },
+    { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
 [package.metadata.requires-dev]

@@ -24,6 +24,9 @@ dependencies = [
     "openai>=3.22.1",
     "pdfminer-six>=20260107",
     "pydantic>=2.13.5",
+    "python-multipart>=0.0.32",
+    "starlette>=1.7.0",
+    "uvicorn>=0.54.0",
 ]
 
 [project.scripts]

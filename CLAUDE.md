@@ -11,6 +11,7 @@ and a CLI (`secondread review`). Published on PyPI as `second-read`.
 - `eval/README.md`: the seeded evaluation set and harness.
 - `docs/ROADMAP.md`: planned features and improvements, in priority order,
   and the planned hosted service.
+- `docs/HOSTING.md`: running the web page on a server.
 - `docs/SECURITY.md`: how to report a vulnerability.
 
 ## Commands
@@ -20,6 +21,7 @@ uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 uv run secondread review path/to/draft.md --profile opinion   # real review, needs keys
 uv run python -m secondread.mcp_local                         # MCP server over stdio
+SECONDREAD_FAKE=1 uv run python -m secondread.web              # web page on :8080, demo mode
 uv run python -m eval validate                                 # check the eval dataset
 uv run pytest -m integration tests/integration -rs             # real reviews, needs keys, costs money
 uv run pytest -m acceptance tests/acceptance -rs               # published package vs planted errors, costs money
@@ -42,6 +44,8 @@ All four checks must pass before committing. CI runs the same.
   regenerate with `UPDATE_SNAPSHOTS=1 uv run pytest tests/report`).
 - `secondread/registry.py`: real wiring from environment variables.
 - `secondread/cli/`, `secondread/mcp_local/`: entry points.
+- `secondread/web/`: the web page and its API (`docs/HOSTING.md`). `static/ui.css` is a
+  copy of the style guide's; do not edit it. Never store or log keys or drafts.
 - `secondread/testing/`: fakes and sample data for tests.
 - `plugin/`: the Claude Code plugin (manifest, `.mcp.json` pinning the PyPI
   release, the `review-draft` and `fact-check-pr` skills); `.claude-plugin/marketplace.json` lists it.

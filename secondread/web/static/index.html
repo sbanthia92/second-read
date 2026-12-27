@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Second Read</title>
+  <meta name="description" content="Check a draft from your phone or computer: facts looked up on the web with sources, the strongest counter-argument, copy edits and originality notes.">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">Second Read</a>
+      <div class="nav-links">
+        <a href="https://shubhambanthia.com/second-read/" target="_blank" rel="noopener">About</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <noscript><p class="note warn">This page needs JavaScript to run a review.</p></noscript>
+
+    <form id="start" novalidate>
+      <h1>Check a draft</h1>
+      <p class="lead">Facts looked up on the web, the other side of the argument, and copy edits.</p>
+
+      <div class="tabs" role="tablist" aria-label="How to add your draft">
+        <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true">Paste text</button>
+        <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" tabindex="-1">Upload</button>
+        <button type="button" role="tab" id="tab-url" aria-controls="panel-url" aria-selected="false" tabindex="-1">Link</button>
+      </div>
+      <div role="tabpanel" id="panel-text" aria-labelledby="tab-text">
+        <label for="text">Your draft</label>
+        <textarea class="field" id="text" rows="9"></textarea>
+        <p class="hint" id="words" aria-live="off">Up to 20,000 words.</p>
+      </div>
+      <div role="tabpanel" id="panel-file" aria-labelledby="tab-file" hidden>
+        <!-- No accept list: phones often do not know .md and would grey it out. The server checks the type. -->
+        <label for="file">Your file</label>
+        <input class="field" id="file" type="file">
+        <p class="hint">Markdown, PDF, Word (.docx) or text, up to 10 MB. Scanned pages can't be read.</p>
+      </div>
+      <div role="tabpanel" id="panel-url" aria-labelledby="tab-url" hidden>
+        <label for="url">Web address</label>
+        <input class="field" id="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://">
+        <p class="hint">Any public page.</p>
+      </div>
+
+      <details class="options">
+        <summary>Options</summary>
+        <div class="stack">
+          <div>
+            <label for="profile">Type of draft</label>
+            <select class="field" id="profile">
+              <option value="auto">Work it out for me</option>
+              <option value="opinion">Article, essay or post</option>
+              <option value="design_doc">Design doc</option>
+            </select>
+          </div>
+          <div>
+            <label for="focus">Anything to look at closely?</label>
+            <input class="field" id="focus" type="text" maxlength="1000" placeholder="Check the financial figures">
+          </div>
+        </div>
+      </details>
+
+      <details class="options" id="keys">
+        <summary><span id="keys-title">Your keys</span></summary>
+        <div class="stack">
+          <p>Reviews run on your own accounts. Your keys stay in this browser. They pass through our server for each review and are never saved there.</p>
+          <div>
+            <label for="anthropic">Anthropic key</label>
+            <input class="field" id="anthropic" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk-ant-">
+            <p class="hint"><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Get an Anthropic key</a>. Your account needs credit.</p>
+          </div>
+          <div>
+            <label for="tavily">Tavily search key (recommended)</label>
+            <input class="field" id="tavily" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="tvly-">
+            <p class="hint"><a href="https://app.tavily.com" target="_blank" rel="noopener">Get a Tavily key</a>. Without one, searches run on your Anthropic key and find less.</p>
+          </div>
+          <label class="check"><input type="checkbox" id="remember" checked> Remember my keys in this browser</label>
+          <button class="btn btn-secondary" type="button" id="forget-keys">Remove keys</button>
+        </div>
+      </details>
+
+      <p class="form-error" id="error" role="alert"></p>
+      <button class="btn btn-primary go" type="submit">Start review</button>
+      <p class="hint">A 500 to 700 word draft takes about two minutes and costs about $0.55 on your Anthropic key, plus about 30 searches.</p>
+    </form>
+
+    <section id="running" hidden>
+      <h1 tabindex="-1">Reading your draft</h1>
+      <div class="progress" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <p id="step" aria-live="polite"></p>
+      <p class="muted">You can lock your phone or switch apps. Come back within an hour and the report will be here.</p>
+      <button class="btn btn-secondary" type="button" id="stop">Stop review</button>
+    </section>
+
+    <section id="done" hidden>
+      <h1 tabindex="-1">Your report</h1>
+      <div class="row actions">
+        <button class="btn btn-secondary" type="button" id="share">Share</button>
+        <button class="btn btn-secondary" type="button" id="copy">Copy</button>
+        <button class="btn btn-secondary" type="button" id="save">Download</button>
+      </div>
+      <p class="hint" id="keep-note">Save it if you need it. It is deleted from our server after an hour.</p>
+      <div id="report"></div>
+      <button class="btn btn-primary go" type="button" id="again">Check another draft</button>
+    </section>
+  </main>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
