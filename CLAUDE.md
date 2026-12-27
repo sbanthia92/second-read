@@ -45,7 +45,7 @@ All four checks must pass before committing. CI runs the same.
 - `secondread/registry.py`: real wiring from environment variables.
 - `secondread/cli/`, `secondread/mcp_local/`: entry points.
 - `secondread/web/`: the web page and its API (`docs/HOSTING.md`). `static/ui.css` is a
-  copy of the style guide's; do not edit it. Keys and drafts never touch disk or logs.
+  copy of the style guide's; do not edit it. Never store or log keys or drafts.
 - `secondread/testing/`: fakes and sample data for tests.
 - `plugin/`: the Claude Code plugin (manifest, `.mcp.json` pinning the PyPI
   release, the `review-draft` and `fact-check-pr` skills); `.claude-plugin/marketplace.json` lists it.

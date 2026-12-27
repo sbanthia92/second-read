@@ -40,9 +40,10 @@
         <p class="hint" id="words" aria-live="off">Up to 20,000 words.</p>
       </div>
       <div role="tabpanel" id="panel-file" aria-labelledby="tab-file" hidden>
+        <!-- No accept list: phones often do not know .md and would grey it out. The server checks the type. -->
         <label for="file">Your file</label>
-        <input class="field" id="file" type="file" accept=".pdf,.docx,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown">
-        <p class="hint">PDF, Word (.docx), Markdown or text, up to 10 MB. Scanned pages can't be read.</p>
+        <input class="field" id="file" type="file">
+        <p class="hint">Markdown, PDF, Word (.docx) or text, up to 10 MB. Scanned pages can't be read.</p>
       </div>
       <div role="tabpanel" id="panel-url" aria-labelledby="tab-url" hidden>
         <label for="url">Web address</label>

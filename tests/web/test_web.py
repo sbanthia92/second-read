@@ -122,6 +122,17 @@ def test_reviews_an_uploaded_file(client: TestClient, review: Review, name: str)
     assert review.document is not None and review.document.word_count > 20
 
 
+@pytest.mark.parametrize("name", ["draft.md", "DRAFT.MD", "draft.markdown"])
+def test_a_markdown_file_is_reviewed_as_it_is(
+    client: TestClient, review: Review, name: str
+) -> None:
+    text = f"# Mjällby\n\n- {DRAFT}\n"
+    # Phones often send Markdown with no useful content type.
+    sent = (name, text.encode(), "application/octet-stream")
+    assert wait(client, start(client, file=sent).json()["id"])["state"] == "done"
+    assert review.document is not None and review.document.text == text
+
+
 def test_reviews_a_link(review: Review) -> None:
     url = "https://example.com/post"
     page = FetchedPage(url=url, final_url=url, status=200, title="Post", text=DRAFT)
