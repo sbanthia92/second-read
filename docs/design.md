@@ -295,6 +295,15 @@ release (`tests/test_plugin.py` fails until it is).
 quoting and link safety once; markdown, HTML and text only format. Trade-off: a
 new section touches the view and every renderer.
 
+**Files are read on the user's machine, as text.** `review_document` takes a
+`path`, so a PDF or Word draft is not copied out by the calling model, which
+costs tokens and can alter the draft. Both formats become plain text with
+Markdown headings and lists, the shape every agent already reads. Word files are
+parsed with the standard library; PDFs with pdfminer.six (MIT, pure Python),
+whose layout step keeps columns and paragraphs apart. Because a model picks the
+path, only document types are opened, judged by the real file behind a link.
+Trade-off: no OCR, PDF tables lose their shape, and pictures are ignored.
+
 ### Quality and testing
 
 **All tests run offline on fakes.** Fast, free and deterministic; `FakeLLM`

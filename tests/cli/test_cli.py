@@ -247,6 +247,15 @@ def test_file_not_found_does_not_need_keys(tmp_path: Path) -> None:
     assert harness.envs == []
 
 
+@pytest.mark.parametrize("name", ["article.pdf", "article.docx"])
+def test_pdf_and_word_files_are_reviewed(name: str) -> None:
+    harness = Harness()
+    path = Path(__file__).parent.parent / "documents" / "fixtures" / name
+    code, _out, _err = cli(["review", str(path)], harness)
+    assert code == EXIT_OK
+    assert "Allsvenskan with 73 points" in harness.contexts[0].document.text
+
+
 def test_directory_and_empty_and_binary_files(tmp_path: Path) -> None:
     code, _o, err = cli(["review", str(tmp_path)], Harness())
     assert code == EXIT_INPUT and "not a file" in err

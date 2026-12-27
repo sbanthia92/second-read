@@ -37,7 +37,7 @@ paying for inference, guaranteed plagiarism detection, and auto-publishing.
    secondread review                       │ stdio
         │                                  ▼
         │                       mcp_local.server  (review_document)
-        │                          validate · fetch URL · word cap
+        │                    validate · read file or fetch URL · word cap
         └──────────────┬───────────────────┘
                        ▼
               pipeline.run_review ──► Orchestrator ◄── AgentRegistry
@@ -161,6 +161,9 @@ aimed at the reviewer.
 - **SSRF guard.** The fetcher refuses non-public addresses, odd schemes, ports
   and credentials, re-checks every redirect, caps size, and re-checks at connect
   time against DNS rebinding.
+- **File guard.** The MCP tool opens only document types, checked on the real
+  file behind a link. Readers cap file, page and unpacked size, and refuse XML
+  with a DTD. Hidden and deleted Word text never reaches the agents.
 - **Keys** come from the environment or a gitignored `.env`, are masked, and
   never appear in logs or errors. Errors never carry document text either.
 - **Output.** Renderers escape untrusted text and link only http(s) URLs.
@@ -185,7 +188,7 @@ report. A failing progress send is logged and skipped.
   with the point it shows; not yet measured since).
 - **Unsupported claims.** Statistics and quotes no source backs are caught
   less often than contradicted ones.
-- **Sources.** Web pages only; PDFs are not read.
+- **Sources.** Web pages only; PDFs found online are not read as evidence.
 - **Originality.** A heuristic: a model recognises famous lines and can
   misattribute them; close copies are found only for sampled sentences.
 - **Latency and cost.** About two minutes, roughly 170,000 tokens and $0.55 in

@@ -18,6 +18,7 @@ from secondread.contracts import (
     RateLimitError,
     SecondReadError,
 )
+from secondread.documents import UnreadableDocument
 
 MAX_DETAIL_CHARS = 300
 
@@ -31,7 +32,7 @@ SETUP_HINT = (
 
 
 class InvalidInput(SecondReadError):
-    """The tool arguments are unusable (both/neither of content and url, empty text)."""
+    """The tool arguments are unusable (not exactly one input, empty text)."""
 
 
 def _detail(exc: BaseException) -> str:
@@ -67,6 +68,8 @@ def user_message(exc: BaseException, *, url: str | None = None) -> str:
     """Map an exception from fetching or reviewing to a user-facing message."""
     if isinstance(exc, InvalidInput):
         return f"Invalid input: {_detail(exc)}"
+    if isinstance(exc, UnreadableDocument):
+        return f"Could not read the file: {_detail(exc)}"
     if isinstance(exc, MissingSetup):
         return missing_setup_message(exc)
     if isinstance(exc, DocumentTooLong):

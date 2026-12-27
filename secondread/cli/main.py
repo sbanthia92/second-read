@@ -1,5 +1,7 @@
 """``secondread review <file-or-url>``: run a full review from the terminal.
 
+The file can be a PDF, a Word ``.docx``, markdown or text (``secondread.documents``).
+
 ``secondread cache clear`` deletes the local review cache (searches, pages, verdicts,
 counter-evidence and copy edits reused for up to a day); ``review --no-cache``
 bypasses it for one run.
@@ -33,6 +35,7 @@ from secondread.contracts import (
     ProgressEvent,
     Report,
 )
+from secondread.documents import UnreadableDocument, read_document
 from secondread.orchestrator import AgentRegistry
 
 from .envfile import load_env_file, merge_env
@@ -91,12 +94,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="command", parser_class=_Parser)
     review = sub.add_parser(
         "review",
-        help="review a local markdown/text file or a public http(s) URL",
+        help="review a local PDF, Word (.docx), markdown or text file, or a public http(s) URL",
         description=(
             "Review a document. Progress goes to stderr; the markdown report goes to stdout."
         ),
     )
-    review.add_argument("source", help="path to a markdown/text file, or an http(s) URL")
+    review.add_argument(
+        "source", help="path to a PDF, Word (.docx), markdown or text file, or an http(s) URL"
+    )
     review.add_argument(
         "--profile",
         choices=PROFILE_CHOICES,
@@ -275,9 +280,10 @@ async def _review(
     else:
         if "://" in source:
             raise InputError("only http(s) URLs can be fetched")
-        text = _read_text(source, "file")
-        if not text.strip():
-            raise InputError(f"file is empty: {source}")
+        try:
+            text = await asyncio.to_thread(read_document, source)
+        except UnreadableDocument as exc:
+            raise InputError(str(exc)) from None
         doc = Document.from_text(text)
         _check_size(doc, limit)
 
