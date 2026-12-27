@@ -22,3 +22,7 @@ CONTRACT_CHANGES.md
 # Local review outputs
 report.md
 flag-report.md
+
+# Cloudflare deployment
+node_modules/
+.wrangler/

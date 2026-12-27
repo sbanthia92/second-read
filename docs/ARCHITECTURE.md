@@ -46,6 +46,9 @@ One page and a small API, hosted by whoever runs it ([HOSTING.md](HOSTING.md)).
   kept and results are not shared between people. Re-reviews cost full price.
 - **Uploads.** Parsed in a separate process with time and memory limits. The file
   sits in a temporary folder while it is read. Links go through the same guarded fetcher.
+- **On Cloudflare** (`deploy/cloudflare/`). A small Worker answers bad requests
+  itself, passes the rest to the one server, and asks `GET /api/busy` before letting it
+  sleep, so a locked phone does not cost someone their report.
 - **Limits.** 10 MB a request, 20,000 words, 2 reviews at a time per key, 10 in all.
 - **Report.** A summary comes first: the verdict, then a line or two per finding, cut
   from the findings by code, with no extra model call. The full findings and sources

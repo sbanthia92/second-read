@@ -428,3 +428,20 @@ def test_the_stock_wording_still_matches_the_fact_checker() -> None:
     source = Path(research.__file__).read_text()
     for text in (*STOCK_LEADS, *STOCK_SUGGESTIONS):
         assert text in source
+
+
+def test_a_host_can_ask_whether_it_may_sleep() -> None:
+    app = create_app(review=Review(), fetcher=FakeFetcher())
+    with TestClient(app) as client:
+        assert client.get("/api/busy").json() == {"busy": False}
+        job = start(client, text=DRAFT).json()["id"]
+        wait(client, job)
+        assert client.get("/api/busy").json() == {"busy": True}  # the report is waiting
+        client.delete("/api/review", headers=auth(job))
+        assert client.get("/api/busy").json() == {"busy": False}
+
+
+def test_cloudflare_serves_the_page_with_the_same_headers() -> None:
+    lines = (server.STATIC / "_headers").read_text().splitlines()
+    assert lines[0] == "/*"
+    assert dict(line.strip().split(": ", 1) for line in lines[1:]) == server.HEADERS

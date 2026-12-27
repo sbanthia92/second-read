@@ -46,6 +46,7 @@ All four checks must pass before committing. CI runs the same.
 - `secondread/cli/`, `secondread/mcp_local/`: entry points.
 - `secondread/web/`: the web page and its API (`docs/HOSTING.md`). `static/ui.css` is a
   copy of the style guide's; do not edit it. Never store or log keys or drafts.
+- `deploy/cloudflare/`: runs the web page on Cloudflare. `npm test` there checks its rules.
 - `secondread/testing/`: fakes and sample data for tests.
 - `plugin/`: the Claude Code plugin (manifest, `.mcp.json` pinning the PyPI
   release, the `review-draft` and `fact-check-pr` skills); `.claude-plugin/marketplace.json` lists it.

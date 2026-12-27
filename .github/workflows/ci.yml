@@ -33,6 +33,9 @@ jobs:
         run: uv run mypy
       - name: Offline tests
         run: uv run pytest
+      - name: Cloudflare rules
+        run: node --test
+        working-directory: deploy/cloudflare
 
   # Real reviews of one-line fixtures with real keys (tests/integration).
   # Runs only after the offline checks pass, only on PRs from branches in this
