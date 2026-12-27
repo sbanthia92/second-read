@@ -31,9 +31,9 @@
       <a class="brand" href="#top">Second Read</a>
       <div class="nav-links nav-wide">
         <a href="#what">What it does</a>
+        <a href="#results">How well it works</a>
         <a href="#before">Before you start</a>
         <a href="#setup">Set it up</a>
-        <a href="#under-the-hood">Under the hood</a>
         <a href="#contact">Contact</a>
         <a href="https://github.com/sbanthia92/second-read" target="_blank" rel="noopener">GitHub</a>
       </div>
@@ -41,9 +41,9 @@
         <summary>Menu</summary>
         <div class="nav-menu-links">
           <a href="#what">What it does</a>
+          <a href="#results">How well it works</a>
           <a href="#before">Before you start</a>
           <a href="#setup">Set it up</a>
-          <a href="#under-the-hood">Under the hood</a>
           <a href="#contact">Contact</a>
           <a href="https://github.com/sbanthia92/second-read" target="_blank" rel="noopener">GitHub</a>
         </div>
@@ -53,65 +53,128 @@
 
   <main id="top">
     <header class="section hero">
-      <div class="container">
-        <span class="tag gold">Free and open source · MIT</span>
-        <h1>A second read for your draft, with sources.</h1>
-        <p class="lead">Second Read reviews a draft the way a careful editor would, and shows its sources. You give it an article, a blog post or a design doc. It returns one report. It runs on your machine with your own API keys.</p>
-        <div class="row">
-          <a class="btn btn-primary" href="#setup">Set it up</a>
-          <a class="btn btn-secondary" href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">See a sample report</a>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>A second read for your draft, with sources.</h1>
+          <p class="lead">Second Read checks your facts on the web, argues the other side and fixes the grammar. When it says something is wrong, it links the page it relied on.</p>
+          <div class="row">
+            <a class="btn btn-primary" href="#setup">Set it up</a>
+            <a class="btn btn-secondary" href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">See a full report</a>
+          </div>
+          <p class="small muted hero-facts">Free and open source. Runs on your machine with your own API keys.</p>
+        </div>
+
+        <div class="review" id="review">
+          <div class="draft">
+            <h2 class="draft-title"><a class="mark" href="#f-title">Mjällby's title was no fairy tale</a></h2>
+            <p><a class="mark" href="#f-points">In 2025 Mjällby won the Allsvenskan with 73 points, losing only once in thirty games.</a> <a class="mark" href="#f-coach">Their Danish coach, Karl Marius Aksum, was sacked less than a year later.</a> <a class="mark" href="#f-squad">Small clubs that win a title always lose half of their squad within a year</a>, and the market notice everything. <a class="mark" href="#f-suntzu">He will win who knows when to fight and when not to fight.</a> Mjällby fought once, and <a class="mark" href="#f-its">the sum of it's parts</a> was never going to last.</p>
+          </div>
+          <div class="findings" aria-live="polite">
+            <article class="finding" id="f-points">
+              <span class="tag bad">Factual error</span>
+              <p>Mjällby won the 2025 Allsvenskan with 75 points, not 73.</p>
+              <p class="small muted">Sources: <a href="https://www.oddscalendar.com/league/allsvenskan/season/2025" target="_blank" rel="noopener">OddsCalendar</a>, <a href="https://en.wikipedia.org/wiki/2025_Allsvenskan" target="_blank" rel="noopener">Wikipedia</a></p>
+            </article>
+            <article class="finding" id="f-coach">
+              <span class="tag bad">Unsupported</span>
+              <p>Fotbollskanalen calls him "Norrmannen" (the Norwegian), and his LinkedIn profile places him in Norway, so "Danish" is wrong.</p>
+              <p class="small muted">Source: <a href="https://www.fotbollskanalen.se/artiklar/allsvenskan/klart-aksum-tar-over-som-huvudtranare-i-mjallby-" target="_blank" rel="noopener">Fotbollskanalen</a></p>
+            </article>
+            <article class="finding" id="f-squad">
+              <span class="tag bad">Unsupported</span>
+              <p>No source supports the universal claim that small title-winning clubs "always" lose half their squad within a year.</p>
+              <p class="small muted">Sources include <a href="https://www.bbc.com/sport/football/articles/crm4wjdr7xpo" target="_blank" rel="noopener">BBC Sport</a></p>
+            </article>
+            <article class="finding" id="f-title">
+              <span class="tag bad">Counter-argument, strength 4/5</span>
+              <p>The author gives no evidence for the contrary label, and the thesis rests on a later coach sacking that has nothing to do with how the title was won.</p>
+              <p class="small muted">Sources include <a href="https://www.uefa.com/uefachampionsleague/news/02a7-211c7d0e6917-e06ef73b98bb-1000--mjallby-s-modern-miracle-how-tradition-and-innovation-shap/" target="_blank" rel="noopener">UEFA</a></p>
+            </article>
+            <article class="finding" id="f-suntzu">
+              <span class="tag bad">Originality note</span>
+              <p>Possible near-verbatim match online. The model also recognises it as Sun Tzu, The Art of War.</p>
+              <p class="small muted">An automated match, not proof of copying.</p>
+            </article>
+            <article class="finding" id="f-its">
+              <span class="tag bad">Polish</span>
+              <p>“the sum of it's parts” → “the sum of its parts”</p>
+              <p class="small muted">The possessive 'its' takes no apostrophe.</p>
+            </article>
+          </div>
+          <p class="small muted review-note"><span class="js-only">Pick an underlined line to see its finding. </span>From a real review, shortened.</p>
         </div>
       </div>
     </header>
 
-    <section class="demo" aria-label="Demo">
-      <div class="container">
-        <figure class="demo-frame reveal">
-          <img src="demo.gif" width="1100" height="760" alt="A review running in a terminal, from start to finished report.">
-        </figure>
-      </div>
-    </section>
-
     <section class="section" id="what">
       <div class="container">
         <h2>What it does</h2>
-        <p class="muted subhead">Four reviewers, one report. Every finding below is copied word for word from the <a href="https://github.com/sbanthia92/second-read/blob/main/docs/sample-report-short.md">sample report</a>.</p>
-        <div class="grid features">
-          <article class="card reveal">
+        <p class="subhead">Four reviewers read your draft. You get one report.</p>
+        <div class="reviewers">
+          <div>
             <h3>Fact check</h3>
-            <p class="muted">Each claim is looked up on the web, and every "this is wrong" comes with the page that says so. CVE IDs and RFC numbers are checked against the official records.</p>
-            <div class="finding">
-              <span class="tag bad">Factual error</span>
-              <blockquote>In 2025 Mjällby won the Allsvenskan with 73 points, losing only once in thirty games.</blockquote>
-              <p><strong>Suggestion:</strong> Mjällby won the 2025 Allsvenskan with 75 points, not 73.</p>
-            </div>
-          </article>
-          <article class="card reveal">
+            <p class="muted">Looks up each claim on the web and quotes the page it relied on. CVE IDs and RFC numbers are checked against the official records.</p>
+          </div>
+          <div>
             <h3>Devil's advocate</h3>
-            <p class="muted">Builds the strongest argument against your piece from sources it retrieves.</p>
-            <div class="finding">
-              <span class="tag bad">Strength 4/5 (attacks the interpretation)</span>
-              <blockquote>“Mjällby's title was no fairy tale”</blockquote>
-              <p>The author gives no evidence for the contrary label, and the thesis rests on a later coach sacking that has nothing to do with how the title was won.</p>
-            </div>
-          </article>
-          <article class="card reveal">
+            <p class="muted">Builds the strongest argument against your piece from sources it finds.</p>
+          </div>
+          <div>
             <h3>Copy edits</h3>
-            <p class="muted">Grammar and clarity fixes that keep your voice.</p>
-            <div class="finding">
-              <span class="tag bad">Polish</span>
-              <p>“the sum of it's parts” → “the sum of its parts”: Spelling: The possessive 'its' takes no apostrophe.</p>
-            </div>
-          </article>
-          <article class="card reveal">
+            <p class="muted">Fixes grammar and clarity, and keeps your voice.</p>
+          </div>
+          <div>
             <h3>Originality</h3>
-            <p class="muted">Flags sentences that closely match text found online, and well-known lines used without credit.</p>
-            <div class="finding">
-              <span class="tag bad">Originality note</span>
-              <blockquote>He will win who knows when to fight and when not to fight.</blockquote>
-              <p>Heuristic check, not proof of copying. The model also recognises it as Sun Tzu, The Art of War.</p>
-            </div>
-          </article>
+            <p class="muted">Flags sentences that closely match text online, and famous lines used without credit.</p>
+          </div>
+        </div>
+        <p class="muted extra">Reviewing a design doc? It checks the structure too.</p>
+      </div>
+    </section>
+
+    <section class="section" id="your-draft">
+      <div class="container">
+        <h2>Give it your draft</h2>
+        <p class="subhead">Articles, blog posts, essays and design docs all work.</p>
+        <div class="grid ways">
+          <div class="card">
+            <h3>Paste the text</h3>
+            <p class="muted">Drop the draft into Claude and ask for a second read.</p>
+          </div>
+          <div class="card">
+            <h3>Point to a file</h3>
+            <p class="muted">Give the path to a Markdown or plain text file, in Claude Code or on the command line.</p>
+          </div>
+          <div class="card">
+            <h3>Share a link</h3>
+            <p class="muted">Give the web address of any public page.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="results">
+      <div class="container results-grid">
+        <div>
+          <h2>How well it works</h2>
+          <p class="subhead">We planted 45 wrong facts in ten test documents, then compared Second Read with a single prompt to Claude Opus 5.5 without web search.</p>
+          <p class="muted">A review of a 500 to 700 word article takes about two minutes and costs about $0.55 on your Anthropic key, plus about 30 searches. The single prompt is about ten times cheaper and four times faster.</p>
+          <p><a href="https://github.com/sbanthia92/second-read/blob/main/README.md#how-well-it-works">Full results and limits</a></p>
+        </div>
+        <div class="charts">
+          <div class="chart">
+            <h3>Wrong facts caught</h3>
+            <p class="small muted">Higher is better</p>
+            <div class="bar-row"><span>Second Read</span><span class="bar"><i class="us" style="width:87%"></i></span><strong>87%</strong></div>
+            <div class="bar-row"><span>Single prompt</span><span class="bar"><i style="width:40%"></i></span><strong>40%</strong></div>
+          </div>
+          <div class="chart">
+            <h3>True facts called wrong</h3>
+            <p class="small muted">Lower is better</p>
+            <div class="bar-row"><span>Second Read</span><span class="bar"><i class="us" style="width:2%"></i></span><strong>2%</strong></div>
+            <div class="bar-row"><span>Single prompt</span><span class="bar"><i style="width:16%"></i></span><strong>16%</strong></div>
+          </div>
+          <p class="small muted">One run, December 2026, on documents written for the test. False alarms are counted on 43 true facts. Later fact-check changes have not been re-measured.</p>
         </div>
       </div>
     </section>
@@ -119,134 +182,134 @@
     <section class="section" id="before">
       <div class="container">
         <h2>Before you start</h2>
-        <p class="muted subhead">You need three things.</p>
-        <div class="grid">
-          <div class="card">
+        <p class="subhead">You need uv and an Anthropic key. A Tavily key is recommended.</p>
+        <div class="needs">
+          <div class="need">
             <h3>uv</h3>
-            <ul class="steps muted">
-              <li><a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a> runs Second Read and installs Python 3.12 for you.</li>
-              <li>macOS or Linux:</li>
-            </ul>
-            <div class="code">
-              <button class="btn btn-secondary copy" type="button">Copy</button>
+            <div>
+              <p class="muted"><a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a> runs Second Read and installs Python 3.12 for you.</p>
+              <div class="code">
+                <div class="code-bar"><span>macOS or Linux</span><button class="copy" type="button">Copy</button></div>
 <pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh</code></pre>
-            </div>
-            <ul class="steps muted">
-              <li>Windows (PowerShell):</li>
-            </ul>
-            <div class="code">
-              <button class="btn btn-secondary copy" type="button">Copy</button>
+              </div>
+              <div class="code">
+                <div class="code-bar"><span>Windows (PowerShell)</span><button class="copy" type="button">Copy</button></div>
 <pre><code>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code></pre>
+              </div>
             </div>
           </div>
-          <div class="card">
+          <div class="need">
             <h3>Anthropic API key</h3>
-            <ul class="steps muted">
-              <li>Sign in at <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> and add credit under Billing.</li>
-              <li>Create a key under <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a>.</li>
-              <li>Set it as <code>ANTHROPIC_API_KEY</code>.</li>
-            </ul>
+            <p class="muted">Sign in at <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>, add credit under Billing, then create a key under <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a>. This is your <code>ANTHROPIC_API_KEY</code>.</p>
           </div>
-          <div class="card">
+          <div class="need">
             <h3>Tavily search key <span class="tag gold">Recommended</span></h3>
-            <ul class="steps muted">
-              <li>Sign up at <a href="https://app.tavily.com" target="_blank" rel="noopener">app.tavily.com</a>; the key is on the dashboard.</li>
-              <li>Set it as <code>TAVILY_API_KEY</code>.</li>
-              <li>Without it, search falls back to Anthropic's web search on your Anthropic key.</li>
-            </ul>
+            <p class="muted">Sign up at <a href="https://app.tavily.com" target="_blank" rel="noopener">app.tavily.com</a> and copy the key from the dashboard. This is your <code>TAVILY_API_KEY</code>. Without it, search uses Anthropic's web search on your Anthropic key.</p>
           </div>
         </div>
-        <p class="small muted keys-link">More detail, and what a review costs: <a href="https://github.com/sbanthia92/second-read#getting-your-keys" target="_blank" rel="noopener">Getting your keys</a> in the README.</p>
       </div>
     </section>
 
     <section class="section" id="setup">
       <div class="container">
         <h2>Set it up</h2>
-        <p class="muted subhead">Pick where you'll use it.</p>
-        <div class="note">
-          <p>Want to try it first? Demo mode needs no keys and makes no model calls:</p>
-          <div class="code">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
-<pre><code>claude mcp add second-read-demo -e SECONDREAD_FAKE=1 -- uvx second-read</code></pre>
-          </div>
-        </div>
-
+        <p class="subhead">Pick where you'll use it.</p>
         <div class="grid setup-tiles">
           <div class="card">
             <h3>Claude Code: plugin <span class="tag gold">Easiest</span></h3>
-          <p>Install the plugin:</p>
-          <div class="code wrap">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
+            <p>Run these two commands, one at a time:</p>
+            <div class="code">
+              <div class="code-bar"><span>Claude Code</span><button class="copy" type="button">Copy</button></div>
 <pre><code>/plugin marketplace add sbanthia92/second-read</code></pre>
-          </div>
-          <div class="code wrap">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
+            </div>
+            <div class="code">
+              <div class="code-bar"><span>Claude Code</span><button class="copy" type="button">Copy</button></div>
 <pre><code>/plugin install second-read@second-read</code></pre>
-          </div>
-          <p class="muted">Your keys are asked once and stored securely. Then run <code>/second-read:review-draft</code>.</p>
-          <p class="muted">To check the facts in a pull request's description and docs (not its code), run <code>/second-read:fact-check-pr</code> with the PR link.</p>
+            </div>
+            <p class="muted">It asks for your keys once and stores them securely. Then run <code>/second-read:review-draft</code>.</p>
+            <p class="muted">To check the facts in a pull request's description and docs (not its code), run <code>/second-read:fact-check-pr</code> with the PR link.</p>
           </div>
           <div class="card">
             <h3>Claude Code: manual</h3>
-          <p>Add the server with your keys:</p>
-          <div class="code">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
+            <p>Add the server with your keys:</p>
+            <div class="code">
+              <div class="code-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
 <pre><code>claude mcp add second-read \
   -e ANTHROPIC_API_KEY=your-key \
   -e TAVILY_API_KEY=your-key \
   -- uvx second-read</code></pre>
-          </div>
-          <p>Start Claude Code with a tool timeout longer than a review (a review stops itself at 10 minutes):</p>
-          <div class="code">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
+            </div>
+            <p>Start Claude Code with a longer tool timeout, because a review can take up to 10 minutes:</p>
+            <div class="code">
+              <div class="code-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
 <pre><code>MCP_TOOL_TIMEOUT=900000 claude</code></pre>
-          </div>
-          <p class="muted">Then ask: "Use second-read to review this draft", and paste the text or give a public URL.</p>
+            </div>
+            <p class="muted">Then ask: "Use second-read to review this draft", and paste the text or give a public link.</p>
           </div>
           <div class="card">
             <h3>Claude Desktop</h3>
-          <p>Add this to <code>claude_desktop_config.json</code>, then restart the app:</p>
-          <div class="code">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
+            <p>Add this to your config file, then restart the app:</p>
+            <div class="code">
+              <div class="code-bar"><span>claude_desktop_config.json</span><button class="copy" type="button">Copy</button></div>
 <pre><code>{
   "mcpServers": {
     "second-read": {
-      "command": "uvx", "args": ["second-read"],
-      "env": { "ANTHROPIC_API_KEY": "your-key", "TAVILY_API_KEY": "your-key" }
+      "command": "uvx",
+      "args": ["second-read"],
+      "env": {
+        "ANTHROPIC_API_KEY": "your-key",
+        "TAVILY_API_KEY": "your-key"
+      }
     }
   }
 }</code></pre>
-          </div>
-          <p class="muted">On macOS it's in <code>~/Library/Application Support/Claude/</code>. If the app can't find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
+            </div>
+            <p class="muted">On macOS it's in <code>~/Library/Application Support/Claude/</code>. If the app can't find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
           </div>
           <div class="card">
             <h3>Command line</h3>
-          <p>Review a file and save the report:</p>
-          <div class="code">
-            <button class="btn btn-secondary copy" type="button">Copy</button>
-<pre><code>export ANTHROPIC_API_KEY=your-key TAVILY_API_KEY=your-key
-uvx --from second-read secondread review path/to/draft.md --profile opinion &gt; report.md</code></pre>
-          </div>
-          <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A URL works in place of a file path.</p>
+            <p>Set your keys:</p>
+            <div class="code">
+              <div class="code-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
+<pre><code>export ANTHROPIC_API_KEY=your-key
+export TAVILY_API_KEY=your-key</code></pre>
+            </div>
+            <p>Review a file and save the report:</p>
+            <div class="code">
+              <div class="code-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
+<pre><code>uvx --from second-read secondread \
+  review path/to/draft.md \
+  --profile opinion &gt; report.md</code></pre>
+            </div>
+            <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A public link works in place of a file path.</p>
           </div>
         </div>
-
+        <div class="try">
+          <div>
+            <h3>Just looking?</h3>
+            <p class="muted">Demo mode needs uv but no keys. It returns placeholder findings, so you can see the steps before you pay for a review.</p>
+          </div>
+          <div class="code">
+            <div class="code-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
+<pre><code>claude mcp add second-read-demo \
+  -e SECONDREAD_FAKE=1 -- uvx second-read</code></pre>
+          </div>
+        </div>
       </div>
     </section>
 
     <section class="section" id="under-the-hood">
       <div class="container">
         <h2>Under the hood</h2>
-        <p class="muted subhead">How it's built and how well it works.</p>
+        <p class="subhead">How it's built and what comes next.</p>
         <div class="grid links">
           <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/ARCHITECTURE.md">
             <h3>Architecture</h3>
             <p class="muted">How the parts fit together, how a review runs, and known limits.</p>
           </a>
-          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/README.md#how-well-it-works">
-            <h3>How well it works</h3>
-            <p class="muted">The evaluation: planted errors caught, false alarms and cost, against a single prompt.</p>
+          <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/design.md">
+            <h3>Design decisions</h3>
+            <p class="muted">Why it works the way it does, and the trade-offs.</p>
           </a>
           <a class="card hover" href="https://github.com/sbanthia92/second-read/blob/main/docs/ROADMAP.md">
             <h3>Roadmap</h3>
@@ -257,9 +320,11 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
     </section>
 
     <section class="section" id="contact">
-      <div class="container">
-        <h2>Contact</h2>
-        <p class="muted subhead">Questions, ideas or feedback. I read every message.</p>
+      <div class="container contact-grid">
+        <div>
+          <h2>Contact</h2>
+          <p class="subhead">Questions, ideas or feedback. I read every message.</p>
+        </div>
         <form class="contact-form stack" id="contact-form" action="https://formspree.io/f/xgayognd" method="POST">
           <div>
             <label for="c-name">Name</label>
@@ -285,7 +350,7 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
 
   <footer class="footer">
     <div class="container row footer-inner">
-      <span class="muted small">Second Read · MIT licence · No tracking, no cookies.</span>
+      <span class="muted small">Second Read · MIT licence · No cookies.</span>
       <div class="nav-links">
         <a href="https://github.com/sbanthia92/second-read/issues/new" target="_blank" rel="noopener">Report an issue</a>
         <a href="https://pypi.org/project/second-read/" target="_blank" rel="noopener">PyPI</a>
@@ -296,6 +361,30 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
   </footer>
 
   <script>
+    // Sample review: show one finding at a time, for the line that is picked.
+    // Without this script the lines are plain links to a full list of findings.
+    (() => {
+      const review = document.getElementById('review');
+      const marks = [...review.querySelectorAll('.mark')];
+      const show = (id) => {
+        marks.forEach((m) => {
+          if (m.hash === `#${id}`) m.setAttribute('aria-current', 'true');
+          else m.removeAttribute('aria-current');
+        });
+        review.querySelectorAll('.finding').forEach((f) => {
+          f.classList.toggle('active', f.id === id);
+        });
+      };
+      marks.forEach((m) => {
+        m.addEventListener('click', (e) => {
+          e.preventDefault();
+          show(m.hash.slice(1));
+        });
+      });
+      review.classList.add('live');
+      show('f-points');
+    })();
+
     // Phone menu: close it after a link is picked.
     document.querySelectorAll('.nav-menu a').forEach((a) => {
       a.addEventListener('click', () => { a.closest('details').open = false; });
@@ -304,7 +393,7 @@ uvx --from second-read secondread review path/to/draft.md --profile opinion &gt;
     // Copy buttons: copy the code block next to the button.
     document.querySelectorAll('.copy').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const text = btn.parentElement.querySelector('code').innerText;
+        const text = btn.closest('.code').querySelector('code').innerText;
         try {
           await navigator.clipboard.writeText(text);
         } catch {
