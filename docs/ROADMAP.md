@@ -57,7 +57,8 @@ remote server under "Later: hosted version".
    4.5 for a single prompt. Give the devil's advocate more room on the top
    claims and judge its drafts before reporting them.
 7. **PDF sources.** Official reports and papers are often PDFs, which the
-   fetcher cannot read today.
+   fetcher cannot read today. The reader for PDF drafts (`secondread/documents/`)
+   could be reused; a `url` that points to a PDF would then work too.
 
 ## Next: cost and speed
 
@@ -129,6 +130,8 @@ can use Second Read.
 
 ## Shipped
 
+- PDF and Word drafts: the MCP tool takes a `path`, and the command line and the
+  plugin accept `.pdf` and `.docx` files. Read locally; no OCR for scans.
 - Re-check only what changed: within a day, a re-review reuses the verdicts of
   verified and wrong claims that did not change, the counter-evidence for
   unchanged claims, and copy edits for unchanged passages. Claims that were

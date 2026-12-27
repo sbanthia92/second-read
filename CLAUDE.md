@@ -36,6 +36,7 @@ All four checks must pass before committing. CI runs the same.
   `LedgerUpdate`s and findings in an `AgentResult`.
 - `secondread/orchestrator/`: planning, parallel review, reaction round, the
   conflict rules (pure functions in `conflicts.py`), report assembly.
+- `secondread/documents/`: reads a draft from a PDF, Word (.docx) or text file.
 - `secondread/providers/`: LLM, search and fetch adapters.
 - `secondread/report/`: markdown, HTML and text rendering (snapshot-tested;
   regenerate with `UPDATE_SNAPSHOTS=1 uv run pytest tests/report`).

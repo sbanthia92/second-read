@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.metadata
+from pathlib import Path
 
 import pytest
 from mcp import Client
@@ -22,6 +23,7 @@ from secondread.report import render_markdown
 from secondread.testing.fakes import OPINION_DOC, FakeFetcher, empty_report
 from tests.mcp_local.helpers import ProgressLog, RecordingPipeline, call, text_of
 
+DOCUMENTS = Path(__file__).parent.parent / "documents" / "fixtures"
 SECRET_TEXT = "ZEBRA-QUOKKA-7741 confidential paragraph"
 
 
@@ -36,7 +38,14 @@ async def test_lists_exactly_one_tool_with_the_design_inputs() -> None:
         tools = (await client.list_tools()).tools
     assert [t.name for t in tools] == [TOOL_NAME]
     schema = tools[0].input_schema
-    assert set(schema["properties"]) == {"content", "url", "profile", "focus", "use_cache"}
+    assert set(schema["properties"]) == {
+        "content",
+        "path",
+        "url",
+        "profile",
+        "focus",
+        "use_cache",
+    }
     assert schema.get("required", []) == []
     assert schema["properties"]["use_cache"]["default"] is True
     assert schema["properties"]["profile"]["enum"] == ["auto", "opinion", "design_doc"]
@@ -133,7 +142,7 @@ async def test_too_long_focus_is_rejected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Exactly one of content / url
+# Exactly one of content / path / url
 # ---------------------------------------------------------------------------
 
 
@@ -142,12 +151,14 @@ async def test_too_long_focus_is_rejected() -> None:
     [
         {},
         {"content": "Some text here.", "url": "https://example.org/post"},
+        {"content": "Some text here.", "path": "/tmp/draft.md"},
+        {"path": "/tmp/draft.md", "url": "https://example.org/post"},
         {"content": "   \n\t "},
         {"url": "  "},
         {"content": "", "url": ""},
     ],
 )
-async def test_exactly_one_of_content_or_url(arguments: dict[str, str]) -> None:
+async def test_exactly_one_of_content_path_or_url(arguments: dict[str, str]) -> None:
     pipeline = RecordingPipeline()
     fetcher = FakeFetcher({"https://example.org/post": "A page."})
     server = create_server(pipeline=pipeline, fetcher=fetcher)
@@ -158,6 +169,49 @@ async def test_exactly_one_of_content_or_url(arguments: dict[str, str]) -> None:
     assert "exactly one of `content`" in text_of(result)
     assert not pipeline.calls
     assert not fetcher.fetched
+
+
+# ---------------------------------------------------------------------------
+# File input
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["article.pdf", "article.docx"])
+async def test_path_is_read_and_reviewed(name: str) -> None:
+    pipeline = RecordingPipeline()
+    progress = ProgressLog()
+    server = create_server(pipeline=pipeline, fetcher=FakeFetcher())
+
+    result = await call(server, {"path": f" {DOCUMENTS / name} "}, progress=progress)
+
+    assert not result.is_error
+    [seen] = pipeline.calls
+    assert "Allsvenskan with 73 points" in seen.doc.text
+    assert seen.doc.source_url is None
+    assert progress.messages[0] == "Reading the file"
+
+
+async def test_path_reads_only_document_types(tmp_path: Path) -> None:
+    secret = tmp_path / ".env"
+    secret.write_text(SECRET_TEXT)
+    pipeline = RecordingPipeline()
+    server = create_server(pipeline=pipeline, fetcher=FakeFetcher())
+
+    result = await call(server, {"path": str(secret)})
+
+    assert result.is_error
+    assert "Could not read the file" in text_of(result)
+    assert SECRET_TEXT not in text_of(result)
+    assert not pipeline.calls
+
+
+async def test_path_respects_the_word_cap() -> None:
+    pipeline = RecordingPipeline()
+    server = create_server(pipeline=pipeline, fetcher=FakeFetcher(), max_words=10)
+    result = await call(server, {"path": str(DOCUMENTS / "article.pdf")})
+    assert result.is_error
+    assert "Document too long" in text_of(result)
+    assert not pipeline.calls
 
 
 # ---------------------------------------------------------------------------

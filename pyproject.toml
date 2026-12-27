@@ -22,6 +22,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "mcp>=2.2.0",
     "openai>=3.22.1",
+    "pdfminer-six>=20260107",
     "pydantic>=2.13.5",
 ]
 

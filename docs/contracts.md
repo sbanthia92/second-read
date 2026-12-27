@@ -12,6 +12,7 @@ The shared types every part of Second Read codes against.
 | `secondread/contracts/pricing.py` | Model price table (with the date checked) and search price estimate |
 | `secondread/testing/fakes.py` | Fakes for every protocol, `make_context` |
 | `secondread/testing/samples.py` | Sample documents, ledger, reports |
+| `secondread/documents/` | Drafts from PDF, Word and text files |
 | `secondread/providers/{llm,search,fetch}/` | Provider adapters |
 | `secondread/agents/<name>/` | One package per agent |
 | `secondread/report/` | Markdown and HTML rendering |
