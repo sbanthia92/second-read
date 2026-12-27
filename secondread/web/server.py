@@ -4,6 +4,7 @@
   keys in ``X-Anthropic-Key`` and ``X-Tavily-Key``. Returns the review's ``id``.
 - ``GET /api/review``: progress, then the report. ``DELETE`` stops and forgets it.
   Both take the id in ``X-Review-Id``, because URLs end up in logs.
+- ``GET /api/busy``: whether a host that sleeps when idle should wait.
 
 Keys are used for one review and never stored, logged or read from the server's
 own environment. The caches that a local install keeps on disk are off, so no
@@ -247,6 +248,9 @@ def create_app(
         store.forget(_job_id(request))
         return Response(status_code=204)
 
+    async def busy(request: Request) -> Response:
+        return JSONResponse({"busy": store.busy})
+
     async def refused(request: Request, exc: Exception) -> Response:
         code = 413 if isinstance(exc, _TooLarge) else 400
         return JSONResponse({"error": web_message(exc)}, status_code=code)
@@ -261,6 +265,7 @@ def create_app(
             Route("/api/review", start, methods=["POST"]),
             Route("/api/review", status, methods=["GET"]),
             Route("/api/review", forget, methods=["DELETE"]),
+            Route("/api/busy", busy, methods=["GET"]),
             Mount("/", StaticFiles(directory=STATIC, html=True)),
         ],
         middleware=[Middleware(_Guard)],

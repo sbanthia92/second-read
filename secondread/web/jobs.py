@@ -111,6 +111,11 @@ class JobStore:
             log.info("review failed: %s", type(exc).__name__)
         asyncio.get_running_loop().call_later(self._keep_seconds, self._jobs.pop, job_id, None)
 
+    @property
+    def busy(self) -> bool:
+        """Whether switching the server off now would lose a review or a report."""
+        return bool(self._jobs)
+
     def get(self, job_id: str) -> Job | None:
         return self._jobs.get(job_id)
 

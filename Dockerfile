@@ -1,6 +1,6 @@
 # The web page (secondread/web). See docs/HOSTING.md.
 FROM python:3.12-slim
-COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /bin/uv
+RUN pip install --no-cache-dir uv==0.11.32
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY secondread ./secondread

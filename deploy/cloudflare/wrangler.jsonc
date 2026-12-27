@@ -1,0 +1,34 @@
+// The web page on Cloudflare. See docs/HOSTING.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "second-read",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Cloudflare serves the page itself, so reading it does not wake the server.
+  "assets": {
+    "directory": "../../secondread/web/static",
+    "run_worker_first": ["/api/*"]
+  },
+  "containers": [
+    {
+      "class_name": "SecondRead",
+      "image": "../../Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-1",
+      // Reviews live in memory, so every request must reach the same server.
+      "max_instances": 1,
+      // An update waits up to 15 minutes, the longest a review can take.
+      "rollout_active_grace_period": 900
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "SECOND_READ", "class_name": "SecondRead" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SecondRead"] }],
+  // Keep the server's own log, but not a record of each request: headers hold keys.
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  }
+}
