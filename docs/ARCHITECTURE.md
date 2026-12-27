@@ -47,6 +47,9 @@ One page and a small API, hosted by whoever runs it ([HOSTING.md](HOSTING.md)).
 - **Uploads.** Parsed in a separate process with time and memory limits. The file
   sits in a temporary folder while it is read. Links go through the same guarded fetcher.
 - **Limits.** 10 MB a request, 20,000 words, 2 reviews at a time per key, 10 in all.
+- **Report.** A summary comes first: the verdict, then a line or two per finding, cut
+  from the findings by code, with no extra model call. The full findings and sources
+  sit below, folded.
 - **Page.** Loads only its own files, under a policy that blocks inline and
   third-party scripts, because keys are typed there.
 

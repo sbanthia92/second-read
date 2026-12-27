@@ -192,6 +192,17 @@ function flash(button, message) {
   button.textContent = message;
   setTimeout(() => { button.textContent = label; }, 1500);
 }
+// A summary line opens the section that holds its full finding, then goes to it.
+$('report').addEventListener('click', (e) => {
+  const link = e.target.closest('.summary a');
+  if (!link) return;
+  e.preventDefault();
+  const target = $(link.hash.slice(1));
+  target.closest('details').open = true;
+  target.scrollIntoView({ block: 'start' });
+  (target.tagName === 'DETAILS' ? target.firstElementChild : target).focus({ preventScroll: true });
+});
+
 $('share').hidden = !navigator.share;
 $('share').addEventListener('click', () => {
   navigator.share({ title: 'Second Read report', text: markdown }).catch(() => {});

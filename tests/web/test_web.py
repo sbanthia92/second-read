@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
+from secondread.agents.factcheck import research
 from secondread.contracts import (
     AuthError,
     BlockedURLError,
@@ -24,9 +26,18 @@ from secondread.contracts import (
     Report,
 )
 from secondread.mcp_local.wiring import RegistryPipeline
-from secondread.testing.fakes import FakeFetcher, empty_report
+from secondread.report import build_view
+from secondread.testing.fakes import OPINION_DOC, FakeFetcher, empty_report
+from secondread.testing.samples import SHORT_DOC, sample_report
 from secondread.web import create_app, server
 from secondread.web.jobs import JobStore
+from secondread.web.render import (
+    STOCK_LEADS,
+    STOCK_SUGGESTIONS,
+    first_point,
+    render_fragment,
+    summarize,
+)
 
 DOCUMENTS = Path(__file__).parent.parent / "documents" / "fixtures"
 KEY = "sk-ant-ZEBRA-7741"
@@ -362,3 +373,58 @@ def test_the_page_is_served_with_a_strict_policy(client: TestClient) -> None:
 def test_other_sites_cannot_start_a_review(client: TestClient) -> None:
     preflight = client.options("/api/review", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in preflight.headers
+
+
+def test_the_summary_comes_first_and_links_to_every_detail() -> None:
+    html = render_fragment(sample_report(), OPINION_DOC)
+    summary, details = html.split("Details</h2>")
+    assert "Not ready" in summary
+    assert "Liverpool did not create the most goals" in summary
+    assert "http" not in summary  # sources wait in the details
+    anchors = re.findall(r'href="#([^"]+)"', summary)
+    assert len(anchors) >= 6
+    for anchor in anchors:
+        assert details.count(f'id="{anchor}"') == 1
+
+
+def test_long_sections_are_cut_in_the_summary_but_must_fix_is_not() -> None:
+    report = sample_report()
+    many = report.model_copy(
+        update={"must_fix": report.must_fix * 3, "should_fix": report.should_fix * 5}
+    )
+    by_title = {s.title: s for s in summarize(build_view(many, OPINION_DOC))}
+    assert (len(by_title["Must fix"].lines), by_title["Must fix"].more) == (6, 0)
+    assert (len(by_title["Should fix"].lines), by_title["Should fix"].more) == (3, 2)
+
+
+def test_a_clean_report_has_no_empty_details() -> None:
+    clean = empty_report()
+    assert "Details" not in render_fragment(clean, SHORT_DOC)
+
+
+@pytest.mark.parametrize(
+    ("message", "point"),
+    [
+        (
+            "Retrieved evidence contradicts this claim. Two sources give the final total as 75 "
+            "points, not 73. No source was found for the rest.",
+            "Two sources give the final total as 75 points, not 73. No source was "
+            "found for the rest.",
+        ),
+        ("Retrieved evidence contradicts this claim.", STOCK_LEADS[0]),
+        (
+            "The claim is an absolute. The evidence (E2, E3) does not support it at all, anywhere. "
+            "Leicester is a counterexample.",
+            "The claim is an absolute. The evidence does not support it at all, anywhere.",
+        ),
+        ("word " * 60, "word " * 35 + "word…"),
+    ],
+)
+def test_a_summary_line_is_the_opening_without_the_stock_lead(message: str, point: str) -> None:
+    assert first_point(message) == point
+
+
+def test_the_stock_wording_still_matches_the_fact_checker() -> None:
+    source = Path(research.__file__).read_text()
+    for text in (*STOCK_LEADS, *STOCK_SUGGESTIONS):
+        assert text in source
