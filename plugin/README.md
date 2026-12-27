@@ -46,9 +46,13 @@ later, run `/plugin`, pick Second Read and open its configuration.
 
 ```text
 /second-read:review-draft drafts/post.md
+/second-read:review-draft ~/Documents/report.pdf
 /second-read:review-draft https://example.com/my-post
 /second-read:review-draft design_doc focus: check the latency numbers <paste text>
 ```
+
+A file can be a PDF, a Word document (`.docx`), Markdown or plain text. Scanned
+PDFs are not read.
 
 You can also just ask: "Fact-check my draft in drafts/post.md". A review takes
 about two minutes.

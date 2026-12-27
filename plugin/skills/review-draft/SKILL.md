@@ -22,9 +22,12 @@ place.
 ## 2. Work out the document
 
 - **A public URL** (starts with `http://` or `https://`): pass it as `url`.
-- **A file path** (for example `drafts/post.md` or `~/notes/essay.txt`): read
-  the file and pass its full text as `content`. If the file cannot be read,
-  say so and stop.
+- **A file path** (for example `drafts/post.md`, `~/Documents/report.pdf` or
+  `essay.docx`): pass its full path as `path`. The server reads PDF, Word
+  (`.docx`), Markdown and text files itself, so do not open the file or copy its
+  text out. If the tool has no `path` argument (an older server), or the file is
+  some other kind of text file, read it and pass its full text as `content`. If
+  the file cannot be read, say so and stop.
 - **Pasted text**: pass it as `content`, unchanged.
 - **Nothing given**: ask the user to paste the draft, or give a file path or a
   public URL.

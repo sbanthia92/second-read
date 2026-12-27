@@ -22,8 +22,8 @@ claude mcp add second-read-demo -e SECONDREAD_FAKE=1 -- uvx second-read
 ```
 
 Second Read reviews a draft the way a careful editor would, and shows its
-sources. You give it an article, a blog post or a design doc. It returns one
-report:
+sources. You give it an article, a blog post or a design doc, as text, a PDF, a
+Word file or a link. It returns one report:
 
 - **Facts checked against the web.** Each claim is looked up, and every
   "this is wrong" comes with the page that says so. CVE IDs and RFC numbers are
@@ -96,7 +96,8 @@ The easiest route. You need [uv](https://docs.astral.sh/uv/). In Claude Code:
 
 Claude Code asks for your Anthropic key and, optionally, your Tavily key, and
 keeps both in your system's secure credential store. Then run
-`/second-read:review-draft` with pasted text, a file path or a public URL, or
+`/second-read:review-draft` with pasted text, a file path (PDF, Word, Markdown
+or text) or a public URL, or
 just ask Claude to fact-check your draft.
 
 To check the facts in a pull request's description and changed docs (not its
@@ -119,8 +120,8 @@ itself at 10 minutes; the plugin sets the same 15-minute limit for you):
 MCP_TOOL_TIMEOUT=900000 claude
 ```
 
-Then ask: "Use second-read to review this draft", and paste the text or give a
-public URL.
+Then ask: "Use second-read to review this draft", and paste the text, give the
+path of a file (PDF, Word, Markdown or text) or give a public URL.
 
 ## Install: Claude Desktop
 
@@ -173,7 +174,8 @@ Or keep the keys in a `.env` file and pass it with `--env-file path/to/.env`.
 
 Progress prints to the terminal; the report goes to `report.md`. Use
 `--profile design_doc` for technical design docs, or leave the profile out to
-let the tool decide. A URL works in place of a file path. Add
+let the tool decide. The file can be a PDF or a Word document too, and a URL
+works in place of a file path. Add
 `--cost-breakdown` to print the model cost by agent, prompt and model after
 the review, or `--no-cache` to check everything afresh instead of reusing a
 recent review's results. `secondread cache clear` deletes the local review
@@ -185,13 +187,31 @@ cache.
 
 | Argument | Required | Notes |
 | --- | --- | --- |
-| `content` | one of `content` / `url` | The draft as text or markdown (up to 20,000 words) |
-| `url` | one of `content` / `url` | A public web page to fetch and review |
+| `content` | one of these three | The draft as text or markdown (up to 20,000 words) |
+| `path` | one of these three | A PDF, Word (`.docx`), Markdown or text file on your computer |
+| `url` | one of these three | A public web page to fetch and review |
 | `profile` | no | `auto` (default), `opinion` or `design_doc` |
 | `focus` | no | A steer, e.g. "check the financial figures" |
 | `use_cache` | no | `true` (default) reuses a recent review's results for the parts of the draft that did not change; `false` checks everything afresh |
 
 It returns the report as markdown and sends progress updates while it works.
+
+### PDF and Word files
+
+Files are read on your machine, up to 25 MB and 300 PDF pages.
+
+- **Word:** `.docx` only; save older `.doc` files as `.docx` first. Tracked
+  changes are read as if accepted. Comments, headers, footers and footnotes are
+  left out.
+- **PDF:** running headers, footers and page numbers are dropped, and sentences
+  are joined across lines, columns and pages. Scanned PDFs are refused: run text
+  recognition (OCR) on them first. Tables come out as loose text, and a word
+  hyphenated at a line end is occasionally joined wrongly.
+- Pictures and charts are not read in either.
+
+`path` opens only document types (PDF, Word, Markdown, reStructuredText,
+AsciiDoc, plain text), so a client cannot be talked into sending, say, a key
+file.
 
 The report has these sections: a verdict line; **Must fix** (factual errors and
 claims the sources do not back); **Could not verify** (claims it found no
@@ -369,7 +389,8 @@ Getting the most from it:
 - Search results change, so two runs on the same draft can differ slightly.
 - The originality check is a heuristic: it flags close matches found online
   and lines a model recognises as famous, which it can misattribute.
-- Sources are web pages; PDFs are not read.
+- Sources are web pages; PDFs found online are not read as evidence (a draft
+  can be a PDF).
 
 ## How it works
 
@@ -450,7 +471,7 @@ an issue if it fails.
 ```sh
 uv run pytest -m acceptance tests/acceptance -rs
 # another version, or a local wheel
-SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.15 uv run pytest -m acceptance tests/acceptance -rs
+SECONDREAD_ACCEPTANCE_SPEC=second-read==0.1.16 uv run pytest -m acceptance tests/acceptance -rs
 ```
 
 A run is three reviews, about $1 in model calls plus about 40 Tavily
