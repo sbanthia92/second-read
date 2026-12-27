@@ -132,6 +132,9 @@ can use Second Read.
 
 - PDF and Word drafts: the MCP tool takes a `path`, and the command line and the
   plugin accept `.pdf` and `.docx` files. Read locally; no OCR for scans.
+- Web page (`secondread/web/`): review a draft from a phone or any browser with your
+  own keys: paste, upload or link. Not yet run with a real review on a live server.
+  Next: a public address.
 - Re-check only what changed: within a day, a re-review reuses the verdicts of
   verified and wrong claims that did not change, the counter-evidence for
   unchanged claims, and copy edits for unchanged passages. Claims that were

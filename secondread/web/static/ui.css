@@ -1,0 +1,378 @@
+/*
+  ui.css — shared look for Shubham's sites.
+  Black, one orange accent, Space Grotesk, smooth motion. Dark by default, with an
+  optional light theme (data-theme="light" on <html>, see theme.js). No build step.
+  Source: github.com/sbanthia92/Style-guide — do not edit tokens per-site.
+*/
+
+/* ---------- Tokens ---------- */
+:root {
+  color-scheme: dark;
+
+  --bg: #0a0a0a;
+  --surface: #161616;
+  --surface-2: #101010;
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --ink: #f5f5f5;
+  --muted: #a3a3a3;
+  --accent: #ff8a3d;
+  --accent-ink: #0a0a0a;
+  --accent-dim: rgba(255,138,61,.12);
+  --ok: #6cc08b;
+  --bad: #f0735c;
+
+  --r-sm: 8px;
+  --r: 14px;
+  --r-lg: 14px;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  --font: "Space Grotesk", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --ease: cubic-bezier(.2,.7,.2,1);
+  --fast: .15s;
+  --slow: .5s;
+
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.25);
+}
+
+/* Light theme: same idea in daylight. Opt-in with <html data-theme="light"> (theme.js sets it). */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f7f7f7;
+  --line: #e5e5e5;
+  --line-strong: #cfcfcf;
+  --ink: #111111;
+  --muted: #5c5c5c;
+  --accent: #bd4f00;
+  --accent-ink: #ffffff;
+  --accent-dim: rgba(189,79,0,.12);
+  --ok: #2f8a52;
+  --bad: #c8432b;
+
+  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08);
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection { background: var(--accent-dim); color: var(--ink); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+img, svg, video { max-width: 100%; height: auto; display: block; }
+
+hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
+
+/* ---------- Layout helpers ---------- */
+.container { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 var(--s5); }
+.section { padding: var(--s8) 0; }
+.row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.stack > * + * { margin-top: var(--s4); }
+.grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+/* ---------- Type ---------- */
+h1, h2, h3, h4 { margin: 0 0 var(--s4); color: var(--ink); letter-spacing: -.02em; line-height: 1.2; }
+
+h1, .title { font-size: clamp(32px, 5vw, 48px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+h2, .heading { font-size: 28px; font-weight: 650; letter-spacing: -.02em; }
+h3 { font-size: 20px; font-weight: 650; }
+h4 { font-size: 16px; font-weight: 650; }
+
+p { margin: 0 0 var(--s4); }
+.lead { font-size: 18px; color: var(--muted); }
+.muted { color: var(--muted); }
+small, .small { font-size: 13px; }
+.eyebrow { font-size: 13px; color: var(--accent); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+
+a { color: var(--accent); text-decoration: none; transition: opacity var(--fast) var(--ease); }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Code ---------- */
+code, kbd, pre { font-family: var(--mono); font-size: 14px; }
+
+:not(pre) > code, kbd {
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  padding: .1em .4em;
+  font-size: .875em;
+}
+
+pre {
+  margin: 0 0 var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: var(--s4);
+  overflow-x: auto;
+  line-height: 1.55;
+  color: var(--ink);
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s5);
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--fast) var(--ease),
+    filter var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+.btn:hover { text-decoration: none; }
+.btn:active { transform: scale(.97); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; transform: none; }
+
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { filter: brightness(1.08); box-shadow: 0 0 0 4px var(--accent-dim); }
+
+.btn-secondary { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+.btn-secondary:hover { border-color: var(--accent); }
+
+.btn-ghost { color: var(--ink); }
+.btn-ghost:hover { background: var(--surface); }
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: var(--s5);
+}
+.card > :last-child { margin-bottom: 0; }
+.card.hover { transition: transform var(--slow) var(--ease), box-shadow var(--slow) var(--ease), border-color var(--slow) var(--ease); }
+.card.hover:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--line-strong); }
+
+/* ---------- Forms ---------- */
+label { display: block; font-size: 14px; font-weight: 600; margin-bottom: var(--s2); }
+.hint { font-size: 13px; color: var(--muted); margin-top: var(--s2); }
+
+.field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  font: inherit;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+textarea.field { min-height: 120px; resize: vertical; line-height: 1.5; }
+.field::placeholder { color: var(--muted); opacity: .8; }
+.field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-dim); }
+.field[aria-invalid="true"] { border-color: var(--bad); }
+
+/* ---------- Tags ---------- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.tag.gold { background: var(--accent-dim); border-color: transparent; color: var(--accent); }
+.tag.ok { color: var(--ok); }
+.tag.bad { color: var(--bad); }
+
+/* ---------- Notes ---------- */
+.note {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  padding: var(--s3) var(--s4);
+  color: var(--ink);
+}
+.note > :last-child { margin-bottom: 0; }
+.note.warn { border-left-color: var(--bad); }
+
+/* ---------- Tables ---------- */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { padding: var(--s3) var(--s4); text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--surface); }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr { transition: background-color var(--fast) var(--ease); }
+tbody tr:hover { background: var(--surface); }
+.num, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Tabs ---------- */
+.tabs { display: flex; gap: var(--s1); border-bottom: 1px solid var(--line); margin-bottom: var(--s4); overflow-x: auto; }
+.tabs [role="tab"], .tabs .tab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: var(--s3) var(--s4);
+  min-height: 44px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.tabs [role="tab"]:hover, .tabs .tab:hover { color: var(--ink); }
+.tabs [aria-selected="true"], .tabs .tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+[role="tabpanel"][hidden] { display: none; }
+
+/* ---------- Nav ---------- */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border-bottom: 1px solid var(--line);
+}
+.nav-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 60px; }
+.nav .brand { color: var(--ink); font-weight: 700; letter-spacing: -.02em; }
+.nav .brand:hover { text-decoration: none; }
+.nav-links { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.nav-links a { color: var(--muted); padding: var(--s2) var(--s3); border-radius: var(--r-sm); font-size: 15px; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.nav-links a:hover { color: var(--ink); background: var(--surface); text-decoration: none; }
+
+/* ---------- Theme toggle ---------- */
+/* <button class="theme-toggle" data-theme-toggle aria-label="Switch theme"> with a .sun and a .moon svg inside. */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.theme-toggle:hover { color: var(--ink); background: var(--surface); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-toggle svg { width: 18px; height: 18px; }
+.theme-toggle .moon { display: none; }
+:root[data-theme="light"] .theme-toggle .sun { display: none; }
+:root[data-theme="light"] .theme-toggle .moon { display: block; }
+
+/* ---------- Accordion ---------- */
+details {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+details + details { margin-top: var(--s2); }
+summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 44px;
+  padding: var(--s3) var(--s4);
+  font-weight: 600;
+  cursor: pointer;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: "+";
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  transition: transform var(--fast) var(--ease);
+}
+details[open] > summary::after { transform: rotate(45deg); }
+details > :not(summary) { padding: 0 var(--s4) var(--s4); margin: 0; color: var(--muted); }
+
+/* ---------- Skeleton loader ---------- */
+.skel {
+  display: block;
+  min-height: 14px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%);
+  background-size: 200% 100%;
+  animation: skel 1.4s var(--ease) infinite;
+}
+@keyframes skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* ---------- Scroll reveal (needs reveal.js) ---------- */
+.reveal-ready .reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease);
+}
+.reveal-ready .reveal.in { opacity: 1; transform: none; }
+
+/* ---------- Reduced motion: everything off ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .reveal-ready .reveal { opacity: 1; transform: none; }
+  .btn:active, .card.hover:hover { transform: none; }
+}

@@ -181,6 +181,18 @@ the review, or `--no-cache` to check everything afresh instead of reusing a
 recent review's results. `secondread cache clear` deletes the local review
 cache.
 
+## Web page
+
+A page for phones and browsers, where people paste, upload or link a draft and
+use their own keys. To try it without keys, from a clone of this repository:
+
+```sh
+SECONDREAD_FAKE=1 uv run python -m secondread.web
+```
+
+Then open <http://localhost:8080>. Leave out `SECONDREAD_FAKE=1` for real reviews;
+the page asks for the keys. To put it online, see [hosting](https://github.com/sbanthia92/second-read/blob/main/docs/HOSTING.md).
+
 ## The tool
 
 `review_document` takes:

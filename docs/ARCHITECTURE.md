@@ -10,7 +10,7 @@ service, is in the [roadmap](ROADMAP.md).
 A document reviewer that runs on the user's machine with the user's own API
 keys. It takes a draft (text or a public URL) and returns one report: facts
 checked against retrieved sources, the strongest evidence-backed counter-case,
-structure and copy edits, and originality notes. Two front ends call the same
+structure and copy edits, and originality notes. Three front ends call the same
 function, `secondread.pipeline.run_review`:
 
 - an MCP server over stdio with one tool, `review_document`
@@ -18,9 +18,10 @@ function, `secondread.pipeline.run_review`:
   `plugin/`), Claude Desktop and other local MCP clients. The plugin's
   `fact-check-pr` command collects a pull request's description and changed docs
   with a small script, then calls the same tool;
-- a command line, `secondread review` (`secondread/cli/`).
+- a command line, `secondread review` (`secondread/cli/`);
+- a web page (`secondread/web/`), for phones and browsers. See "The web page" below.
 
-Nothing is hosted and no data goes to the project's author. The report is not
+With the first two, nothing is hosted and no data goes to the project's author. The report is not
 kept; by default, extracted claims and a 24-hour cache of searches, pages, verdicts,
 counter-evidence and copy edits stay on the user's machine (see the README's Privacy section).
 Document text goes to Anthropic; claim-derived search queries, and up to eight
@@ -29,6 +30,25 @@ CVE IDs and RFC numbers are looked up at NVD and the RFC Editor, with no key.
 
 Non-goals: writing or rewriting for the user, granular public tools,
 paying for inference, guaranteed plagiarism detection, and auto-publishing.
+
+## The web page
+
+One page and a small API, hosted by whoever runs it ([HOSTING.md](HOSTING.md)).
+
+- **Keys.** Kept in the browser's local storage and sent in a header with each
+  review. The server builds a registry from those keys alone, never from its own
+  environment, and closes it when the review ends. Keys are not stored or logged.
+- **Reviews.** A review runs as a background task, because phones drop
+  connections when the screen locks. The page polls with a random id. Reports
+  stay in memory for an hour. There is no database, so a restart loses them, and
+  the app must run as a single instance.
+- **No disk cache.** The review cache and claim reuse are off, so drafts are not
+  kept and results are not shared between people. Re-reviews cost full price.
+- **Uploads.** Parsed in a separate process with time and memory limits. The file
+  sits in a temporary folder while it is read. Links go through the same guarded fetcher.
+- **Limits.** 10 MB a request, 20,000 words, 2 reviews at a time per key, 10 in all.
+- **Page.** Loads only its own files, under a policy that blocks inline and
+  third-party scripts, because keys are typed there.
 
 ## System overview
 

@@ -1,0 +1,86 @@
+{# Fragment shown inside the page. Every value is untrusted and autoescaped. #}
+{% macro sources(items) %}
+{% if items %}
+<ul class="sources">
+{% for s in items %}
+<li>{% if s.href %}<a href="{{ s.href }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}{% if s.is_primary %} <span class="tag ok">Primary source</span>{% endif %}{% if s.excerpt %}<span class="excerpt">“{{ s.excerpt }}”</span>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
+{% macro finding(f, label, tone) %}
+<article class="finding">
+{% if label %}<span class="tag {{ tone }}">{{ label }}</span>{% endif %}
+{% if f.quote %}<blockquote>{{ f.quote }}</blockquote>{% endif %}
+<p>{{ f.message }}</p>
+{% if f.suggestion %}<p class="suggestion"><strong>Suggestion:</strong> {{ f.suggestion }}</p>{% endif %}
+{{ sources(f.sources) }}
+</article>
+{% endmacro %}
+{% macro section(title, count) %}
+<section class="report-section">
+<h2>{{ title }} <span class="count">{{ count }}</span></h2>
+{{ caller() }}
+</section>
+{% endmacro %}
+<p class="verdict">{{ view.verdict_line }}</p>
+{% if view.must_fix %}
+{% call section("Must fix", view.must_fix | length) %}
+{% for f in view.must_fix %}{{ finding(f, f.severity | capitalize, "bad") }}{% endfor %}
+{% endcall %}
+{% endif %}
+{% if view.unverified %}
+{% call section("Could not verify", view.unverified | length) %}
+<p class="muted">{{ unverified_note }}</p>
+{% for f in view.unverified %}{{ finding(f, "", "") }}{% endfor %}
+{% endcall %}
+{% endif %}
+{% if view.counter_case %}
+{% call section("Strongest counter-case", view.counter_case | length) %}
+{% for r in view.counter_case %}
+<article class="finding">
+<span class="tag">Strength {{ r.strength }} of 5</span>
+{% for t in r.targets if t.text %}<blockquote>{{ t.text }}</blockquote>{% endfor %}
+<p>{{ r.argument }}</p>
+{% if r.sources %}{{ sources(r.sources) }}{% else %}<p class="small muted">No sources cited, so treat this as something to consider.</p>{% endif %}
+</article>
+{% endfor %}
+{% endcall %}
+{% endif %}
+{% if view.should_fix %}
+{% call section("Should fix", view.should_fix | length) %}
+{% for f in view.should_fix %}{{ finding(f, "", "") }}{% endfor %}
+{% endcall %}
+{% endif %}
+{% if view.polish %}
+{% call section("Polish", view.polish | map(attribute="items") | map("length") | sum) %}
+{% for g in view.polish %}
+{% for i in g["items"] %}{{ finding(i, g.label, "") }}{% endfor %}
+{% endfor %}
+{% endcall %}
+{% endif %}
+{% if view.originality %}
+{% call section("Originality notes", view.originality | length) %}
+<p class="muted">{{ disclaimer }}</p>
+{% for f in view.originality %}{{ finding(f, "", "") }}{% endfor %}
+{% endcall %}
+{% endif %}
+{% if view.ledger %}
+<details class="ledger">
+<summary>Every claim checked ({{ view.ledger | length }})</summary>
+<div>
+{% for row in view.ledger %}
+<article class="finding">
+<span class="tag {{ {"verified": "ok", "wrong": "bad", "unsupported": "bad"}.get(row.verdict, "") }}">{{ row.verdict | replace("_", " ") | capitalize }}</span>
+<p>{{ row.text }}</p>
+{% if row.note %}<p class="small muted">{{ row.note }}</p>{% endif %}
+{{ sources(row.sources) }}
+</article>
+{% endfor %}
+</div>
+</details>
+{% endif %}
+<footer class="report-foot small muted">
+{% for n in view.notes %}<p>{{ n }}</p>{% endfor %}
+<p>{{ view.generated_at }}{% if view.usage.cost %} · Model cost {{ view.usage.cost }}{% endif %} · {{ view.usage.search_calls }} searches</p>
+</footer>
