@@ -135,15 +135,15 @@
     <section class="section" id="your-draft">
       <div class="container">
         <h2>Give it your draft</h2>
-        <p class="subhead">Articles, blog posts, essays and design docs all work.</p>
+        <p class="subhead">Articles, essays and design docs, as a PDF, Word file, text or link.</p>
         <div class="grid ways">
+          <div class="card">
+            <h3>Point to a file</h3>
+            <p class="muted">Give the path to a PDF, Word (.docx), Markdown or plain text file on your computer. Scanned PDFs and old .doc files don't work.</p>
+          </div>
           <div class="card">
             <h3>Paste the text</h3>
             <p class="muted">Drop the draft into Claude and ask for a second read.</p>
-          </div>
-          <div class="card">
-            <h3>Point to a file</h3>
-            <p class="muted">Give the path to a Markdown or plain text file, in Claude Code or on the command line.</p>
           </div>
           <div class="card">
             <h3>Share a link</h3>
@@ -244,7 +244,7 @@
               <div class="code-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
 <pre><code>MCP_TOOL_TIMEOUT=900000 claude</code></pre>
             </div>
-            <p class="muted">Then ask: "Use second-read to review this draft", and paste the text or give a public link.</p>
+            <p class="muted">Then ask: "Use second-read to review this draft", and paste the text, or give a file path or a public link.</p>
           </div>
           <div class="card">
             <h3>Claude Desktop</h3>
@@ -281,7 +281,7 @@ export TAVILY_API_KEY=your-key</code></pre>
   review path/to/draft.md \
   --profile opinion &gt; report.md</code></pre>
             </div>
-            <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. A public link works in place of a file path.</p>
+            <p class="muted">Progress prints to the terminal; the report goes to <code>report.md</code>. The file can also be a PDF or Word document, or a public link.</p>
           </div>
         </div>
         <div class="try">
